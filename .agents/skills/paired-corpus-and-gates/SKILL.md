@@ -11,9 +11,9 @@ Whenever you modify one half of a paired corpus, schema, asset manifest, or comp
 ## Paired files, generated outputs, and build wiring
 
 1. **Templates corpus (`npm run validate`)**
-   - Paired files: `js/templates.js` ↔ `data/templates/*.template.layered.json` (+ `data/templates/Dreamer_Architect.curio.json`).
+   - Paired files: `js/templates.js` ↔ `data/templates/*.template.curio.json` (+ `data/templates/Dreamer_Architect.character.curio.json`).
    - Built bundle: `js/templates.bundle.js` (generated via `scripts/combine-templates.js`).
-   - Mirror hand-authored template content across `js/templates.js` and its `.template.layered.json` file; `scripts/realign_templates.js` normalizes formatting/columns in `js/templates.js` only.
+   - Mirror hand-authored template content across `js/templates.js` and its `.template.curio.json` file; `scripts/realign_templates.js` normalizes formatting/columns in `js/templates.js` only.
 
 2. **Schemas and TypeScript model (`npm run types`)**
    - Source: `schema/0.2/*.schema.json` → Generated: `js/model.generated.ts` (`scripts/gen-types.mjs` writes only when content changes; never hand-edit generated types).

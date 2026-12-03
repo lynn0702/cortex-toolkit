@@ -7786,7 +7786,6 @@ const characterCurioLibraryTemplates = [
 					traits: [
 						{
 							name: 'Deathmark',
-							description: 'Deathmark',
 							traits: [],
 						},
 					],

@@ -1724,9 +1724,11 @@
 
 		.attached-stress-track {
 			display: flex;
+			flex-wrap: wrap;
 			align-items: center;
 			justify-content: center;
-			gap: 0.35rem;
+			gap: 0.25rem 0.35rem;
+			max-width: 100%;
 
 			.attached-stress-die {
 				font-size: var(--diecon-scale-size);
@@ -1753,6 +1755,8 @@
 				justify-content: center;
 				vertical-align: middle;
 				line-height: 1;
+				white-space: nowrap;
+				flex-shrink: 0;
 
 				&.active {
 					background: #dc2626;
@@ -3940,6 +3944,24 @@ body:has(.character-sheet.submode-print) {
 	line-height: 1.1;
 }
 
+.character-sheet:is(.submode-print, .print-sheet) .trait-set-notes {
+	list-style: disc inside;
+	margin: 0;
+	padding: 0.1rem 0.35rem;
+	font-size: 0.66rem;
+	font-style: italic;
+	line-height: 1.18;
+	color: var(--paper-text-secondary);
+	border-bottom: 1px solid color-mix(in oklab, var(--paper-text-main) 14%, transparent);
+}
+
+.character-sheet:is(.submode-print, .print-sheet) .trait-set-notes .diecon {
+	width: 0.78rem;
+	height: 0.78rem;
+	font-size: 0.78rem;
+	vertical-align: -0.1em;
+}
+
 .character-sheet:is(.submode-print, .print-sheet) .single-die-value {
 	flex-wrap: nowrap;
 }
@@ -3965,32 +3987,37 @@ body:has(.character-sheet.submode-print) {
 	padding-block: 0.15rem;
 }
 
-.character-sheet:is(.submode-print, .print-sheet) .trait-inner:has(> .trait-part-badge-fallback) {
+.character-sheet .trait-inner:has(> .trait-part-badge-fallback) {
 	display: grid;
 	grid-template-columns: auto 1fr;
 	column-gap: 0.35rem;
 	align-items: start;
 }
 
-.character-sheet:is(.submode-print, .print-sheet)
+.character-sheet
 	.trait-inner:has(> .trait-part-badge-fallback)
-	> :is(.trait-title, .trait-description, .desc-blank-area, ul.subtraits) {
+	> :is(.trait-title, .trait-description, .desc-blank-area, ul.subtraits, .attached-stress-block) {
 	grid-column: 1 / -1;
 }
 
-.character-sheet:is(.submode-print, .print-sheet) .trait-inner > .trait-part-badge-fallback {
+.character-sheet .trait-inner > .trait-part-badge-fallback {
 	grid-column: 1;
 	margin: 0.08rem 0;
 	align-self: stretch;
 }
 
-.character-sheet:is(.submode-print, .print-sheet) .trait-inner:has(> .trait-part-badge-fallback) > .trait-sfx {
+.character-sheet .trait-inner:has(> .trait-part-badge-fallback) > .trait-sfx {
 	grid-column: 2;
 }
 
 /* Interactive screen modes (Edit & Play) enforce one uniform diecon tap-target size (2rem) everywhere on the sheet. */
-.character-sheet:not(.submode-print):not(.print-sheet) .attached-stress-track {
+.character-sheet:not(.submode-print):not(.print-sheet) .attached-stress-track,
+.character-sheet:not(.submode-print):not(.print-sheet) .trait-value.stress-value {
 	--face-size: var(--diecon-size);
+	flex-wrap: wrap;
+	row-gap: 0.25rem;
+	max-width: 100%;
+	min-width: 0;
 }
 
 .character-sheet:not(.submode-print):not(.print-sheet) .attached-stress-die {

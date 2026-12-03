@@ -247,7 +247,7 @@ describe('WCAG 2.2 AA, WAI-ARIA 1.2, & LLM Semantics Suite', () => {
 	});
 
 	it('DiceRoller Word Bank + Scale increments Keep and + Trait pre-search supports Dreamer traits, hinder, and shorthand', async () => {
-		const raw = (await import('../data/templates/Dreamer_Architect.curio.json')).default;
+		const raw = (await import('../data/templates/Dreamer_Architect.character.curio.json')).default;
 		const dreamer = reactive(structuredClone(raw) as unknown as CharacterModel);
 		const pool = new dicePool.DicePool();
 		const wrapper = mount(DiceRoller, {

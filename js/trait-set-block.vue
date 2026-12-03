@@ -191,6 +191,16 @@ const setSfxEntries = computed(() => {
 	return subs.filter((c) => Boolean(c && typeof c === 'object' && getView(c)?.part === 'block'));
 });
 
+const setNotesLines = computed(() => {
+	if (submode.value !== 'print' || isName.value) return [];
+	const raw = getView(traitSet.value)?.notes;
+	if (typeof raw !== 'string') return [];
+	return raw
+		.split('\n')
+		.map((line) => line.trim())
+		.filter(Boolean);
+});
+
 const isSetTrulyEmpty = computed(() => {
 	const setNode = traitSet.value;
 	if (!setNode || isName.value) return false;
@@ -623,6 +633,10 @@ watch(rootEl, (el) => {
 					@removeTrait="removeTrait"
 				/>
 			</div>
+
+			<ul v-if="setNotesLines.length" class="trait-set-notes">
+				<li v-for="(line, nIdx) in setNotesLines" :key="'note-' + nIdx" v-html="renderText(line)"></li>
+			</ul>
 
 			<component :is="bodyComponent" v-if="shouldRenderBodyComponent" />
 

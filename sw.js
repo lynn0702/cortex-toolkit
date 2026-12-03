@@ -2,6 +2,9 @@
 const CACHE_PREFIX = 'character-curio-';
 const CACHE_VERSION = '__CURIO_SW_VERSION__';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+const SHARE_TARGET_CACHE = 'character-curio-share-target';
+const SHARE_TARGET_KEY = '/__curio_shared_payload__';
+const MAX_SHARED_BYTES = 256 * 1024;
 
 // Populated by scripts/version-assets.js --site _site during deploy.
 const PRECACHE_URLS = ['__CURIO_SW_PRECACHE__'];
@@ -26,7 +29,9 @@ self.addEventListener('activate', (event) => {
 			.keys()
 			.then((keys) =>
 				Promise.all(
-					keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key)),
+					keys
+						.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME && key !== SHARE_TARGET_CACHE)
+						.map((key) => caches.delete(key)),
 				),
 			)
 			.then(() => self.clients.claim()),
@@ -35,10 +40,40 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
 	const req = event.request;
-	if (req.method !== 'GET') return;
-
 	const url = new URL(req.url);
 	if (url.origin !== self.location.origin) return;
+
+	if (req.method === 'POST' && url.pathname.endsWith('/share-target')) {
+		event.respondWith(
+			(async () => {
+				try {
+					const formData = await req.formData();
+					const file = formData.get('file');
+					let text = '';
+					if (file && typeof file !== 'string' && typeof file.text === 'function') {
+						text = await file.text();
+					} else {
+						const rawText = formData.get('text');
+						if (typeof rawText === 'string') text = rawText;
+					}
+					if (text && new TextEncoder().encode(text).byteLength <= MAX_SHARED_BYTES) {
+						JSON.parse(text);
+						const cache = await caches.open(SHARE_TARGET_CACHE);
+						await cache.put(
+							SHARE_TARGET_KEY,
+							new Response(text, { headers: { 'Content-Type': 'application/json; charset=utf-8' } }),
+						);
+					}
+				} catch {
+					// Ignore malformed share payloads and redirect cleanly
+				}
+				return Response.redirect('./#/share-target', 303);
+			})(),
+		);
+		return;
+	}
+
+	if (req.method !== 'GET') return;
 
 	if (req.mode === 'navigate') {
 		event.respondWith(

@@ -110,13 +110,13 @@ describe('Character Curio Branding & Resolution Suite', () => {
 		expect(colophonImg.attributes('alt')).toBe('Character Curio');
 	});
 
-	it('formats character export filenames with .curio.json', () => {
+	it('formats character export filenames with .character.curio.json', () => {
 		const characterName = 'Val Harper';
 		const timestamp = 1794260000000;
 		const sanitized = characterName.replaceAll(/\s+/g, '_');
-		const filename = `${sanitized}_${timestamp}.curio.json`;
-		expect(filename).toBe('Val_Harper_1794260000000.curio.json');
-		expect(filename).toMatch(/\.curio\.json$/);
+		const filename = `${sanitized}_${timestamp}.character.curio.json`;
+		expect(filename).toBe('Val_Harper_1794260000000.character.curio.json');
+		expect(filename).toMatch(/\.character\.curio\.json$/);
 	});
 
 	it('mounts the app with root ID character-curio', () => {
@@ -127,8 +127,8 @@ describe('Character Curio Branding & Resolution Suite', () => {
 		document.body.removeChild(el);
 	});
 
-	it('imports The Dreamer & the Architect from .curio.json with 4 trait sets, Boss Dice ring, and layout', async () => {
-		const raw = (await import('../data/templates/Dreamer_Architect.curio.json')).default;
+	it('imports The Dreamer & the Architect from .character.curio.json with 4 trait sets, Boss Dice ring, and layout', async () => {
+		const raw = (await import('../data/templates/Dreamer_Architect.character.curio.json')).default;
 		const imported = characterCurioFunctions.sanitizeImportedCharacter(raw);
 		expect(imported).not.toBeNull();
 		if (!imported || !Array.isArray(imported.traitSets)) throw new Error('expected imported character');

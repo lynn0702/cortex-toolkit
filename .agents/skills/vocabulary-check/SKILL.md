@@ -10,10 +10,10 @@ Check all new or edited JSON, schemas, templates, and example payloads against t
 
 ## Branding and file conventions
 
-- **App & format identity**: `character-curio` / `"Character Curio"`; character files end in `.curio.json`; storage keys are `characterCurioData` and `characterCurioRollLog`.
+- **App & format identity**: `character-curio` / `"Character Curio"`; files use `<name>.<kind>.curio.json` (`.character.curio.json` for characters, `.template.curio.json` for templates); storage keys are `characterCurioData` and `characterCurioRollLog`.
 - **Schema references**: `https://characters.lynnjones.rocks/schema/0.2/...` or relative `../schema/0.2/curiosity.schema.json`.
 - **External URLs & attribution**: `'cortex'` is used only for system attribution; DriveThruRPG image URLs stay verbatim; keep all code, JSON keys, and docs free of retired naming.
-- **Canonical reference character**: `data/templates/Dreamer_Architect.curio.json`.
+- **Canonical reference character**: `data/templates/Dreamer_Architect.character.curio.json`.
 
 ## Live layout & `view` vocabulary
 

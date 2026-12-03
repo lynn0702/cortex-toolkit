@@ -9,6 +9,7 @@ defineProps<{
 const emit = defineEmits<{
 	(e: 'print'): void;
 	(e: 'export'): void;
+	(e: 'share'): void;
 	(e: 'update:printBlank', value: boolean): void;
 	(e: 'update:printBW', value: boolean): void;
 	(e: 'update:printPageView', value: 'all' | number): void;
@@ -31,6 +32,9 @@ function toggleBW(e: Event) {
 			</button>
 			<button type="button" class="btn-print-action secondary" @click.stop="emit('export')">
 				<i class="fas fa-download"></i> Export JSON
+			</button>
+			<button type="button" class="btn-print-action secondary" @click.stop="emit('share')">
+				<i class="fas fa-link"></i> Share Link
 			</button>
 		</div>
 

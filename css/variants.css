@@ -29,8 +29,6 @@
 			font-style: normal;
 			font-size: var(--text-header);
 			letter-spacing: 0.12em;
-			-webkit-font-smoothing: antialiased;
-			-moz-osx-font-smoothing: grayscale;
 		}
 	}
 
@@ -367,7 +365,7 @@
 	.trait-set-header-inner {
 		flex: 1;
 		background: black;
-		line-height: 1.5em;
+		line-height: 1.5;
 		padding: 0.25rem 1rem;
 		color: white;
 		border-radius: 1rem;

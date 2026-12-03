@@ -150,6 +150,12 @@
 
 /* GLOBAL */
 
+html {
+	scroll-padding-block-start: calc(var(--header-size) + 0.75rem);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
 body,
 html {
 	font-size: 16px;
@@ -167,6 +173,34 @@ body {
 	font-family: var(--font-primary);
 	background-color: var(--bg-app-canvas, white);
 	color: var(--text-main, inherit);
+}
+
+::selection {
+	background: color-mix(in oklab, var(--color-interactive) 28%, transparent);
+	color: var(--text-main);
+}
+
+input,
+textarea,
+[contenteditable] {
+	caret-color: var(--color-interactive);
+}
+
+a {
+	text-underline-offset: 0.16em;
+	text-decoration-thickness: from-font;
+}
+
+h1,
+h2,
+h3 {
+	text-wrap: balance;
+}
+
+.trait-description,
+.sheet-description,
+.trait-sfx li {
+	text-wrap: pretty;
 }
 
 * {
@@ -437,6 +471,20 @@ textarea:focus-visible {
 		align-items: center;
 		gap: 0.5rem;
 		margin-inline-start: auto;
+	}
+
+	.theme-patch-swatches {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	.theme-patch-swatch {
+		width: 0.85rem;
+		height: 0.85rem;
+		border-radius: 999rem;
+		border: 1px solid var(--border-strong);
+		display: inline-block;
 	}
 
 	.btn-update-primary {

@@ -2,7 +2,7 @@
 /**
  * Data-driven self-hosted font sync.
  * Subsets the base UI sheet fonts (Josefin Sans, Open Sans, Alegreya Sans SC)
- * plus any Google Fonts declared in data/templates/Dreamer_Architect.curio.json
+ * plus any Google Fonts declared in data/templates/Dreamer_Architect.character.curio.json
  * into fonts/*.woff2 (latin + latin-ext) and writes css/fonts.css.
  *
  * Usage:
@@ -17,7 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const fontsDir = path.join(root, 'fonts');
 const cssOut = path.join(root, 'css', 'fonts.css');
-const splashJsonPath = path.join(root, 'data', 'templates', 'Dreamer_Architect.curio.json');
+const splashJsonPath = path.join(root, 'data', 'templates', 'Dreamer_Architect.character.curio.json');
 
 const BASE_FONT_SPECS = new Map([
 	['Josefin Sans', 'ital,wght@0,400..700;1,400..700'],

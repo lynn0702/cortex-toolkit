@@ -1,0 +1,18 @@
+# Cloudflare Workers config for Character Curio Edge API
+name = "character-curio-edge-api"
+main = "src/index.ts"
+compatibility_date = "2025-02-01"
+workers_dev = true
+
+# Uncomment once a Cloudflare-managed custom domain is ready:
+# [[routes]]
+# pattern = "api.characters.lynnjones.rocks"
+# zone_name = "lynnjones.rocks"
+# custom_domain = true
+
+[[kv_namespaces]]
+binding = "CURIO_SHARE_KV"
+id = "87d53fe4c36c4c91ad76784f8ca0635e"
+
+[observability]
+enabled = true

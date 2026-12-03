@@ -349,7 +349,7 @@ if (fs.existsSync(dataDir)) {
 		// Layered template files (presentation layers): complete, not sparse.
 		// Presentation keys and custom stay verbatim; set ids are kept for join
 		// continuity. Structural old-model keys are still forbidden.
-		if (f.endsWith('.template.layered.json')) {
+		if (f.endsWith('.template.curio.json')) {
 			try {
 				checkTemplateFile(`data/templates/${f}`, JSON.parse(fs.readFileSync(fp, 'utf8')));
 			} catch (e) {
@@ -360,13 +360,12 @@ if (fs.existsSync(dataDir)) {
 		// Terse layered format (Phase-1 item 10): real validation, D1/D2/D8 ported
 		// to maps. Dupes (D8) are structurally impossible — map keys are unique by
 		// construction. Stable set ids (D2) dissolve the same way: the name is key.
-		if (f.endsWith('.layered.json')) {
-			try {
-				checkLayeredFile(`data/templates/${f}`, JSON.parse(fs.readFileSync(fp, 'utf8')));
-			} catch (e) {
-				err(`data/templates/${f}: invalid JSON (${e.message})`);
+		if (f.endsWith('.character.curio.json')) {
+			const data = JSON.parse(fs.readFileSync(fp, 'utf8'));
+			if (data && data.sets && typeof data.sets === 'object' && !Array.isArray(data.sets)) {
+				checkLayeredFile(`data/templates/${f}`, data);
+				continue;
 			}
-			continue;
 		}
 		try {
 			const data = JSON.parse(fs.readFileSync(fp, 'utf8'));
@@ -1005,7 +1004,7 @@ function checkOverlaps(where, placed) {
 // data/templates layered sets.
 if (fs.existsSync(dataDir)) {
 	for (const f of fs.readdirSync(dataDir)) {
-		if (!f.endsWith('.template.layered.json')) continue;
+		if (!f.endsWith('.template.curio.json')) continue;
 		let data;
 		try {
 			data = JSON.parse(fs.readFileSync(path.join(dataDir, f), 'utf8'));

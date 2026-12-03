@@ -501,9 +501,7 @@
 				"noun": "Complication",
 				"plural": "Complications",
 				"traits": {
-					"Deathmark": {
-						"description": "Deathmark"
-					}
+					"Deathmark": {}
 				}
 			}
 		},

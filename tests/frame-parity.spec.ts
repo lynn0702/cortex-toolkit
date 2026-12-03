@@ -393,7 +393,7 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 		});
 
 		it('Item 3: spreads multi-die ring trait and set-level Dice across ring arc without duplicating list distinctions', async () => {
-			const raw = (await import('../data/templates/Dreamer_Architect.curio.json')).default;
+			const raw = (await import('../data/templates/Dreamer_Architect.character.curio.json')).default;
 			const character = structuredClone(raw) as unknown as Character;
 
 			// Set 0 (The Architect): set-level Dice [10, 10, 10] spreads into 3 ring die nodes without repeated Boss Die labels
@@ -484,7 +484,7 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 		});
 
 		it('Item 4: renders leader lines for Architect and Dreamer, but none for Vanguard', async () => {
-			const raw = (await import('../data/templates/Dreamer_Architect.curio.json')).default;
+			const raw = (await import('../data/templates/Dreamer_Architect.character.curio.json')).default;
 			const character = structuredClone(raw) as unknown as Character;
 
 			// Architect: set 0 (has image + name) -> renders leader line
@@ -514,7 +514,7 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 		});
 
 		it('Item 6: verifies The Dreamer & the Architect composition across all 4 sets', async () => {
-			const raw = (await import('../data/templates/Dreamer_Architect.curio.json')).default;
+			const raw = (await import('../data/templates/Dreamer_Architect.character.curio.json')).default;
 			const character = structuredClone(raw) as unknown as Character;
 
 			// 1. Architect (set 0)
@@ -589,7 +589,7 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 				expect(svg).not.toContain('<text');
 			}
 
-			const raw = (await import('../data/templates/Dreamer_Architect.curio.json')).default;
+			const raw = (await import('../data/templates/Dreamer_Architect.character.curio.json')).default;
 			const character = structuredClone(raw) as unknown as Character;
 			for (const traitSetID of [0, 3]) {
 				const wrapper = mount(TraitSetBlock, {

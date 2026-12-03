@@ -5,10 +5,10 @@ import axe from 'axe-core';
 import TraitSetBlock from '../js/trait-set-block.vue';
 import { materializeCharacter } from '../js/layered-materialize.ts';
 import type { Character, TraitSet } from '../js/model.ts';
-import kitchenSinkRaw from '../data/templates/kitchen-sink.template.layered.json';
-import retiredCrystallineRaw from '../data/templates/retired-crystalline.template.layered.json';
-import alienUsRaw from '../data/templates/alien-us.template.layered.json';
-import solarpunkCitizenRaw from '../data/templates/solarpunk-citizen.template.layered.json';
+import kitchenSinkRaw from '../data/templates/kitchen-sink.template.curio.json';
+import retiredCrystallineRaw from '../data/templates/retired-crystalline.template.curio.json';
+import alienUsRaw from '../data/templates/alien-us.template.curio.json';
+import solarpunkCitizenRaw from '../data/templates/solarpunk-citizen.template.curio.json';
 
 function materializeTemplateChar(raw: { character: Record<string, unknown> }): Character {
 	return reactive(materializeCharacter(raw.character) as unknown as Character) as Character;

@@ -246,11 +246,15 @@ const sourceScreenCss = allCssFiles.filter(
 let importantCount = 0;
 let zHard = 0;
 let emptyRulesets = 0;
+let subFloorFonts = 0;
 for (const file of sourceScreenCss) {
 	const s = fs.readFileSync(path.join(root, 'css', file), 'utf8');
 	importantCount += (s.match(/!important/g) || []).length;
 	zHard += (s.match(/z-index:\s*\d+/g) || []).length;
 	emptyRulesets += (s.match(/\{\s*\}/g) || []).length;
+	for (const m of s.matchAll(/font-size:\s*([\d.]+)rem/g)) {
+		if (Number.parseFloat(m[1]) < 0.75) subFloorFonts++;
+	}
 }
 let staticStyle = 0;
 (function walkVue(dir) {
@@ -264,20 +268,21 @@ let staticStyle = 0;
 	}
 })(path.join(root, 'js'));
 
-if (staticStyle > 0 || emptyRulesets > 0 || importantCount > 4 || zHard > 3) {
+const MAX_SUB_FLOOR_FONTS = 110;
+if (staticStyle > 0 || emptyRulesets > 0 || importantCount > 4 || zHard > 3 || subFloorFonts > MAX_SUB_FLOOR_FONTS) {
 	console.error(
-		`[FAIL] Style control budget exceeded: ${JSON.stringify({ staticStyle, emptyRulesets, importantCount, zHard })}`,
+		`[FAIL] Style control budget exceeded: ${JSON.stringify({ staticStyle, emptyRulesets, importantCount, zHard, subFloorFonts, maxSubFloorFonts: MAX_SUB_FLOOR_FONTS })}`,
 	);
 	process.exit(1);
 }
 
-// Verify splash showcase fonts in Dreamer_Architect.curio.json are self-hosted in css/fonts.css
+// Verify splash showcase fonts in Dreamer_Architect.character.curio.json are self-hosted in css/fonts.css
 const fontsCss = fs.readFileSync(path.join(root, 'css', 'fonts.css'), 'utf8');
 const bundledFontSet = new Set(
 	[...fontsCss.matchAll(/font-family:\s*['"]([^'"]+)['"]/g)].map((m) => m[1].trim().toLowerCase()),
 );
 const splashJson = JSON.parse(
-	fs.readFileSync(path.join(root, 'data', 'templates', 'Dreamer_Architect.curio.json'), 'utf8'),
+	fs.readFileSync(path.join(root, 'data', 'templates', 'Dreamer_Architect.character.curio.json'), 'utf8'),
 );
 const customSplashFontUrls = splashJson?.view?.theme?.customFonts || {};
 for (const fam of Object.values(splashJson?.view?.theme?.fonts || {})) {
@@ -286,7 +291,7 @@ for (const fam of Object.values(splashJson?.view?.theme?.fonts || {})) {
 	if (customSplashFontUrls[trimmed]) continue;
 	if (!bundledFontSet.has(trimmed.toLowerCase())) {
 		console.error(
-			`[FAIL] Splash font "${trimmed}" in Dreamer_Architect.curio.json is missing from css/fonts.css (run node scripts/fetch-fonts.mjs --ensure)`,
+			`[FAIL] Splash font "${trimmed}" in Dreamer_Architect.character.curio.json is missing from css/fonts.css (run node scripts/fetch-fonts.mjs --ensure)`,
 		);
 		process.exit(1);
 	}

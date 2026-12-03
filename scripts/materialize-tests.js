@@ -17,7 +17,9 @@ function ok(cond, name, extra) {
 }
 
 const root = path.join(__dirname, '..');
-const curio = JSON.parse(fs.readFileSync(path.join(root, 'data/templates/Dreamer_Architect.curio.json'), 'utf8'));
+const curio = JSON.parse(
+	fs.readFileSync(path.join(root, 'data/templates/Dreamer_Architect.character.curio.json'), 'utf8'),
+);
 const layered = toLayeredEntity(curio);
 
 const getDice = (t) => {

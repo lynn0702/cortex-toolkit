@@ -344,7 +344,7 @@ const customScale = { view: { style: { body: 'paired-slots' }, subtraitRatingLad
 	const { SELF_HOSTED_FONTS, isSelfHostedFont } = require('../js/self-hosted-fonts.ts');
 	const splashFonts = JSON.parse(
 		require('node:fs').readFileSync(
-			require('node:path').join(__dirname, '..', 'data', 'templates', 'Dreamer_Architect.curio.json'),
+			require('node:path').join(__dirname, '..', 'data', 'templates', 'Dreamer_Architect.character.curio.json'),
 			'utf8',
 		),
 	)?.view?.theme?.fonts;
@@ -352,7 +352,7 @@ const customScale = { view: { style: { body: 'paired-slots' }, subtraitRatingLad
 		if (typeof fam === 'string' && fam.trim()) {
 			ok(
 				isSelfHostedFont(fam),
-				`splash showcase font "${fam}" from Dreamer_Architect.curio.json is registered in SELF_HOSTED_FONTS`,
+				`splash showcase font "${fam}" from Dreamer_Architect.character.curio.json is registered in SELF_HOSTED_FONTS`,
 			);
 		}
 	}

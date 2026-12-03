@@ -62,6 +62,7 @@ const emit = defineEmits<{
 	(e: 'selectElement', selector: EditingPath): void;
 	(e: 'updateCharacter', character: Character): void;
 	(e: 'exportCharacter', id: string): void;
+	(e: 'shareCharacter', asBlankTemplate: boolean): void;
 	(e: 'saveSheetTemplate'): void;
 	(e: 'exportSheetTemplate'): void;
 	(e: 'addDieToRoller', die: Partial<DiceItem> | Partial<DiceItem>[]): void;
@@ -1227,6 +1228,7 @@ defineExpose({
 			:pageCount="pageCount"
 			@print="print"
 			@export="exportCharacter"
+			@share="emit('shareCharacter', printBlank)"
 			@update:printBlank="printBlank = $event"
 			@update:printBW="printBW = $event"
 			@update:printPageView="printPageView = $event"

@@ -64,9 +64,21 @@ function pipPlaceholder(trait: Trait): string {
 	return `${noun || 'Detail'}...`;
 }
 
+function displayTraitName(name: string | null | undefined): string {
+	return typeof name === 'string' ? name.replace(/~\d+$/, '') : '';
+}
+
+function assetDescription(trait: Trait): string {
+	const text = getPipChild(trait)?.name || trait.description || '';
+	if (!text) return '';
+	const title = displayTraitName(trait.name).trim().toLowerCase();
+	if (title && text.trim().toLowerCase() === title) return '';
+	return text;
+}
+
 function titleAriaLabel(item: RenderedTraitItem, assetFallback = false): string {
 	if (!item.isPlaceholder && item.trait.name) {
-		return item.trait.name + (submode.value === 'play' ? ' options' : ' edit');
+		return displayTraitName(item.trait.name) + (submode.value === 'play' ? ' options' : ' edit');
 	}
 	return assetFallback ? 'Edit asset' : (traitSet.value.noun || 'Name') + ' edit';
 }
@@ -122,12 +134,12 @@ function titleAriaLabel(item: RenderedTraitItem, assetFallback = false): string 
 		@click.stop="openTraitAt(s, item)"
 	>
 		<div class="trait-asset-name" v-if="!printBlank && !item.isPlaceholder && item.trait.name">
-			{{ item.trait.name }}
+			{{ displayTraitName(item.trait.name) }}
 		</div>
 		<div
 			class="trait-asset-desc"
-			v-if="!printBlank && !item.isPlaceholder && (getPipChild(item.trait)?.name || item.trait.description)"
-			v-html="renderText(getPipChild(item.trait)?.name || item.trait.description || '')"
+			v-if="!printBlank && !item.isPlaceholder && assetDescription(item.trait)"
+			v-html="renderText(assetDescription(item.trait))"
 		></div>
 		<div class="trait-asset-empty" v-else-if="printBlank || item.isPlaceholder"></div>
 		<div class="trait-asset-hint" v-else-if="submode === 'edit'">Click to edit asset...</div>
@@ -139,11 +151,11 @@ function titleAriaLabel(item: RenderedTraitItem, assetFallback = false): string 
 			<span
 				class="trait-name"
 				v-if="(!printBlank || isFixedSystemTrait(traitSet, item.trait)) && !item.isPlaceholder && item.trait.name"
-				>{{ item.trait.name }}</span
+				>{{ displayTraitName(item.trait.name) }}</span
 			>
 			<span class="trait-name trait-name-blank" v-else-if="printBlank || item.isPlaceholder || !item.trait.name">
 				<template v-if="isFixedSystemTrait(traitSet, item.trait) && !item.isPlaceholder">
-					{{ item.trait.name }}
+					{{ displayTraitName(item.trait.name) }}
 				</template>
 				<template v-else-if="(submode === 'edit' || isPlayMutableSet(traitSet)) && !printBlank">
 					<span class="trait-name-hint">{{ traitSet.noun || 'Name' }}...</span>
@@ -152,7 +164,7 @@ function titleAriaLabel(item: RenderedTraitItem, assetFallback = false): string 
 					<span class="trait-blank-line"></span>
 				</template>
 			</span>
-			<span class="trait-name" v-else>{{ item.trait.name || '' }}</span>
+			<span class="trait-name" v-else>{{ displayTraitName(item.trait.name) }}</span>
 		</button>
 		<span
 			v-if="getPipChild(item.trait) && (!props.inPartsGrid || !hasChildPartCell(traitSet, 'pip', 'rating'))"
@@ -247,14 +259,14 @@ function titleAriaLabel(item: RenderedTraitItem, assetFallback = false): string 
 			<span
 				class="trait-name"
 				v-if="(!printBlank || isFixedSystemTrait(traitSet, item.trait)) && !item.isPlaceholder && item.trait.name"
-				>{{ item.trait.name }}</span
+				>{{ displayTraitName(item.trait.name) }}</span
 			>
 			<span class="trait-name trait-name-blank" v-else-if="printBlank || item.isPlaceholder || !item.trait.name">
 				<template v-if="item.trait.name && getView(item.trait)?.prompt && !item.isPlaceholder">
-					{{ item.trait.name }} <span class="trait-blank-line"></span>
+					{{ displayTraitName(item.trait.name) }} <span class="trait-blank-line"></span>
 				</template>
 				<template v-else-if="isFixedSystemTrait(traitSet, item.trait) && !item.isPlaceholder">
-					{{ item.trait.name }}
+					{{ displayTraitName(item.trait.name) }}
 				</template>
 				<template v-else-if="(submode === 'edit' || isPlayMutableSet(traitSet)) && !printBlank">
 					<span class="trait-name-hint">{{ traitSet.noun || 'Name' }}...</span>
@@ -263,7 +275,7 @@ function titleAriaLabel(item: RenderedTraitItem, assetFallback = false): string 
 					<span class="trait-blank-line"></span>
 				</template>
 			</span>
-			<span class="trait-name" v-else>{{ item.trait.name || '' }}</span>
+			<span class="trait-name" v-else>{{ displayTraitName(item.trait.name) }}</span>
 		</button>
 		<button
 			v-if="!printBlank && !item.isPlaceholder && item.trait.ref && submode !== 'print'"

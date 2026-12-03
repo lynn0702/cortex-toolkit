@@ -39,6 +39,18 @@ import { useSheetTemplates, downloadJson } from './use-sheet-templates.ts';
 import { useSessionPools } from './use-session-pools.ts';
 import { useRosterActions } from './use-roster-actions.ts';
 import { DREAMER_ARCHITECT_SHOWCASE } from './showcase-templates.ts';
+import {
+	applyThemePatchToCharacter,
+	buildShareEnvelope,
+	consumePendingPwaSharedPayload,
+	createShareLink,
+	decodeSharePayload,
+	fetchExternalShareUrl,
+	fetchSharedById,
+	parseSharedPayload,
+	parseShareHashRoute,
+	type ThemeDeepLinkPatch,
+} from './share.ts';
 
 const Roster = defineAsyncComponent(() => import('./roster.vue'));
 const AddCharacterModal = defineAsyncComponent(() => import('./add-character-modal.vue'));
@@ -553,6 +565,90 @@ function usePreviewTemplate() {
 	createFromLibrary(target, false, false);
 }
 
+const pendingThemePatch = ref<ThemeDeepLinkPatch | null>(null);
+
+async function handleIncomingShareRoute(route: ReturnType<typeof parseShareHashRoute>) {
+	if (!route) return;
+	if (route.type === 'theme') {
+		pendingThemePatch.value = route.patch;
+		if (characters.value.length) {
+			const targetId = characterID.value || openCharacterIDs.value[0] || characters.value[0].id;
+			characterID.value = targetId;
+			if (!openCharacterIDs.value.includes(targetId)) {
+				openCharacterIDs.value = [targetId];
+			}
+			setMode('character', 'edit', true);
+		} else {
+			openPreview();
+			window.history.replaceState(null, '', '#/roster');
+		}
+		return;
+	}
+
+	try {
+		let raw: unknown = null;
+		if (route.type === 'stateless') {
+			raw = await decodeSharePayload(route.token);
+		} else if (route.type === 'short-id') {
+			raw = await fetchSharedById(route.id);
+		} else if (route.type === 'import-url') {
+			raw = await fetchExternalShareUrl(route.url);
+		} else if (route.type === 'share-target') {
+			raw = await consumePendingPwaSharedPayload();
+		}
+
+		const parsed = parseSharedPayload(raw);
+		if (!parsed) {
+			showToast(characterCurioFunctions.INVALID_FILE_MESSAGE, { tone: 'error' });
+			setMode('roster', null, true);
+			return;
+		}
+		openPreview(parsed.template);
+		showToast(`Loaded shared ${parsed.kind}: ${parsed.title}`);
+	} catch (err) {
+		showToast(err instanceof Error ? err.message : 'Could not open shared link.', { tone: 'error' });
+		setMode('roster', null, true);
+	}
+}
+
+function applyPendingThemePatch() {
+	const patch = pendingThemePatch.value;
+	if (!patch) return;
+	const target = character.value;
+	if (!target) {
+		showToast('Open or create a character to apply this theme.', { tone: 'warn' });
+		return;
+	}
+	applyThemePatchToCharacter(target, patch);
+	if (!isPreview.value) {
+		updateCharacter(target);
+	}
+	pendingThemePatch.value = null;
+	showToast(`Applied theme${patch.label ? `: ${patch.label}` : ''}`);
+}
+
+function dismissPendingThemePatch() {
+	pendingThemePatch.value = null;
+}
+
+async function handleShareActiveCharacter(asBlankTemplate = false) {
+	const target = character.value;
+	if (!target) return;
+	try {
+		const raw = toRaw(target) as CharacterModel;
+		const { payload, kind, title } = buildShareEnvelope(raw, asBlankTemplate);
+		const result = await createShareLink(payload, { title, kind });
+		if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+			await navigator.clipboard.writeText(result.shareUrl);
+			showToast(result.viaApi ? 'Short share link copied' : 'Share link copied');
+		} else {
+			window.prompt('Copy share link:', result.shareUrl);
+		}
+	} catch (err) {
+		showToast(err instanceof Error ? err.message : 'Could not create share link.', { tone: 'error' });
+	}
+}
+
 function setMode(m: string, sub: string | null, updateHash = true) {
 	if (mode.value === 'character' && submode.value === 'play' && (m !== 'character' || sub !== 'play')) {
 		if (hasUncommittedSessionChanges()) {
@@ -622,6 +718,16 @@ function setMode(m: string, sub: string | null, updateHash = true) {
 function parseRouteHash() {
 	const hash = window.location.hash || '#/roster';
 	isHandlingHash.value = true;
+
+	const shareRoute = parseShareHashRoute(hash);
+	if (shareRoute) {
+		void handleIncomingShareRoute(shareRoute);
+		nextTick(() => {
+			isHandlingHash.value = false;
+		});
+		return;
+	}
+
 	const clean = hash.replace(/^#\/?/, '');
 	const parts = clean.split('/');
 	const primary = parts[0] || 'roster';
@@ -1740,6 +1846,35 @@ defineExpose({
 					@spawnPeer="spawnCuriosity"
 				/>
 
+				<!-- THEME DEEP-LINK BANNER -->
+				<div class="template-update-banner theme-patch-banner" v-if="pendingThemePatch">
+					<span class="template-banner-label">
+						<span class="template-banner-badge"><i class="fas fa-palette" aria-hidden="true"></i> Theme</span>
+						<span class="template-banner-title">{{ pendingThemePatch.label || 'Shared Palette' }}</span>
+						<span class="theme-patch-swatches" aria-hidden="true">
+							<span
+								v-if="pendingThemePatch.primaryColor"
+								class="theme-patch-swatch"
+								:style="{ backgroundColor: pendingThemePatch.primaryColor }"
+							></span>
+							<span
+								v-if="pendingThemePatch.secondaryColor"
+								class="theme-patch-swatch"
+								:style="{ backgroundColor: pendingThemePatch.secondaryColor }"
+							></span>
+							<span
+								v-if="pendingThemePatch.accentColor"
+								class="theme-patch-swatch"
+								:style="{ backgroundColor: pendingThemePatch.accentColor }"
+							></span>
+						</span>
+					</span>
+					<div class="template-banner-actions">
+						<button type="button" class="btn-update-primary" @click.stop="applyPendingThemePatch">Apply theme</button>
+						<button type="button" class="btn-update-secondary" @click.stop="dismissPendingThemePatch">Dismiss</button>
+					</div>
+				</div>
+
 				<!-- TEMPLATE PREVIEW BANNER -->
 				<div class="template-update-banner template-preview-banner" v-if="isPreview">
 					<span class="template-banner-label">
@@ -1877,6 +2012,7 @@ defineExpose({
 					@selectElement="selectElement"
 					@updateCharacter="updateCharacter"
 					@exportCharacter="exportCharacter"
+					@shareCharacter="handleShareActiveCharacter"
 					@saveSheetTemplate="saveSheetTemplate"
 					@exportSheetTemplate="exportSheetTemplate"
 					@addDieToRoller="addDieToRoller"

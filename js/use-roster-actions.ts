@@ -462,7 +462,7 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 		let name = out.name && out.name.length ? out.name : 'Name';
 		const timestamp = new Date(out.dateModified || Date.now()).getTime() || Date.now();
 		name = name.replaceAll(/\s+/g, '_');
-		const filename = `${name}_${timestamp}.curio.json`;
+		const filename = `${name}_${timestamp}.character.curio.json`;
 
 		downloadJson(filename, out);
 	}

@@ -11,15 +11,11 @@
 	"files.insertFinalNewline": true,
 	"json.schemas": [
 		{
-			"fileMatch": [
-				"*.curio.json"
-			],
+			"fileMatch": ["*.character.curio.json"],
 			"url": "./schema/0.2/curiosity.schema.json"
 		},
 		{
-			"fileMatch": [
-				"*.template.layered.json"
-			],
+			"fileMatch": ["*.template.curio.json"],
 			"url": "./schema/0.2/sheet-template.schema.json"
 		}
 	]

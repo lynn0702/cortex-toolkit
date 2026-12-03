@@ -1,5 +1,5 @@
-import dreamerArchitectJson from '../data/templates/Dreamer_Architect.curio.json' with { type: 'json' };
-import vanguardFrameJson from '../data/templates/Vanguard_Frame.curio.json' with { type: 'json' };
+import dreamerArchitectJson from '../data/templates/Dreamer_Architect.character.curio.json' with { type: 'json' };
+import vanguardFrameJson from '../data/templates/Vanguard_Frame.character.curio.json' with { type: 'json' };
 import { characterToSheetTemplate, type Character } from './model.ts';
 
 /**

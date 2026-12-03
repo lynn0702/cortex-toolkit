@@ -321,7 +321,7 @@ const allItems = computed<PaletteItem[]>(() => {
 		}
 		if (ch.id) {
 			items.push(
-				makeAction('export-json', 'fa-download', 'Export Character JSON', 'Download .curio.json file', [
+				makeAction('export-json', 'fa-download', 'Export Character JSON', 'Download .character.curio.json file', [
 					'export',
 					'download',
 					'json',

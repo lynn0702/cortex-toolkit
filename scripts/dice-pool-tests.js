@@ -126,7 +126,7 @@ function ok(cond, name, extra) {
 
 // ---- Dreamer flattening
 {
-	const dreamerPath = path.resolve(__dirname, '../data/templates/Dreamer_Architect.curio.json');
+	const dreamerPath = path.resolve(__dirname, '../data/templates/Dreamer_Architect.character.curio.json');
 	const dreamer = JSON.parse(fs.readFileSync(dreamerPath, 'utf8'));
 	const flat = flattenCharacterTraits(dreamer);
 	const bossSingle = flat.find((t) => t.name === 'The Architect' && t.dice.length === 1);
