@@ -97,7 +97,7 @@ const mode = ref('roster');
 const submode = ref<string | null>(null);
 const editing = ref<EditingPath>([]);
 const viewY = ref<number | null>(null);
-const isStudioPanelOpen = ref(true);
+const isStudioPanelOpen = ref(false);
 const studioPanelTab = ref<'properties' | 'roller' | 'json'>('properties');
 const mobileDrawerState = ref<'staged' | 'split' | 'full'>('staged');
 
@@ -652,11 +652,13 @@ async function handleShareActiveCharacter(asBlankTemplate = false) {
 function setMode(m: string, sub: string | null, updateHash = true) {
 	if (mode.value === 'character' && submode.value === 'play' && (m !== 'character' || sub !== 'play')) {
 		if (hasUncommittedSessionChanges()) {
-			pendingNavigation = () => {
-				setMode(m, sub, updateHash);
-			};
-			showPlaySaveConfirm.value = true;
-			return;
+			void persist({ allowSessionCharacterSave: true });
+			for (const c of characters.value) {
+				if (c && c.id != null) {
+					baselineCharacters.set(String(c.id), JSON.stringify(toRaw(c)));
+				}
+			}
+			showToast('Saved session changes.');
 		}
 	}
 	if (previewCharacter.value && m !== 'character') {
@@ -693,19 +695,16 @@ function setMode(m: string, sub: string | null, updateHash = true) {
 		if (totalStagedDiceCount.value === 0 && character.value?.id) {
 			syncSessionPools(character.value.id);
 		}
-		// Narrow viewports (overlay drawer): land on the sheet, panel
-		// closed — it would otherwise cover the sheet on arrival. The
-		// Roller handle opens it explicitly.
-		const narrow = isNarrowViewport();
+		// Land on the sheet with the panel collapsed so the sheet owns the
+		// viewport; staging a die or clicking Roller opens it automatically.
 		mobileDrawerState.value = 'staged';
-		isStudioPanelOpen.value = !narrow;
+		isStudioPanelOpen.value = false;
 		studioPanelTab.value = 'roller';
 	} else if (m === 'character' && sub === 'edit') {
-		// Same overlay rule as Play: land on the sheet with the drawer
-		// closed. Tapping any trait opens it explicitly.
+		// Land on the sheet with the inspector collapsed; clicking any set or
+		// trait opens it automatically.
 		mobileDrawerState.value = 'staged';
-		const narrowEdit = isNarrowViewport();
-		isStudioPanelOpen.value = !narrowEdit;
+		isStudioPanelOpen.value = false;
 		studioPanelTab.value = 'properties';
 	} else {
 		mobileDrawerState.value = 'staged';

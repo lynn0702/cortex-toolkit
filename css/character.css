@@ -3167,6 +3167,36 @@ button.trait-title-btn {
 	}
 }
 
+/* Quiet Edit canvas on hover-capable desktops: reveal per-trait +Part and per-set actions on hover/focus/selection */
+@media (hover: hover) and (pointer: fine) {
+	.submode-edit .trait-active-part-bar {
+		opacity: 0;
+		transition: opacity 0.14s ease;
+	}
+
+	.submode-edit .trait:hover .trait-active-part-bar,
+	.submode-edit .trait:focus-within .trait-active-part-bar,
+	.submode-edit .trait:has(.trait-inner.selected) .trait-active-part-bar,
+	.submode-edit .trait-active-part-bar:has(.trait-part-picker) {
+		opacity: 1;
+	}
+
+	.submode-edit .set-header-pillar-chip,
+	.submode-edit .set-header-action-btn {
+		opacity: 0;
+		transition: opacity 0.14s ease;
+	}
+
+	.submode-edit .trait-set:hover .set-header-pillar-chip,
+	.submode-edit .trait-set:focus-within .set-header-pillar-chip,
+	.submode-edit .trait-set:has(.selected) .set-header-pillar-chip,
+	.submode-edit .trait-set:hover .set-header-action-btn,
+	.submode-edit .trait-set:focus-within .set-header-action-btn,
+	.submode-edit .trait-set:has(.selected) .set-header-action-btn {
+		opacity: 1;
+	}
+}
+
 .trait-set-top-controls {
 	display: flex;
 	align-items: center;

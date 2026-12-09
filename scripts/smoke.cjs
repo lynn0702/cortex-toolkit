@@ -237,6 +237,12 @@ async function runViewportSmoke(browser, width, height, tag, errors, fontRequest
 			if ((await expandPill.count()) > 0 && (await expandPill.first().isVisible())) {
 				await expandPill.first().click();
 				await page.waitForTimeout(250);
+			} else {
+				const rollerHandle = page.locator('.sheet-bar-roller').first();
+				if ((await rollerHandle.count()) > 0 && (await rollerHandle.isVisible())) {
+					await rollerHandle.click();
+					await page.waitForTimeout(250);
+				}
 			}
 
 			const d8Btn = page.locator('.die-btn[aria-label="Add d8"]').first();

@@ -46,38 +46,39 @@ function safeImageUrl(url: string | null | undefined) {
 			</button>
 
 			<div class="session-tabs">
-				<div v-for="c in openCharacters" :key="c.id" :class="['session-tab', { active: c.id === characterID }]">
-					<button
-						type="button"
-						class="session-tab-trigger"
-						:aria-current="c.id === characterID ? 'true' : undefined"
-						:title="'Switch to ' + (c.name || 'Curiosity')"
-						@click.stop="emit('focus', c.id)"
-					>
-						<img
-							v-if="getCuriosityThumbnailUrl(c)"
-							class="session-tab-avatar"
-							:src="safeImageUrl(getCuriosityThumbnailUrl(c))"
-							alt=""
-							width="22"
-							height="22"
-							loading="lazy"
-							decoding="async"
-						/>
-						<span v-else class="session-tab-icon" aria-hidden="true"><i class="fas fa-lightbulb"></i></span>
-						<span class="session-tab-name">{{ c.name || 'Unnamed' }}</span>
-					</button>
-					<button
-						v-if="openCharacters.length > 1"
-						type="button"
-						class="session-tab-close"
-						:aria-label="'Close ' + (c.name || 'Unnamed') + ' from session'"
-						title="Close from session"
-						@click.stop="emit('close', c.id)"
-					>
-						<i class="fas fa-times" aria-hidden="true"></i>
-					</button>
-				</div>
+				<template v-if="openCharacters.length > 1">
+					<div v-for="c in openCharacters" :key="c.id" :class="['session-tab', { active: c.id === characterID }]">
+						<button
+							type="button"
+							class="session-tab-trigger"
+							:aria-current="c.id === characterID ? 'true' : undefined"
+							:title="'Switch to ' + (c.name || 'Curiosity')"
+							@click.stop="emit('focus', c.id)"
+						>
+							<img
+								v-if="getCuriosityThumbnailUrl(c)"
+								class="session-tab-avatar"
+								:src="safeImageUrl(getCuriosityThumbnailUrl(c))"
+								alt=""
+								width="22"
+								height="22"
+								loading="lazy"
+								decoding="async"
+							/>
+							<span v-else class="session-tab-icon" aria-hidden="true"><i class="fas fa-lightbulb"></i></span>
+							<span class="session-tab-name">{{ c.name || 'Unnamed' }}</span>
+						</button>
+						<button
+							type="button"
+							class="session-tab-close"
+							:aria-label="'Close ' + (c.name || 'Unnamed') + ' from session'"
+							title="Close from session"
+							@click.stop="emit('close', c.id)"
+						>
+							<i class="fas fa-times" aria-hidden="true"></i>
+						</button>
+					</div>
+				</template>
 
 				<button
 					type="button"

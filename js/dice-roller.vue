@@ -1672,7 +1672,11 @@ defineExpose({
 			</div>
 
 			<!-- SECTION 1: DIVORCED WORD BANK -->
-			<section class="roller-section word-bank-section" aria-label="Word Bank">
+			<section
+				class="roller-section word-bank-section"
+				:class="{ 'is-empty': activeWordBank.length === 0 && !isTraitInputOpen }"
+				aria-label="Word Bank"
+			>
 				<div class="roller-section-header">
 					<span class="roller-label">WORD BANK</span>
 					<div class="wb-header-actions">
@@ -1774,7 +1778,6 @@ defineExpose({
 						</button>
 					</span>
 				</div>
-				<div v-else class="word-bank-empty">No labels staged</div>
 			</section>
 
 			<!-- SECTION 2: QUICK ADD DICE -->
