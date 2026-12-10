@@ -9,7 +9,7 @@ import TraitSetEditorConfirm from './trait-set-editor-confirm.vue';
 import VisibilityEye from './visibility-eye.vue';
 import TagEditor from './tag-editor.vue';
 import { useCuriosityGraph } from './curiosity-graph.ts';
-import type { Character } from './model.ts';
+import { ratingDice, resolveRating, type Character } from './model.ts';
 import type { EditingPath } from './use-history.ts';
 
 const props = withDefaults(
@@ -132,10 +132,8 @@ const dieDistributionTally = computed<string>(() => {
 	if (!ts || !Array.isArray(ts.traits) || ts.traits.length === 0) return '';
 	const counts = new Map<number, number>();
 	for (const trait of ts.traits) {
-		const rawVal = trait?.rating?.value;
-		const vals = Array.isArray(rawVal) ? rawVal : typeof rawVal === 'number' ? [rawVal] : [];
-		for (const v of vals) {
-			const n = Number(v);
+		const dice = ratingDice(resolveRating(trait, [ts]));
+		for (const n of dice) {
 			if (Number.isFinite(n) && n >= 4 && n <= 20) {
 				counts.set(n, (counts.get(n) || 0) + 1);
 			}

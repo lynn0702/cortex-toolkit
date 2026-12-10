@@ -68,6 +68,21 @@ const NAME_QUICK_PARTS: ReadonlyArray<{ key: NameQuickPartKey; label: string }> 
 
 const nameActionsRef = ref<HTMLElement | null>(null);
 const nameRatingBarAnchorRef = ref<HTMLElement | null>(null);
+const isEditingNameInPlay = ref(false);
+const playNameInputRef = ref<HTMLInputElement | null>(null);
+
+function openPlayNameEdit() {
+	if (submode.value !== 'play' || printBlank.value) return;
+	isEditingNameInPlay.value = true;
+	nextTick(() => {
+		playNameInputRef.value?.focus();
+		playNameInputRef.value?.select();
+	});
+}
+
+function closePlayNameEdit() {
+	isEditingNameInPlay.value = false;
+}
 
 const hasCustomNameTraits = computed(() =>
 	Boolean(traitSet.value && getRenderedTraits(traitSet.value, s.value).length > 0),
@@ -363,6 +378,16 @@ watch(
 		if (mode !== 'edit') {
 			showNameRatingBar.value = false;
 		}
+		if (mode !== 'play') {
+			isEditingNameInPlay.value = false;
+		}
+	},
+);
+
+watch(
+	() => character.value?.id,
+	() => {
+		isEditingNameInPlay.value = false;
 	},
 );
 
@@ -681,7 +706,36 @@ const nameBorderShape = computed<'none' | 'block' | 'line'>(() => {
 						</template>
 
 						<template v-else>
-							<div class="sheet-cell-content name-content" v-if="!printBlank && name" v-html="renderText(name)"></div>
+							<template v-if="submode === 'play' && !printBlank && nameShown('name')">
+								<input
+									v-if="isEditingNameInPlay"
+									ref="playNameInputRef"
+									type="text"
+									class="sheet-name-inline-input"
+									v-model="nameText"
+									placeholder="Name"
+									aria-label="Character name"
+									@click.stop
+									@keydown.enter="onInlineEnter"
+									@keydown.escape.stop.prevent="closePlayNameEdit"
+									@blur="closePlayNameEdit"
+								/>
+								<button
+									v-else
+									type="button"
+									class="sheet-name-play-btn"
+									:aria-label="name ? `Rename ${name}` : 'Edit character name'"
+									@click.stop="openPlayNameEdit"
+								>
+									<span class="sheet-cell-content name-content" v-if="name" v-html="renderText(name)"></span>
+									<span class="sheet-name-play-placeholder" v-else>Name...</span>
+								</button>
+							</template>
+							<div
+								class="sheet-cell-content name-content"
+								v-else-if="!printBlank && name"
+								v-html="renderText(name)"
+							></div>
 							<div class="sheet-blank-line" v-else></div>
 
 							<div

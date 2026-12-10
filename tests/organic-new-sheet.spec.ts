@@ -1184,4 +1184,67 @@ describe('Organic New Sheet ("Jimmy the Snitch d8")', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('allows inline renaming of curiosity Name and auto-focuses initial play-mutable trait input in Play mode', async () => {
+		const ch = reactive(freshBlankCharacter('play-inline-rename'));
+		ch.traitSets.push(
+			makeTraitSet({
+				id: 'play-traits',
+				name: 'Traits',
+				noun: 'Trait',
+				plural: 'Traits',
+				tags: [],
+				view: {
+					visibility: 'play-only',
+					playMutable: true,
+					ratingDisplay: 'rating',
+					style: { header: 'default', body: 'default' },
+				},
+				traits: [{ name: '', description: '', tags: [], traits: [], rating: { type: 'Die', value: [8] } }],
+			}),
+		);
+
+		const wrapper = mount(CharacterView, {
+			attachTo: document.body,
+			props: {
+				character: ch,
+				submode: 'play',
+				editing: [],
+				isDesktopPillars: true,
+			},
+		});
+
+		// 1. Tap curiosity Name in Play mode -> focused inline input -> rename -> blur closes input
+		const nameBtn = wrapper.find('.sheet-name-play-btn');
+		expect(nameBtn.exists()).toBe(true);
+		await nameBtn.trigger('click');
+		await wrapper.vm.$nextTick();
+
+		const nameInput = wrapper.find('.sheet-name-inline-input');
+		expect(nameInput.exists()).toBe(true);
+		expect(document.activeElement).toBe(nameInput.element);
+		await nameInput.setValue('Starship Horizon');
+		expect(ch.name).toBe('Starship Horizon');
+		await nameInput.trigger('blur');
+		await wrapper.vm.$nextTick();
+		expect(wrapper.find('.sheet-name-inline-input').exists()).toBe(false);
+		expect(wrapper.find('.sheet-name-play-btn').text()).toContain('Starship Horizon');
+
+		// 2. Tap initial unnamed trait in play-mutable set -> focused inline input
+		const initialTraitBtn = wrapper.find('.trait-set[data-set-index="1"] .trait-title-btn');
+		expect(initialTraitBtn.exists()).toBe(true);
+		await initialTraitBtn.trigger('click');
+		await wrapper.vm.$nextTick();
+
+		const traitInput = wrapper.find('.trait-set[data-set-index="1"] input.trait-name-inline-input');
+		expect(traitInput.exists()).toBe(true);
+		expect(document.activeElement).toBe(traitInput.element);
+		await traitInput.setValue('Hull Integrity');
+		expect(ch.traitSets[1].traits[0].name).toBe('Hull Integrity');
+
+		const audit = await axe.run(wrapper.element);
+		expect(audit.violations).toHaveLength(0);
+
+		wrapper.unmount();
+	});
 });

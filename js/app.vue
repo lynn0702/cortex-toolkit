@@ -925,10 +925,10 @@ function setPanelOpen(open: boolean) {
 function handleToggleStudio(tab: 'properties' | 'roller' | 'json') {
 	if (tab === 'roller' && submode.value !== 'play') tab = 'properties';
 	if (isStudioPanelOpen.value && studioPanelTab.value === tab) {
-		isStudioPanelOpen.value = false;
+		setPanelOpen(false);
 	} else {
-		isStudioPanelOpen.value = true;
 		studioPanelTab.value = tab;
+		setPanelOpen(true);
 	}
 }
 
@@ -939,8 +939,8 @@ function togglePanelPosition() {
 
 function openSheetPropertiesFromHeader() {
 	selectElement([]);
-	isStudioPanelOpen.value = true;
 	studioPanelTab.value = 'properties';
+	setPanelOpen(true);
 }
 
 function toggleMobileEditStudio() {

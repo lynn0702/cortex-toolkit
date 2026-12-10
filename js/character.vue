@@ -128,6 +128,14 @@ function setCanvasInlineTrait(target: [number, number] | null) {
 					null;
 				requestCanvasFocus(el);
 			});
+		} else if (props.submode === 'play') {
+			nextTick(() => {
+				const input = rootEl.value?.querySelector<HTMLInputElement>(
+					`[data-set-index="${target[0]}"] input.trait-name-inline-input`,
+				);
+				input?.focus();
+				input?.select();
+			});
 		}
 	} else {
 		canvasInlinePartTrait.value = null;

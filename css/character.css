@@ -3092,6 +3092,38 @@ button.trait-title-btn {
 	}
 }
 
+.sheet-name-play-btn {
+	flex: 1 1 5rem;
+	min-width: 0;
+	min-height: 2.25rem;
+	display: flex;
+	align-items: center;
+	padding: 0;
+	border: none;
+	border-bottom: 2px solid transparent;
+	border-radius: 0.25rem;
+	background: transparent;
+	text-align: left;
+	cursor: text;
+
+	&:hover {
+		border-bottom-color: var(--border-subtle);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-interactive);
+		outline-offset: 2px;
+	}
+}
+
+.sheet-name-play-placeholder {
+	color: var(--text-muted);
+	font-family: var(--font-heading);
+	font-size: max(1rem, var(--text-header));
+	font-weight: 700;
+	line-height: 1.25;
+}
+
 .sheet-name-die-strip,
 .sheet-name-play-dice,
 .sheet-name-dice-pool,

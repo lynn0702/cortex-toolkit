@@ -141,7 +141,7 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 				}
 				saveOpenCharacterIDs();
 				initHistory();
-				setMode('character', submode.value ?? 'edit', true);
+				setMode('character', 'edit', true);
 
 				saveLocalData();
 				showToast(
@@ -184,7 +184,7 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 			syncSessionPools(characterData.id);
 		}
 		initHistory();
-		setMode('character', templateId ? (submode.value ?? 'edit') : 'edit', true);
+		setMode('character', 'edit', true);
 
 		saveLocalData();
 	}
