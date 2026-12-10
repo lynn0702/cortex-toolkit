@@ -22,6 +22,8 @@ const emit = defineEmits<{
 	(e: 'saveSession'): void;
 	(e: 'togglePillars'): void;
 	(e: 'addPlayCard'): void;
+	(e: 'exportPack'): void;
+	(e: 'sharePack'): void;
 }>();
 
 function safeImageUrl(url: string | null | undefined) {
@@ -30,7 +32,7 @@ function safeImageUrl(url: string | null | undefined) {
 </script>
 
 <template>
-	<div class="session-nav" v-if="openCharacters.length > 0">
+	<div class="session-nav" v-if="openCharacters.length > 1">
 		<div class="session-nav-inner">
 			<!-- LEFT ANCHOR: PROPERTIES HANDLE -->
 			<button
@@ -148,6 +150,26 @@ function safeImageUrl(url: string | null | undefined) {
 				>
 					<i class="fas fa-building-columns" aria-hidden="true"></i>
 					<span class="sheet-bar-btn-label">Pillars</span>
+				</button>
+
+				<button
+					type="button"
+					class="sheet-bar-btn"
+					@click.stop="emit('exportPack')"
+					title="Export open curiosities as a .bundle.curio.json pack"
+				>
+					<i class="fas fa-download" aria-hidden="true"></i>
+					<span class="sheet-bar-btn-label">Export Pack</span>
+				</button>
+
+				<button
+					type="button"
+					class="sheet-bar-btn"
+					@click.stop="emit('sharePack')"
+					title="Copy a share link for all open curiosities"
+				>
+					<i class="fas fa-link" aria-hidden="true"></i>
+					<span class="sheet-bar-btn-label">Share Pack</span>
 				</button>
 
 				<button

@@ -345,16 +345,16 @@ onUnmounted(() => {
 
 			<div class="header-actions">
 				<button
-					v-if="mode === 'character' && submode === 'edit'"
+					v-if="mode === 'character' && (submode === 'edit' || submode === 'play')"
 					type="button"
 					class="header-btn-studio"
 					:class="{ active: isStudioOpen }"
 					:aria-pressed="Boolean(isStudioOpen)"
-					aria-label="Toggle Studio panel"
-					title="Toggle Studio panel"
+					:aria-label="submode === 'play' ? 'Toggle Dice Roller' : 'Toggle Properties'"
+					:title="submode === 'play' ? 'Dice Roller' : 'Properties'"
 					@click.stop="emit('toggleStudio')"
 				>
-					<i class="fas fa-sliders" aria-hidden="true"></i>
+					<i :class="submode === 'play' ? 'fas fa-dice' : 'fas fa-sliders'" aria-hidden="true"></i>
 				</button>
 				<button
 					type="button"

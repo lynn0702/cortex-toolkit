@@ -21,7 +21,7 @@ export interface ExecutionContextLike {
 export interface SharePayloadRequest {
 	payload?: unknown;
 	title?: string;
-	kind?: 'template' | 'character';
+	kind?: 'template' | 'character' | 'bundle';
 	ttlSeconds?: number;
 }
 
@@ -47,7 +47,7 @@ export interface ValidationSummary {
 
 export interface ValidationResult {
 	valid: boolean;
-	kind: 'template' | 'character' | 'unknown';
+	kind: 'template' | 'character' | 'bundle' | 'unknown';
 	errors: string[];
 	warnings: string[];
 	summary: ValidationSummary | null;

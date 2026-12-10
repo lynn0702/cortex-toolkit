@@ -4,7 +4,8 @@ const CACHE_VERSION = '__CURIO_SW_VERSION__';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const SHARE_TARGET_CACHE = 'character-curio-share-target';
 const SHARE_TARGET_KEY = '/__curio_shared_payload__';
-const MAX_SHARED_BYTES = 256 * 1024;
+// Local PWA Share Target writes only to browser Cache Storage, so allow embedded portraits up to 5 MB (network share links remain capped at 256 KB).
+const MAX_SHARED_BYTES = 5 * 1024 * 1024;
 
 // Populated by scripts/version-assets.js --site _site during deploy.
 const PRECACHE_URLS = ['__CURIO_SW_PRECACHE__'];

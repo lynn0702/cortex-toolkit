@@ -238,7 +238,7 @@ async function runViewportSmoke(browser, width, height, tag, errors, fontRequest
 				await expandPill.first().click();
 				await page.waitForTimeout(250);
 			} else {
-				const rollerHandle = page.locator('.sheet-bar-roller').first();
+				const rollerHandle = page.locator('.header-btn-studio, .sheet-bar-roller').first();
 				if ((await rollerHandle.count()) > 0 && (await rollerHandle.isVisible())) {
 					await rollerHandle.click();
 					await page.waitForTimeout(250);

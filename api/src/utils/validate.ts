@@ -32,6 +32,59 @@ export function validateCurioPayload(raw: unknown): ValidationResult {
 		};
 	}
 
+	if (raw.type === 'bundle' || Array.isArray(raw.characters)) {
+		const list = Array.isArray(raw.characters) ? raw.characters : [];
+		if (list.length === 0) {
+			return {
+				valid: false,
+				kind: 'bundle',
+				errors: ['Bundle must contain a non-empty "characters" array.'],
+				warnings,
+				summary: null,
+			};
+		}
+		const names: string[] = [];
+		let primaryColor = '#be123c';
+		let secondaryColor = '#d0efda';
+		let accentColor = '#0ea5e9';
+		for (let i = 0; i < list.length; i++) {
+			const itemRes = validateCurioPayload(list[i]);
+			if (!itemRes.valid) {
+				errors.push(`characters[${i}]: ${itemRes.errors[0] || 'invalid curiosity'}`);
+			} else if (itemRes.summary) {
+				names.push(itemRes.summary.title);
+				if (i === 0) {
+					primaryColor = itemRes.summary.primaryColor;
+					secondaryColor = itemRes.summary.secondaryColor;
+					accentColor = itemRes.summary.accentColor;
+				}
+			}
+		}
+		const bundleTitle =
+			typeof raw.title === 'string' && raw.title.trim()
+				? raw.title.trim().slice(0, 80)
+				: `Curiosity Pack (${names.length})`;
+		return {
+			valid: errors.length === 0,
+			kind: 'bundle',
+			errors,
+			warnings,
+			summary:
+				errors.length === 0
+					? {
+							title: bundleTitle,
+							subtitle: `Multi-Curiosity Pack · ${names.length} ${names.length === 1 ? 'sheet' : 'sheets'}`,
+							genre: 'Bundle',
+							setCount: names.length,
+							setNames: names,
+							primaryColor,
+							secondaryColor,
+							accentColor,
+						}
+					: null,
+		};
+	}
+
 	let kind: 'template' | 'character' = 'character';
 	let charObj: Record<string, unknown> | null = raw;
 

@@ -14,6 +14,14 @@ import {
 import { characterCurioFunctions } from './functions.ts';
 import { useCuriosityGraph } from './curiosity-graph.ts';
 import {
+	SFX_COSTS,
+	SFX_BENEFITS,
+	composeSfxDescription,
+	buildComposedSfxTrait,
+	buildHinderSfxTrait,
+	buildLimitTrait,
+} from './sfx-composer.ts';
+import {
 	getView,
 	ensureView,
 	getRating,
@@ -906,6 +914,48 @@ function openChildSubtrait(item: number | ChildSubtraitItem | { idx: number }) {
 	selectElement([isSetSubtraitMode.value ? 'subtrait' : 'trait', s, ...path, targetItem.idx]);
 }
 
+const isSfxBuilderOpen = ref(false);
+const sfxBuilderName = ref('');
+const sfxBuilderCost = ref('spend-pp');
+const sfxBuilderBenefit = ref('step-up');
+const sfxBuilderCondition = ref('');
+const sfxBuilderPreview = computed(() =>
+	composeSfxDescription(sfxBuilderCost.value, sfxBuilderBenefit.value, sfxBuilderCondition.value),
+);
+
+function appendChildBlockTrait(child: Trait) {
+	if (!canCreateSubtrait.value) return;
+	const tr = trait.value;
+	if (!tr) return;
+	if (!Array.isArray(tr.traits)) tr.traits = [];
+	tr.traits.push(child);
+	const newIdx = tr.traits.length - 1;
+	updateCharacter(props.character);
+	selectElement([isSetSubtraitMode.value ? 'subtrait' : 'trait', props.traitSetID, ...resolvedPath.value, newIdx]);
+}
+
+function addHinderSfx() {
+	appendChildBlockTrait(buildHinderSfxTrait());
+}
+
+function addLimitChild() {
+	appendChildBlockTrait(buildLimitTrait());
+}
+
+function submitComposedSfx() {
+	appendChildBlockTrait(
+		buildComposedSfxTrait({
+			name: sfxBuilderName.value,
+			costId: sfxBuilderCost.value,
+			benefitId: sfxBuilderBenefit.value,
+			condition: sfxBuilderCondition.value,
+		}),
+	);
+	sfxBuilderName.value = '';
+	sfxBuilderCondition.value = '';
+	isSfxBuilderOpen.value = false;
+}
+
 function addSubtrait() {
 	if (!canCreateSubtrait.value) return;
 	const tr = trait.value;
@@ -1761,6 +1811,60 @@ const hasAdvancedTraitSettings = computed(() =>
 									<span><i class="fas fa-plus"></i> Create subtrait</span>
 								</button>
 							</div>
+						</div>
+
+						<div class="sfx-quick-row" v-if="!isPlay && canCreateSubtrait">
+							<button type="button" class="sfx-quick-btn" @click.stop="addHinderSfx">+ Hinder</button>
+							<button type="button" class="sfx-quick-btn" @click.stop="addLimitChild">+ Limit</button>
+							<button
+								type="button"
+								class="sfx-quick-btn"
+								:aria-expanded="isSfxBuilderOpen"
+								@click.stop="isSfxBuilderOpen = !isSfxBuilderOpen"
+							>
+								{{ isSfxBuilderOpen ? 'Close SFX Builder' : 'Build SFX' }}
+							</button>
+						</div>
+
+						<div class="sfx-builder-card" v-if="!isPlay && canCreateSubtrait && isSfxBuilderOpen">
+							<div class="editor-field">
+								<label class="editor-sub-label" for="sfx-builder-name">SFX Name</label>
+								<input
+									id="sfx-builder-name"
+									type="text"
+									v-model="sfxBuilderName"
+									placeholder="Custom SFX name"
+									@click.stop
+								/>
+							</div>
+							<div class="editor-grid-2">
+								<div class="editor-field">
+									<label class="editor-sub-label" for="sfx-builder-cost">Cost</label>
+									<select id="sfx-builder-cost" v-model="sfxBuilderCost" @click.stop>
+										<option v-for="c in SFX_COSTS" :key="c.id" :value="c.id">{{ c.label }}</option>
+									</select>
+								</div>
+								<div class="editor-field">
+									<label class="editor-sub-label" for="sfx-builder-benefit">Benefit</label>
+									<select id="sfx-builder-benefit" v-model="sfxBuilderBenefit" @click.stop>
+										<option v-for="b in SFX_BENEFITS" :key="b.id" :value="b.id">{{ b.label }}</option>
+									</select>
+								</div>
+							</div>
+							<div class="editor-field">
+								<label class="editor-sub-label" for="sfx-builder-cond">Condition</label>
+								<input
+									id="sfx-builder-cond"
+									type="text"
+									v-model="sfxBuilderCondition"
+									placeholder="Optional trigger (e.g. protecting an ally)"
+									@click.stop
+								/>
+							</div>
+							<p class="sfx-builder-preview">{{ sfxBuilderPreview }}</p>
+							<button type="button" class="editor-button" @click.stop="submitComposedSfx">
+								<span><i class="fas fa-plus" aria-hidden="true"></i> Add SFX</span>
+							</button>
 						</div>
 					</div>
 

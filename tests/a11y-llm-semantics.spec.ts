@@ -511,7 +511,10 @@ describe('WCAG 2.2 AA, WAI-ARIA 1.2, & LLM Semantics Suite', () => {
 		// 3. Verify SessionNav does NOT render theme toggle (per spec: toggle is header-only)
 		const sessionNav = mount(SessionNav, {
 			props: {
-				openCharacters: [{ id: 'char1', name: 'Test', traitSets: [] }],
+				openCharacters: [
+					{ id: 'char1', name: 'Test', traitSets: [] },
+					{ id: 'char2', name: 'Companion', traitSets: [] },
+				],
 				characterID: 'char1',
 				submode: 'play',
 				playViewMode: 'split',

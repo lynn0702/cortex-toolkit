@@ -127,6 +127,26 @@ const selectedPillar = computed<string>({
 		}
 	},
 });
+const dieDistributionTally = computed<string>(() => {
+	const ts = props.character?.traitSets?.[props.traitSetID];
+	if (!ts || !Array.isArray(ts.traits) || ts.traits.length === 0) return '';
+	const counts = new Map<number, number>();
+	for (const trait of ts.traits) {
+		const rawVal = trait?.rating?.value;
+		const vals = Array.isArray(rawVal) ? rawVal : typeof rawVal === 'number' ? [rawVal] : [];
+		for (const v of vals) {
+			const n = Number(v);
+			if (Number.isFinite(n) && n >= 4 && n <= 20) {
+				counts.set(n, (counts.get(n) || 0) + 1);
+			}
+		}
+	}
+	if (counts.size === 0) return '';
+	return [...counts.entries()]
+		.sort((a, b) => b[0] - a[0])
+		.map(([die, count]) => `${count}×d${die}`)
+		.join(' · ');
+});
 </script>
 
 <template>
@@ -168,6 +188,11 @@ const selectedPillar = computed<string>({
 								v-model="name"
 								ref="inputName"
 							/>
+						</div>
+
+						<div v-if="!isName && dieDistributionTally" class="editor-die-tally" aria-label="Die distribution">
+							<span class="editor-die-tally-label">Dice</span>
+							<span class="editor-die-tally-values">{{ dieDistributionTally }}</span>
 						</div>
 
 						<div class="editor-grid-2" v-if="!isName && selectedPillar !== '__custom__' && !isCustomPillar">

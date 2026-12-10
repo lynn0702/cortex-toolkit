@@ -66,34 +66,15 @@
 	}
 }
 
-/* Push sheet column when space allows (>= 87.5rem) */
+/* Overlay drawer across desktop viewports so opening Properties/Roller never shifts the sheet sideways */
 
-@media screen and (min-width: 87.5rem) {
-	.play-shell.panel-open.panel-right .sheet-column {
-		margin-right: var(--studio-panel-width);
-
-		margin-left: 0;
-	}
-
-	.play-shell.panel-open.panel-left .sheet-column {
-		margin-left: var(--studio-panel-width);
-
-		margin-right: 0;
-	}
+.play-shell .sheet-column {
+	margin-left: 0;
+	margin-right: 0;
 }
 
-/* Below 87.5rem: Overlay drawer, sheet stays centered without margin shift */
-
-@media screen and (max-width: 87.4375rem) {
-	.play-shell .sheet-column {
-		margin-left: 0;
-
-		margin-right: 0;
-	}
-
-	.studio-panel {
-		box-shadow: 0 0 35px color-mix(in oklab, var(--text-main) 40%, transparent);
-	}
+.studio-panel:not(.panel-collapsed) {
+	box-shadow: 0 0 2.2rem color-mix(in oklab, var(--text-main) 32%, transparent);
 }
 
 /* Not-wide viewports: panel header buttons are icons only (labels hide; */

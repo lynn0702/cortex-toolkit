@@ -47,7 +47,7 @@ export function renderPreviewSvg(summary: ValidationSummary): string {
 	<text x="72" y="210" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="56" font-weight="800">${title}</text>
 	<text x="72" y="264" fill="#cbd5e1" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="400">${subtitle}</text>
 	<line x1="72" y1="318" x2="1128" y2="318" stroke="${accent}" stroke-opacity="0.4" stroke-width="2" />
-	<text x="72" y="362" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" letter-spacing="1.4">TRAIT SETS (${summary.setCount})</text>
+	<text x="72" y="362" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" letter-spacing="1.4">${summary.genre === 'Bundle' ? 'CURIOSITIES' : 'TRAIT SETS'} (${summary.setCount})</text>
 	${pillsSvg}
 	<text x="72" y="552" fill="#64748b" font-family="system-ui, -apple-system, sans-serif" font-size="18">characters.lynnjones.rocks</text>
 </svg>`;

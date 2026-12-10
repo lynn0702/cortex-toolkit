@@ -883,6 +883,21 @@ const portraitURL = computed({
 	},
 });
 
+const portraitIsDataUrl = computed(() => portraitURL.value.trim().startsWith('data:'));
+
+const portraitDataSizeKb = computed(() =>
+	portraitIsDataUrl.value ? Math.round((portraitURL.value.length * 3) / 4 / 1024) : 0,
+);
+
+const portraitUrlInputValue = computed({
+	get: () => (portraitIsDataUrl.value ? '' : portraitURL.value),
+	set: (val: string) => {
+		const trimmed = val.trim();
+		if (!trimmed && portraitIsDataUrl.value) return;
+		portraitURL.value = trimmed;
+	},
+});
+
 const portraitSafeUrl = computed(() => characterCurioFunctions.safeImageUrl(portraitURL.value));
 
 const portraitAlignment = computed({
@@ -1434,12 +1449,18 @@ function updateCharacter(character: Character) {
 									type="text"
 									id="char-portrait-url"
 									name="portraitURL"
-									v-model.lazy="portraitURL"
-									placeholder="Image URL (https://...)"
+									v-model.lazy="portraitUrlInputValue"
+									:placeholder="
+										portraitIsDataUrl ? 'Embedded upload — paste https:// URL to replace' : 'Image URL (https://...)'
+									"
 									autocorrect="off"
 									autocapitalize="none"
 									spellcheck="false"
 								/>
+								<span v-if="portraitDataSizeKb >= 100" class="editor-field-hint">
+									Embedded portrait (~{{ portraitDataSizeKb }} KB). Paste an HTTPS image URL for lighter storage and
+									share links.
+								</span>
 							</div>
 
 							<div class="editor-field">

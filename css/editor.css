@@ -3741,3 +3741,79 @@ dialog.trait-set-mini-dialog {
 		font-size: 0.85rem;
 	}
 }
+
+.editor-die-tally {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.35rem 0.6rem;
+	margin-bottom: 0.6rem;
+	border-radius: 0.375rem;
+	background: var(--bg-surface-muted);
+	border: 1px solid var(--border-subtle);
+	font-size: 0.78rem;
+}
+
+.editor-die-tally-label {
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--text-muted);
+}
+
+.editor-die-tally-values {
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	color: var(--text-main);
+}
+
+.sfx-quick-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	margin-top: 0.45rem;
+}
+
+.sfx-quick-btn {
+	border: 1px solid var(--border-subtle);
+	border-radius: 999rem;
+	background: var(--bg-surface-elevated);
+	color: var(--text-secondary);
+	font-family: var(--font-primary);
+	font-size: 0.78rem;
+	font-weight: 600;
+	padding: 0.2rem 0.6rem;
+	cursor: pointer;
+	transition:
+		border-color 0.15s ease,
+		color 0.15s ease;
+
+	&:hover,
+	&:focus-visible {
+		border-color: var(--color-interactive);
+		color: var(--text-main);
+	}
+}
+
+.sfx-builder-card {
+	margin-top: 0.5rem;
+	padding: 0.65rem;
+	border-radius: 0.5rem;
+	border: 1px solid var(--border-subtle);
+	background: var(--bg-surface-muted);
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+.sfx-builder-preview {
+	margin: 0;
+	padding: 0.45rem 0.55rem;
+	border-radius: 0.375rem;
+	background: var(--bg-surface-card);
+	border: 1px solid var(--border-subtle);
+	font-size: 0.82rem;
+	line-height: 1.4;
+	color: var(--text-main);
+}

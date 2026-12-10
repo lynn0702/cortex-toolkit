@@ -1036,7 +1036,7 @@ function getRelativeDateLabel(
 				ref="inputFile"
 				@change="importGetUploads"
 				multiple
-				accept=".json,.curio.json,.character.curio.json,.template.curio.json,application/json"
+				accept=".json,.curio.json,.character.curio.json,.template.curio.json,.bundle.curio.json,application/json"
 				aria-label="Import character files"
 			/>
 		</div>

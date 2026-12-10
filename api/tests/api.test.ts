@@ -200,4 +200,45 @@ describe('Character Curio Share API Worker', () => {
 		expect(svg).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
 		expect(svg).not.toContain('<script>alert');
 	});
+
+	it('validates and shares multi-curiosity bundle packs', async () => {
+		const env = makeEnv(true);
+		const pack = {
+			version: '0.2',
+			type: 'bundle',
+			title: 'Starter Party',
+			characters: [VALID_TEMPLATE.character, { ...VALID_TEMPLATE.character, name: 'Starlance' }],
+		};
+		const valRes = await worker.fetch(
+			new Request('https://api.characters.lynnjones.rocks/v1/validate', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(pack),
+			}),
+			env,
+		);
+		expect(valRes.status).toBe(200);
+		const valBody = (await valRes.json()) as { valid: boolean; kind: string; summary: { setCount: number } };
+		expect(valBody.valid).toBe(true);
+		expect(valBody.kind).toBe('bundle');
+		expect(valBody.summary.setCount).toBe(2);
+
+		const shareRes = await worker.fetch(
+			new Request('https://api.characters.lynnjones.rocks/v1/share', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(pack),
+			}),
+			env,
+		);
+		expect(shareRes.status).toBe(201);
+		const shared = (await shareRes.json()) as SharePayloadResponse;
+		const svgRes = await worker.fetch(
+			new Request(`https://api.characters.lynnjones.rocks/v1/preview/${shared.shareId}.svg`),
+			env,
+		);
+		expect(svgRes.status).toBe(200);
+		const svg = await svgRes.text();
+		expect(svg).toContain('CURIOSITIES (2)');
+	});
 });

@@ -4,15 +4,17 @@ import {
 	decodeSharePayload,
 	parseSharedPayload,
 	buildShareEnvelope,
+	buildBundleShareEnvelope,
 	createShareLink,
 	fetchSharedById,
 	isAllowedExternalShareUrl,
 	parseThemeDeepLink,
 	applyThemePatchToCharacter,
 	parseShareHashRoute,
+	remapBundleCuriosityIds,
 	MAX_SHARE_PAYLOAD_BYTES,
 } from '../js/share.ts';
-import type { Character } from '../js/model.ts';
+import { ensureCuriosityPortrait, type Character } from '../js/model.ts';
 
 function makeSampleCharacter(): Character {
 	return {
@@ -30,7 +32,7 @@ function makeSampleCharacter(): Character {
 			{
 				id: 'ts-name',
 				name: 'Name',
-				view: { layoutStyle: 'name', order: 0 },
+				view: { style: { body: 'name' }, order: 0 },
 				traits: [{ id: 't-name', name: 'Kaelen Vance', description: 'Void navigator' }],
 			},
 			{
@@ -158,6 +160,77 @@ describe('buildShareEnvelope', () => {
 		const tplChar = env.payload.character as Record<string, unknown>;
 		expect(tplChar.name).toBe('');
 		expect(tplChar.isTemplate).toBe(true);
+	});
+
+	it('strips oversize embedded data:image portraits while preserving https portrait URLs', () => {
+		const big = makeSampleCharacter();
+		const bigPortrait = ensureCuriosityPortrait(big);
+		if (bigPortrait) {
+			bigPortrait.url = 'data:image/png;base64,' + 'A'.repeat(MAX_SHARE_PAYLOAD_BYTES + 2048);
+		}
+		const bigEnv = buildShareEnvelope(big, false);
+		expect(bigEnv.strippedEmbeddedImages).toBe(true);
+		expect(JSON.stringify(bigEnv.payload)).not.toContain('data:image/png;base64');
+
+		const hosted = makeSampleCharacter();
+		const hostedPortrait = ensureCuriosityPortrait(hosted);
+		if (hostedPortrait) {
+			hostedPortrait.url = 'https://example.com/kaelen.webp';
+		}
+		const hostedEnv = buildShareEnvelope(hosted, false);
+		expect(hostedEnv.strippedEmbeddedImages).toBe(false);
+		expect(JSON.stringify(hostedEnv.payload)).toContain('https://example.com/kaelen.webp');
+	});
+
+	it('builds and parses multi-curiosity bundle share envelopes', async () => {
+		const pilot = makeSampleCharacter();
+		const ship = makeSampleCharacter();
+		ship.id = 'ship-1';
+		ship.name = 'Starlance';
+		const env = buildBundleShareEnvelope([pilot, ship], 'Pilot & Ship');
+		expect(env.kind).toBe('bundle');
+		expect(env.title).toBe('Pilot & Ship');
+		const token = await encodeSharePayload(env.payload);
+		const decoded = await decodeSharePayload(token);
+		const parsed = parseSharedPayload(decoded);
+		expect(parsed).not.toBeNull();
+		expect(parsed?.kind).toBe('bundle');
+		expect(parsed?.characters).toHaveLength(2);
+		expect(parsed?.characters?.[1].name).toBe('Starlance');
+	});
+
+	it('strips only the largest embedded data:image portraits first in a bundle', () => {
+		const smallChar = makeSampleCharacter();
+		const smallPortrait = ensureCuriosityPortrait(smallChar);
+		if (smallPortrait) {
+			smallPortrait.url = 'data:image/png;base64,' + 'S'.repeat(4096);
+		}
+		const hugeChar = makeSampleCharacter();
+		hugeChar.id = 'char-2';
+		hugeChar.name = 'Giant';
+		const hugePortrait = ensureCuriosityPortrait(hugeChar);
+		if (hugePortrait) {
+			hugePortrait.url = 'data:image/png;base64,' + 'L'.repeat(MAX_SHARE_PAYLOAD_BYTES + 2048);
+		}
+		const env = buildBundleShareEnvelope([smallChar, hugeChar], 'Mixed Pack');
+		expect(env.strippedEmbeddedImages).toBe(true);
+		const serialized = JSON.stringify(env.payload);
+		expect(serialized).toContain('S'.repeat(100));
+		expect(serialized).not.toContain('L'.repeat(100));
+	});
+
+	it('remaps colliding curiosity IDs and preserves internal pack ref links', () => {
+		const pilot = makeSampleCharacter();
+		pilot.id = 'pilot-1';
+		pilot.traitSets[1].traits![0].ref = 'ship-1';
+		const ship = makeSampleCharacter();
+		ship.id = 'ship-1';
+		ship.name = 'Starlance';
+
+		const remapped = remapBundleCuriosityIds([pilot, ship], new Set(['ship-1']));
+		expect(remapped[0].id).toBe('pilot-1');
+		expect(remapped[1].id).not.toBe('ship-1');
+		expect(remapped[0].traitSets[1].traits![0].ref).toBe(remapped[1].id);
 	});
 });
 

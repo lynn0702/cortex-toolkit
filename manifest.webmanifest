@@ -18,7 +18,14 @@
 			"files": [
 				{
 					"name": "file",
-					"accept": ["application/json", ".json", ".curio.json", ".character.curio.json", ".template.curio.json"]
+					"accept": [
+						"application/json",
+						".json",
+						".curio.json",
+						".character.curio.json",
+						".template.curio.json",
+						".bundle.curio.json"
+					]
 				}
 			]
 		}

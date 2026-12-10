@@ -474,6 +474,32 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 		}
 	}
 
+	async function exportCuriosityPack(list: CharacterModel[], label = 'Character_Curio') {
+		await ensureLibraryTemplates();
+		const out = (list || []).map((c) => {
+			const entry = sheetTemplateForExport(c);
+			const o = characterCurioFunctions.stripCharacterForExport(c, entry);
+			const filePrefs = characterCurioFunctions.prefsForExport(
+				prefs.value && prefs.value.characters ? prefs.value.characters[c.id] : null,
+				c,
+			);
+			if (filePrefs) o.prefs = filePrefs;
+			return characterCurioFunctions.orderCharacterKeys(o);
+		});
+		const bundle = {
+			version: '0.2',
+			type: 'bundle',
+			title: label.replaceAll('_', ' '),
+			dateExported: new Date().toISOString(),
+			count: out.length,
+			characters: out,
+		};
+		const safeSlug = label.replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '') || 'Curiosity_Pack';
+		const timestamp = new Date().getTime();
+		downloadJson(`${safeSlug}_${timestamp}.bundle.curio.json`, bundle);
+		showToast(`Exported pack (${out.length} ${out.length === 1 ? 'curiosity' : 'curiosities'})`);
+	}
+
 	async function exportAllCharacters() {
 		await ensureLibraryTemplates();
 		const out = (characters.value || []).map((c) => {
@@ -498,7 +524,7 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 		};
 
 		const timestamp = new Date().getTime();
-		const filename = `Character_Curio_Bundle_${timestamp}.json`;
+		const filename = `Character_Curio_${timestamp}.bundle.curio.json`;
 
 		downloadJson(filename, bundle);
 		showToast(
@@ -520,6 +546,7 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 		loadCharacter,
 		importCharacter,
 		exportCharacter,
+		exportCuriosityPack,
 		importSetPresets,
 		exportAllCharacters,
 	};

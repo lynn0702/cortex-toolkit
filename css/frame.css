@@ -240,10 +240,6 @@
 	}
 }
 
-.header-btn-studio {
-	display: none;
-}
-
 .header-btn-studio.active,
 .header-btn-studio.active:hover {
 	background: color-mix(in oklab, var(--color-interactive) 70%, black);

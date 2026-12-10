@@ -41,14 +41,17 @@ import { useRosterActions } from './use-roster-actions.ts';
 import { DREAMER_ARCHITECT_SHOWCASE } from './showcase-templates.ts';
 import {
 	applyThemePatchToCharacter,
+	buildBundleShareEnvelope,
 	buildShareEnvelope,
 	consumePendingPwaSharedPayload,
 	createShareLink,
 	decodeSharePayload,
 	fetchExternalShareUrl,
 	fetchSharedById,
+	MAX_SHARE_PAYLOAD_BYTES,
 	parseSharedPayload,
 	parseShareHashRoute,
+	remapBundleCuriosityIds,
 	type ThemeDeepLinkPatch,
 } from './share.ts';
 
@@ -565,7 +568,15 @@ function usePreviewTemplate() {
 	createFromLibrary(target, false, false);
 }
 
+function startBlankFromPreview() {
+	previewCharacter.value = null;
+	previewTemplateEntry.value = null;
+	previewDismissed.value = true;
+	createCharacter();
+}
+
 const pendingThemePatch = ref<ThemeDeepLinkPatch | null>(null);
+const pendingSharedBundle = ref<{ title: string; characters: CharacterModel[] } | null>(null);
 
 async function handleIncomingShareRoute(route: ReturnType<typeof parseShareHashRoute>) {
 	if (!route) return;
@@ -603,6 +614,12 @@ async function handleIncomingShareRoute(route: ReturnType<typeof parseShareHashR
 			setMode('roster', null, true);
 			return;
 		}
+		if (parsed.kind === 'bundle' && parsed.characters && parsed.characters.length > 0) {
+			pendingSharedBundle.value = { title: parsed.title, characters: parsed.characters };
+			openPreview(parsed.template);
+			showToast(`Loaded shared pack: ${parsed.title} (${parsed.characters.length} sheets)`);
+			return;
+		}
 		openPreview(parsed.template);
 		showToast(`Loaded shared ${parsed.kind}: ${parsed.title}`);
 	} catch (err) {
@@ -631,16 +648,95 @@ function dismissPendingThemePatch() {
 	pendingThemePatch.value = null;
 }
 
+function importPendingSharedBundle() {
+	const pack = pendingSharedBundle.value;
+	if (!pack || !pack.characters.length) return;
+	pendingSharedBundle.value = null;
+	previewCharacter.value = null;
+	previewTemplateEntry.value = null;
+	previewDismissed.value = true;
+
+	const existingIds = new Set(characters.value.map((c) => String(c.id || '')));
+	const remapped = remapBundleCuriosityIds(
+		pack.characters.map((ch) => toRaw(ch) as CharacterModel),
+		existingIds,
+	);
+	const importedIds: string[] = [];
+	for (const copy of remapped) {
+		characters.value.push(copy);
+		importedIds.push(copy.id);
+	}
+	if (importedIds.length > 0) {
+		openCharacterIDs.value = importedIds.slice();
+		characterID.value = importedIds[0];
+		saveOpenCharacterIDs();
+		persist();
+		setMode('character', 'play', true);
+		showToast(`Imported pack: ${pack.title} (${importedIds.length} curiosities)`);
+	}
+}
+
+function dismissPendingSharedBundle() {
+	pendingSharedBundle.value = null;
+}
+
+async function handleExportOpenPack() {
+	const list = openCharacters.value;
+	if (!list.length) return;
+	await exportCuriosityPack(
+		list,
+		list
+			.map((c) => c.name || 'Curiosity')
+			.slice(0, 2)
+			.join('_'),
+	);
+}
+
+async function handleShareOpenPack() {
+	const list = openCharacters.value;
+	if (!list.length) return;
+	try {
+		const rawList = list.map((c) => toRaw(c) as CharacterModel);
+		const { payload, kind, title, strippedEmbeddedImages } = buildBundleShareEnvelope(rawList);
+		if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > MAX_SHARE_PAYLOAD_BYTES) {
+			showToast('Pack is too large for a link — use Export Pack (.bundle.curio.json).', {
+				tone: 'warn',
+				durationMs: 4200,
+			});
+			return;
+		}
+		const result = await createShareLink(payload, { title, kind });
+		if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+			await navigator.clipboard.writeText(result.shareUrl);
+			let msg = result.viaApi ? 'Short pack share link copied' : 'Pack share link copied';
+			if (strippedEmbeddedImages) msg += ' (large embedded images omitted)';
+			if (!result.viaApi && result.shareUrl.length > 2000) {
+				msg += ' — long offline link, Export Pack recommended for chat';
+			}
+			showToast(msg, {
+				durationMs: strippedEmbeddedImages || (!result.viaApi && result.shareUrl.length > 2000) ? 4000 : 2500,
+			});
+		} else {
+			window.prompt('Copy pack share link:', result.shareUrl);
+		}
+	} catch (err) {
+		showToast(err instanceof Error ? err.message : 'Could not create pack share link.', { tone: 'error' });
+	}
+}
+
 async function handleShareActiveCharacter(asBlankTemplate = false) {
 	const target = character.value;
 	if (!target) return;
 	try {
 		const raw = toRaw(target) as CharacterModel;
-		const { payload, kind, title } = buildShareEnvelope(raw, asBlankTemplate);
+		const { payload, kind, title, strippedEmbeddedImages } = buildShareEnvelope(raw, asBlankTemplate);
 		const result = await createShareLink(payload, { title, kind });
 		if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
 			await navigator.clipboard.writeText(result.shareUrl);
-			showToast(result.viaApi ? 'Short share link copied' : 'Share link copied');
+			const baseMsg = result.viaApi ? 'Short share link copied' : 'Share link copied';
+			showToast(strippedEmbeddedImages ? `${baseMsg} (embedded image omitted)` : baseMsg, {
+				durationMs: strippedEmbeddedImages ? 3500 : 2500,
+			});
 		} else {
 			window.prompt('Copy share link:', result.shareUrl);
 		}
@@ -658,7 +754,7 @@ function setMode(m: string, sub: string | null, updateHash = true) {
 					baselineCharacters.set(String(c.id), JSON.stringify(toRaw(c)));
 				}
 			}
-			showToast('Saved session changes.');
+			showToast('Saved session changes.', { durationMs: 3200 });
 		}
 	}
 	if (previewCharacter.value && m !== 'character') {
@@ -1263,6 +1359,7 @@ const {
 	loadCharacter,
 	importCharacter,
 	exportCharacter,
+	exportCuriosityPack,
 	importSetPresets,
 	exportAllCharacters,
 } = useRosterActions({
@@ -1741,7 +1838,7 @@ defineExpose({
 		@undo="undo"
 		@redo="redo"
 		@toggleTheme="toggleDarkMode"
-		@toggleStudio="toggleMobileEditStudio"
+		@toggleStudio="handleToggleStudio(submode === 'play' ? 'roller' : 'properties')"
 		@openPalette="isPaletteOpen = true"
 		@focusCharacter="focusCharacter"
 		@closeCharacter="closeOpenCharacter"
@@ -1826,6 +1923,8 @@ defineExpose({
 				@saveSession="saveLocalData"
 				@togglePillars="toggleDesktopPillars"
 				@addPlayCard="openActivePlayPresetPicker"
+				@exportPack="handleExportOpenPack"
+				@sharePack="handleShareOpenPack"
 			/>
 
 			<main class="main" ref="main" @scroll="setViewY" @click.stop="handleMainClick">
@@ -1874,14 +1973,31 @@ defineExpose({
 					</div>
 				</div>
 
+				<!-- SHARED PACK IMPORT BANNER -->
+				<div class="template-update-banner template-preview-banner" v-if="pendingSharedBundle">
+					<span class="template-banner-label">
+						<span class="template-banner-badge">Pack</span>
+						<span class="template-banner-title">
+							{{ pendingSharedBundle.title }} ({{ pendingSharedBundle.characters.length }} curiosities)
+						</span>
+					</span>
+					<div class="template-banner-actions">
+						<button type="button" class="btn-update-primary" @click.stop="importPendingSharedBundle">
+							Import &amp; Open Pack
+						</button>
+						<button type="button" class="btn-update-secondary" @click.stop="dismissPendingSharedBundle">Dismiss</button>
+					</div>
+				</div>
+
 				<!-- TEMPLATE PREVIEW BANNER -->
-				<div class="template-update-banner template-preview-banner" v-if="isPreview">
+				<div class="template-update-banner template-preview-banner" v-if="isPreview && !pendingSharedBundle">
 					<span class="template-banner-label">
 						<span class="template-banner-badge">Preview</span>
 						<span class="template-banner-title">{{ previewCharacter?.name || 'Template' }}</span>
 					</span>
 					<div class="template-banner-actions">
 						<button type="button" class="btn-update-primary" @click.stop="usePreviewTemplate">Use this template</button>
+						<button type="button" class="btn-update-secondary" @click.stop="startBlankFromPreview">New blank</button>
 						<button type="button" class="btn-update-secondary" @click.stop="closePreview">Close preview</button>
 					</div>
 				</div>
@@ -2263,7 +2379,8 @@ defineExpose({
 			v-if="toastMessage"
 			class="toast-notification"
 			:class="['toast-' + toastTone, { 'has-action': Boolean(toastActionLabel) }]"
-			:aria-hidden="toastActionLabel ? undefined : 'true'"
+			role="status"
+			aria-live="polite"
 			@mouseenter="pauseToast"
 			@mouseleave="resumeToast()"
 			@focusin="pauseToast"

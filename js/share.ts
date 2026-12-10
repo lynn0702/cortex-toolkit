@@ -26,10 +26,11 @@ export type ShareHashRoute =
 	| { type: 'share-target' };
 
 export interface ParsedSharedPayload {
-	kind: 'template' | 'character';
+	kind: 'template' | 'character' | 'bundle';
 	title: string;
 	template: SheetTemplate;
 	character: Character;
+	characters?: Character[];
 }
 
 export interface CreateShareResult {
@@ -188,6 +189,29 @@ export function parseSharedPayload(raw: unknown): ParsedSharedPayload | null {
 	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 	const rec = raw as Record<string, unknown>;
 
+	if (rec.type === 'bundle' || Array.isArray(rec.characters)) {
+		const rawList = Array.isArray(rec.characters) ? rec.characters : [];
+		const parsedChars: Character[] = [];
+		for (const item of rawList) {
+			const one = parseSharedPayload(item);
+			if (one && one.character) {
+				parsedChars.push(one.character);
+			}
+		}
+		if (parsedChars.length === 0) return null;
+		const title =
+			(typeof rec.title === 'string' && rec.title.trim()) ||
+			`Shared Pack (${parsedChars.length} ${parsedChars.length === 1 ? 'curiosity' : 'curiosities'})`;
+		const first = parsedChars[0];
+		return {
+			kind: 'bundle',
+			title,
+			template: { id: `shared-pack-${first.id}`, version: 1, character: first },
+			character: first,
+			characters: parsedChars,
+		};
+	}
+
 	let kind: 'template' | 'character' = 'character';
 	let rawChar: unknown = rec;
 	let tplId = '';
@@ -238,10 +262,94 @@ export function parseSharedPayload(raw: unknown): ParsedSharedPayload | null {
 	return { kind, title, template, character: materialized };
 }
 
+function stripEmbeddedDataImages(value: unknown, targetMaxBytes = MAX_SHARE_PAYLOAD_BYTES): boolean {
+	const entries: Array<{ parent: Record<string, unknown>; key: string; length: number }> = [];
+	const walk = (node: unknown) => {
+		if (!node || typeof node !== 'object') return;
+		if (Array.isArray(node)) {
+			for (const item of node) walk(item);
+			return;
+		}
+		const rec = node as Record<string, unknown>;
+		for (const key of Object.keys(rec)) {
+			const val = rec[key];
+			if (typeof val === 'string' && /^data:image\//i.test(val.trim())) {
+				entries.push({ parent: rec, key, length: val.length });
+			} else if (val && typeof val === 'object') {
+				walk(val);
+			}
+		}
+	};
+	walk(value);
+	if (entries.length === 0) return false;
+
+	entries.sort((a, b) => b.length - a.length);
+	let stripped = false;
+	for (const entry of entries) {
+		if (new TextEncoder().encode(JSON.stringify(value)).byteLength <= targetMaxBytes) {
+			break;
+		}
+		entry.parent[entry.key] = '';
+		stripped = true;
+	}
+	return stripped;
+}
+
+export function remapBundleCuriosityIds(list: Character[], existingIds: ReadonlySet<string>): Character[] {
+	const used = new Set<string>(existingIds);
+	const idMap = new Map<string, string>();
+	const copies = list.map((ch) => {
+		const copy = structuredClone(ch) as Character;
+		const oldId = typeof copy.id === 'string' ? copy.id.trim() : '';
+		if (!oldId || used.has(oldId)) {
+			const nextId = characterCurioFunctions.generateUUID();
+			if (oldId) idMap.set(oldId, nextId);
+			copy.id = nextId;
+			used.add(nextId);
+		} else {
+			used.add(oldId);
+		}
+		return copy;
+	});
+
+	if (idMap.size === 0) return copies;
+
+	const rewriteTraitRefs = (traits: unknown) => {
+		if (!Array.isArray(traits)) return;
+		for (const tr of traits) {
+			if (!tr || typeof tr !== 'object') continue;
+			const rec = tr as { ref?: unknown; traits?: unknown };
+			if (typeof rec.ref === 'string' && idMap.has(rec.ref)) {
+				rec.ref = idMap.get(rec.ref);
+			}
+			rewriteTraitRefs(rec.traits);
+		}
+	};
+
+	for (const ch of copies) {
+		if (!Array.isArray(ch.traitSets)) continue;
+		for (const ts of ch.traitSets) {
+			if (!ts || typeof ts !== 'object') continue;
+			const rec = ts as { ref?: unknown; traits?: unknown };
+			if (typeof rec.ref === 'string' && idMap.has(rec.ref)) {
+				rec.ref = idMap.get(rec.ref);
+			}
+			rewriteTraitRefs(rec.traits);
+		}
+	}
+
+	return copies;
+}
+
 export function buildShareEnvelope(
 	ch: Character,
 	asBlankTemplate = false,
-): { payload: Record<string, unknown>; kind: 'template' | 'character'; title: string } {
+): {
+	payload: Record<string, unknown>;
+	kind: 'template' | 'character';
+	title: string;
+	strippedEmbeddedImages: boolean;
+} {
 	const clone = structuredClone(ch) as Character;
 	const layered = characterCurioFunctions.toLayeredEntity(clone as unknown as Record<string, unknown>);
 	const view = getView(clone);
@@ -250,6 +358,8 @@ export function buildShareEnvelope(
 		(typeof view?.template === 'string' && view.template.trim()) ||
 		'Character Sheet';
 
+	let payload: Record<string, unknown>;
+	let kind: 'template' | 'character';
 	if (asBlankTemplate) {
 		const templateChar = structuredClone(layered);
 		templateChar.name = '';
@@ -259,20 +369,67 @@ export function buildShareEnvelope(
 				.toLowerCase()
 				.replace(/[^a-z0-9]+/g, '-')
 				.replace(/^-|-$/g, '') || 'shared-template';
-		const envelope = characterCurioFunctions.orderTemplateKeys({
+		payload = characterCurioFunctions.orderTemplateKeys({
 			id: `shared-${slug}`,
 			version: 1,
 			character: templateChar,
 		});
-		return { payload: envelope, kind: 'template', title: baseTitle };
+		kind = 'template';
+	} else {
+		payload = layered;
+		kind = 'character';
 	}
 
-	return { payload: layered, kind: 'character', title: baseTitle };
+	let strippedEmbeddedImages = false;
+	const initialBytes = new TextEncoder().encode(JSON.stringify(payload)).byteLength;
+	if (initialBytes > MAX_SHARE_PAYLOAD_BYTES) {
+		strippedEmbeddedImages = stripEmbeddedDataImages(payload);
+	}
+
+	return { payload, kind, title: baseTitle, strippedEmbeddedImages };
+}
+
+export function buildBundleShareEnvelope(
+	list: Character[],
+	title?: string,
+): {
+	payload: Record<string, unknown>;
+	kind: 'bundle';
+	title: string;
+	strippedEmbeddedImages: boolean;
+} {
+	const layeredList = (list || []).map((ch) =>
+		characterCurioFunctions.toLayeredEntity(structuredClone(ch) as unknown as Record<string, unknown>),
+	);
+	const packTitle =
+		(typeof title === 'string' && title.trim()) ||
+		layeredList
+			.map((c) => (typeof c.name === 'string' ? c.name.trim() : ''))
+			.filter(Boolean)
+			.slice(0, 3)
+			.join(' + ') ||
+		`Curiosity Pack (${layeredList.length})`;
+
+	const payload: Record<string, unknown> = {
+		version: '0.2',
+		type: 'bundle',
+		title: packTitle,
+		count: layeredList.length,
+		characters: layeredList,
+	};
+
+	let strippedEmbeddedImages = false;
+	const initialBytes = new TextEncoder().encode(JSON.stringify(payload)).byteLength;
+	if (initialBytes > MAX_SHARE_PAYLOAD_BYTES) {
+		strippedEmbeddedImages = stripEmbeddedDataImages(payload);
+	}
+
+	return { payload, kind: 'bundle', title: packTitle, strippedEmbeddedImages };
 }
 
 export async function createShareLink(
 	payload: unknown,
-	opts: { title?: string; kind?: 'template' | 'character'; apiBase?: string; appOrigin?: string } = {},
+	opts: { title?: string; kind?: 'template' | 'character' | 'bundle'; apiBase?: string; appOrigin?: string } = {},
 ): Promise<CreateShareResult> {
 	const token = await encodeSharePayload(payload);
 	const originBase =
