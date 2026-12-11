@@ -115,7 +115,7 @@ function activateSubtrait(subtrait: Trait, size: number | null, parentOriginalIn
 <template>
 	<template v-if="props.part === 'track-label'">
 		<div class="attached-stress-divider" v-if="props.inPartsGrid && !isPartsInline(traitSet)"></div>
-		<template v-if="submode === 'play' && !printBlank && !item.isPlaceholder">
+		<template v-if="(submode === 'play' || submode === 'edit') && !printBlank && !item.isPlaceholder">
 			<input
 				v-if="isInlineTrackLabelOpen(item.originalIndex)"
 				type="text"

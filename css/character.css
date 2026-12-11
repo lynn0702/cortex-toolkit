@@ -3054,6 +3054,13 @@ button.trait-title-btn {
 		min-width: 0;
 		margin-top: 0;
 	}
+
+	.name-content {
+		font-size: var(--text-sheet-name);
+		font-weight: 800;
+		letter-spacing: -0.015em;
+		line-height: 1.15;
+	}
 }
 
 .is-compact-header .sheet-name-rating-row {
@@ -3069,9 +3076,10 @@ button.trait-title-btn {
 	background: transparent;
 	color: var(--text-main);
 	font-family: var(--font-heading);
-	font-size: max(1rem, var(--text-header));
+	font-size: var(--text-sheet-name);
 	font-weight: 800;
-	line-height: 1.25;
+	letter-spacing: -0.015em;
+	line-height: 1.15;
 	padding: 0.2rem 0.35rem;
 	box-sizing: border-box;
 
@@ -4004,6 +4012,135 @@ button.trait-title-btn {
 	gap: 0.4rem;
 	margin-top: 0.35rem;
 	width: 100%;
+}
+
+.trait-active-part-controls {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.trait-drag-handle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-inline-size: 1.95rem;
+	min-block-size: 1.95rem;
+	padding: 0 0.4rem;
+	border: 1px dashed var(--border-strong);
+	border-radius: 999rem;
+	background: transparent;
+	color: var(--text-secondary);
+	font-size: 0.8rem;
+	cursor: grab;
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+
+	&:is(:hover, :focus-visible) {
+		border-style: solid;
+		border-color: var(--color-interactive);
+		color: var(--color-interactive);
+		background: color-mix(in oklab, var(--color-interactive) 10%, transparent);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-interactive);
+		outline-offset: 2px;
+	}
+}
+
+@media (pointer: coarse) {
+	.trait-drag-handle {
+		min-inline-size: 2.75rem;
+		min-block-size: 2.75rem;
+	}
+}
+
+html.is-dragging-trait,
+html.is-dragging-trait * {
+	cursor: grabbing;
+}
+
+.trait {
+	position: relative;
+}
+
+.trait.trait-dragging {
+	position: relative;
+	z-index: var(--z-chip-drag);
+	translate: var(--drag-x, 0) var(--drag-y, 0);
+	scale: 1.02;
+	opacity: 0.94;
+	box-shadow: 0 0.5rem 1.25rem color-mix(in oklab, var(--text-main) 22%, transparent);
+	border-radius: 0.45rem;
+	pointer-events: none;
+}
+
+.trait.trait-drop-before::before,
+.trait.trait-drop-after::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	height: 2px;
+	background: var(--color-interactive);
+	border-radius: 1px;
+	pointer-events: none;
+	z-index: var(--z-local-insert);
+}
+
+.trait.trait-drop-before::before {
+	top: -0.25rem;
+}
+
+.trait.trait-drop-after::after {
+	bottom: -0.25rem;
+}
+
+.trait.trait-drop-beside {
+	padding-inline-end: 46%;
+}
+
+.trait-drop-beside-zone {
+	position: absolute;
+	top: 0.15rem;
+	bottom: 0.15rem;
+	right: 0;
+	width: 44%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	border: 2px dashed var(--color-interactive);
+	border-radius: 0.45rem;
+	background: color-mix(in oklab, var(--color-interactive) 14%, transparent);
+	color: var(--color-interactive);
+	font-family: var(--font-heading);
+	font-size: 0.78rem;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	pointer-events: none;
+	z-index: var(--z-local-insert);
+}
+
+@media (forced-colors: active) {
+	.trait.trait-drop-before::before,
+	.trait.trait-drop-after::after {
+		background: Highlight;
+	}
+
+	.trait-drop-beside-zone {
+		border-color: Highlight;
+		color: Highlight;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.trait.trait-dragging {
+		scale: 1;
+	}
 }
 
 .btn-trait-part-toggle {

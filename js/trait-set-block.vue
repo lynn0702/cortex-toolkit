@@ -474,7 +474,7 @@ watch(rootEl, (el) => {
 						selectElement(['traitSet', s]);
 					"
 				>
-					<i class="fas fa-sliders" aria-hidden="true"></i>
+					<i class="fas fa-cog" aria-hidden="true"></i>
 				</button>
 			</div>
 		</div>
@@ -543,7 +543,7 @@ watch(rootEl, (el) => {
 							selectElement(['traitSet', s]);
 						"
 					>
-						<i class="fas fa-sliders" aria-hidden="true"></i>
+						<i class="fas fa-cog" aria-hidden="true"></i>
 					</button>
 				</div>
 			</div>

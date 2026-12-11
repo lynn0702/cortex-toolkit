@@ -2,6 +2,7 @@
 import { getView, type Trait } from './model.ts';
 import { characterCurioFunctions } from './functions.ts';
 import { injectTraitSet } from './use-trait-set.ts';
+import { useTraitDrag } from './use-trait-drag.ts';
 import TraitSetPips from './trait-set-pips.vue';
 import InlineRatingBar from './inline-rating-bar.vue';
 import TraitRowTitle from './trait-row-title.vue';
@@ -75,28 +76,65 @@ function childTraitFor(trait: Trait | null | undefined, partKey: string) {
 function childRatingFor(trait: Trait | null | undefined, partKey: string) {
 	return resolveTraitRating(childTraitFor(trait, partKey), [trait]);
 }
+
+const {
+	listEl,
+	liveAnnouncement,
+	dragStyle,
+	isDraggingTrait,
+	isDropBefore,
+	isDropAfter,
+	isDropBeside,
+	onDragHandlePointerDown,
+	onDragHandlePointerMove,
+	onDragHandlePointerUp,
+	onDragHandlePointerCancel,
+	onDragHandleLostCapture,
+	onDragHandleKeyDown,
+} = useTraitDrag({
+	traitSet,
+	character,
+	submode,
+	printBlank,
+	updateCharacter,
+});
 </script>
 
 <template>
 	<div
+		ref="listEl"
 		class="trait-list"
 		:class="[
 			getView(traitSet)?.style?.body === 'list' ? 'trait-list-unrated' : '',
 			Number(getView(traitSet)?.traitColumns) > 1 ? 'trait-list-cols-' + getView(traitSet)?.traitColumns : '',
 		]"
 	>
+		<div class="sr-only" aria-live="polite" role="status">{{ liveAnnouncement }}</div>
 		<!-- PIPS BODY (XP / TRACK) -->
 		<TraitSetPips v-if="getView(traitSet)?.style?.body === 'pips'" />
 
 		<template v-else>
 			<template v-for="(item, t) in getRenderedTraits(traitSet, s)" :key="item.trait._lid || 't' + t">
 				<div
-					:class="getTraitClasses(item.trait)"
+					:class="[
+						getTraitClasses(item.trait),
+						{
+							'trait-dragging': isDraggingTrait(item.originalIndex),
+							'trait-drop-before': isDropBefore(item.originalIndex),
+							'trait-drop-after': isDropAfter(item.originalIndex),
+							'trait-drop-beside': isDropBeside(item.originalIndex),
+						},
+					]"
+					:style="dragStyle(item.originalIndex)"
+					:data-trait-index="item.originalIndex ?? undefined"
 					:data-trait-name="item.trait.name || undefined"
 					:data-trait-rating="firstDie(item.trait) ? 'd' + firstDie(item.trait) : undefined"
 					:data-trait-out="isTraitOut(item.trait, traitSet) ? 'true' : undefined"
 					:data-trait-questioned="isChildPipFilled(item.trait) ? 'true' : undefined"
 				>
+					<div v-if="isDropBeside(item.originalIndex)" class="trait-drop-beside-zone" aria-hidden="true">
+						<i class="fas fa-columns" aria-hidden="true"></i> 2 cols
+					</div>
 					<transition name="trait" appear>
 						<!-- PARTS GRID (explicit trait-part coordinates) -->
 						<div
@@ -351,19 +389,38 @@ function childRatingFor(trait: Trait | null | undefined, partKey: string) {
 						class="trait-active-part-bar"
 						@click.stop
 					>
-						<button
-							type="button"
-							class="btn-trait-part-toggle"
-							:class="{ active: isTraitPartMenuOpen(s, item.originalIndex) }"
-							:aria-expanded="isTraitPartMenuOpen(s, item.originalIndex)"
-							:aria-label="
-								'Part options for ' +
-								(item.trait.name || (traitSet.noun || 'Trait') + ' ' + ((item.originalIndex ?? 0) + 1))
-							"
-							@click.stop="toggleTraitPartMenu(s, item.originalIndex, $event.currentTarget as HTMLElement)"
-						>
-							<i class="fas fa-plus" aria-hidden="true"></i> Part
-						</button>
+						<div class="trait-active-part-controls">
+							<button
+								v-if="(traitSet.traits?.length ?? 0) >= 2"
+								type="button"
+								class="trait-drag-handle"
+								:aria-label="
+									'Reorder ' + (item.trait.name || (traitSet.noun || 'Trait') + ' ' + ((item.originalIndex ?? 0) + 1))
+								"
+								title="Drag to reorder or place beside"
+								@pointerdown="onDragHandlePointerDown(item.originalIndex, $event)"
+								@pointermove="onDragHandlePointerMove($event)"
+								@pointerup="onDragHandlePointerUp($event)"
+								@pointercancel="onDragHandlePointerCancel($event)"
+								@lostpointercapture="onDragHandleLostCapture($event)"
+								@keydown="onDragHandleKeyDown(item.originalIndex, $event)"
+							>
+								<i class="fas fa-grip-lines-vertical" aria-hidden="true"></i>
+							</button>
+							<button
+								type="button"
+								class="btn-trait-part-toggle"
+								:class="{ active: isTraitPartMenuOpen(s, item.originalIndex) }"
+								:aria-expanded="isTraitPartMenuOpen(s, item.originalIndex)"
+								:aria-label="
+									'Part options for ' +
+									(item.trait.name || (traitSet.noun || 'Trait') + ' ' + ((item.originalIndex ?? 0) + 1))
+								"
+								@click.stop="toggleTraitPartMenu(s, item.originalIndex, $event.currentTarget as HTMLElement)"
+							>
+								<i class="fas fa-plus" aria-hidden="true"></i> Part
+							</button>
+						</div>
 						<div
 							v-if="isTraitPartMenuOpen(s, item.originalIndex)"
 							class="organic-part-chips trait-inline-part-chips"

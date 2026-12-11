@@ -229,11 +229,15 @@ export function useTraitSet(props: TraitSetProps, emit: TraitSetEmit) {
 	const activePoolAddIndex = ref<number | null>(null);
 
 	function isInlineTrackLabelOpen(tIdx: number | null | undefined): boolean {
-		return props.submode === 'play' && typeof tIdx === 'number' && activeTrackLabelIndex.value === tIdx;
+		return (
+			(props.submode === 'play' || props.submode === 'edit') &&
+			typeof tIdx === 'number' &&
+			activeTrackLabelIndex.value === tIdx
+		);
 	}
 
 	function openInlineTrackLabel(tIdx: number | null | undefined) {
-		if (props.submode !== 'play' || typeof tIdx !== 'number') return;
+		if ((props.submode !== 'play' && props.submode !== 'edit') || typeof tIdx !== 'number') return;
 		activeTrackLabelIndex.value = tIdx;
 	}
 

@@ -572,7 +572,7 @@ const nameBorderShape = computed<'none' | 'block' | 'line'>(() => {
 							aria-label="Sheet and theme settings"
 							@click.stop="selectElement(['name'])"
 						>
-							<i class="fas fa-sliders" aria-hidden="true"></i>
+							<i class="fas fa-cog" aria-hidden="true"></i>
 						</button>
 					</div>
 
@@ -701,7 +701,7 @@ const nameBorderShape = computed<'none' | 'block' | 'line'>(() => {
 								aria-label="Sheet and theme settings"
 								@click.stop="selectElement(['name'])"
 							>
-								<i class="fas fa-sliders" aria-hidden="true"></i>
+								<i class="fas fa-cog" aria-hidden="true"></i>
 							</button>
 						</template>
 

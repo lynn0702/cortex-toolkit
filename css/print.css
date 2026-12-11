@@ -4164,8 +4164,10 @@ body:has(.character-sheet.submode-print) {
 		grid-template-columns: 1fr;
 	}
 
-	.character-sheet:not(.submode-print) .trait-list-cols-2,
-	.character-sheet:not(.submode-print) .trait-list-cols-3,
+	.character-sheet:not(.submode-print) .trait-list-cols-3 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
 	.character-sheet:not(.submode-print) .trait-set-style-labeled-fields .trait-labeled-fields {
 		grid-template-columns: minmax(0, 1fr);
 	}

@@ -1989,10 +1989,31 @@
 		align-items: center;
 		justify-content: center;
 	}
+}
 
-	.character-sheet:not(.submode-print) .trait-set-style-two-columns-detailed .trait-list,
-	.character-sheet:not(.submode-print) .trait-set-style-two-columns-compact .trait-list {
+.character-sheet:not(.submode-print) .trait-set-body:has(> .trait-list) {
+	container: trait-set-body / inline-size;
+}
+
+@container trait-set-body (inline-size < 20rem) {
+	.trait-list.trait-list-cols-2,
+	.trait-list.trait-list-cols-3,
+	.trait-set-style-two-columns-detailed .trait-list,
+	.trait-set-style-two-columns-compact .trait-list {
 		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@container trait-set-body (inline-size < 28rem) {
+	.trait-list.trait-list-cols-2 > .trait:has(.attached-stress-track, .trait-description, .trait-sfx),
+	.trait-list.trait-list-cols-3 > .trait:has(.attached-stress-track, .trait-description, .trait-sfx),
+	.trait-set-style-two-columns-detailed
+		.trait-list
+		> .trait:has(.attached-stress-track, .trait-description, .trait-sfx),
+	.trait-set-style-two-columns-compact
+		.trait-list
+		> .trait:has(.attached-stress-track, .trait-description, .trait-sfx) {
+		grid-column: 1 / -1;
 	}
 }
 

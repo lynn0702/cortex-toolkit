@@ -58,6 +58,8 @@
 	--highlight-radius: 0.5em;
 
 	/* TYPOGRAPHIC & ICON TOKENS (REM-based, auto-scales down in print) */
+	--text-sheet-name: 1.65rem;
+	/* Character / curiosity display name */
 	--text-header: 1.2rem;
 	/* Trait set headers (sidebar & top) */
 	--text-trait-title: 1rem;
@@ -390,6 +392,22 @@ textarea:focus-visible {
 	.btn-remove-header-portrait {
 		min-width: 2.75rem;
 		min-height: 2.75rem;
+	}
+
+	.btn-update-primary,
+	.btn-update-secondary,
+	.studio-tab-btn,
+	.wb-action-btn,
+	.sep-mode-toggle,
+	.roller-remove-pool-link,
+	.set-header-pillar-chip,
+	.set-header-action-btn {
+		min-height: 2.25rem;
+	}
+
+	.trait-title-btn,
+	.btn-hinder-pill {
+		min-height: 2rem;
 	}
 }
 
