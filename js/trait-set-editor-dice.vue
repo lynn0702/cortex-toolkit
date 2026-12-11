@@ -575,14 +575,33 @@ function commitPipBubbleCount(event: Event) {
 			<div class="editor-row-inline flex-wrap">
 				<div class="flex-1 min-w-5rem">
 					<label :for="'trait-set-' + traitSetID + '-counter-number'" class="editor-sub-label">Count</label>
-					<input
-						type="number"
-						:id="'trait-set-' + traitSetID + '-counter-number'"
-						name="setCounterNumber"
-						v-model.number="setCounterNumber"
-						inputmode="numeric"
-						class="w-full"
-					/>
+					<div class="num-stepper">
+						<button
+							type="button"
+							class="btn-step"
+							:disabled="setCounterNumber <= counterBounds()[0]"
+							aria-label="Decrease counter"
+							@click="setCounterNumber = Math.max(counterBounds()[0], setCounterNumber - 1)"
+						>
+							<i class="fas fa-minus" aria-hidden="true"></i>
+						</button>
+						<input
+							type="number"
+							:id="'trait-set-' + traitSetID + '-counter-number'"
+							name="setCounterNumber"
+							v-model.number="setCounterNumber"
+							inputmode="numeric"
+						/>
+						<button
+							type="button"
+							class="btn-step"
+							:disabled="setCounterNumber >= counterBounds()[1]"
+							aria-label="Increase counter"
+							@click="setCounterNumber = Math.min(counterBounds()[1], setCounterNumber + 1)"
+						>
+							<i class="fas fa-plus" aria-hidden="true"></i>
+						</button>
+					</div>
 				</div>
 				<div class="flex-1 min-w-4rem">
 					<label :for="'trait-set-' + traitSetID + '-counter-min'" class="editor-sub-label">Min</label>

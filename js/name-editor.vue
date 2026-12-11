@@ -1148,12 +1148,31 @@ function scrollToStyleAnchor(anchorId: string) {
 							<div v-else-if="sheetRatingMode === 'Counter'" class="editor-grid-2">
 								<div>
 									<label for="char-name-counter-val" class="editor-sub-label">Value</label>
-									<input
-										id="char-name-counter-val"
-										type="number"
-										:value="getNameCounterField('value')"
-										@change="setNameCounterField('value', targetValue($event))"
-									/>
+									<div class="num-stepper">
+										<button
+											type="button"
+											class="btn-step"
+											aria-label="Decrease counter"
+											@click="setNameCounterField('value', String(Number(getNameCounterField('value') || 0) - 1))"
+										>
+											<i class="fas fa-minus" aria-hidden="true"></i>
+										</button>
+										<input
+											id="char-name-counter-val"
+											type="number"
+											inputmode="numeric"
+											:value="getNameCounterField('value')"
+											@change="setNameCounterField('value', targetValue($event))"
+										/>
+										<button
+											type="button"
+											class="btn-step"
+											aria-label="Increase counter"
+											@click="setNameCounterField('value', String(Number(getNameCounterField('value') || 0) + 1))"
+										>
+											<i class="fas fa-plus" aria-hidden="true"></i>
+										</button>
+									</div>
 								</div>
 								<div>
 									<label for="char-name-counter-min" class="editor-sub-label">Min</label>

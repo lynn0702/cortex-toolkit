@@ -2,7 +2,8 @@
 import { computed } from 'vue';
 import { DIE_LADDER, ensureView, getView, type Character, type TraitSet } from './model.ts';
 import { characterCurioFunctions } from './functions.ts';
-import { SELF_HOSTED_FONTS, isSelfHostedFont } from './self-hosted-fonts.ts';
+import { isSelfHostedFont } from './self-hosted-fonts.ts';
+import FontPicker from './font-picker.vue';
 
 type StyleRole = 'sheet-name' | 'set-header' | 'trait-name' | 'description';
 
@@ -40,29 +41,6 @@ const emit = defineEmits<{
 	(e: 'insertMarkdown', token: 'bold' | 'italic' | 'link'): void;
 }>();
 
-const QUICK_FONTS: ReadonlyArray<string> = [
-	...SELF_HOSTED_FONTS,
-	'Cinzel',
-	'Cormorant Garamond',
-	'Crimson Pro',
-	'Exo 2',
-	'Fira Sans',
-	'Fraunces',
-	'Inter',
-	'Lato',
-	'Lora',
-	'Merriweather',
-	'Montserrat',
-	'Oswald',
-	'Playfair Display',
-	'Raleway',
-	'Roboto',
-	'Roboto Slab',
-	'Source Sans 3',
-	'Space Grotesk',
-	'Spectral',
-];
-
 const SET_LAYOUT_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
 	{ value: 'default', label: 'Default' },
 	{ value: 'two-columns-compact', label: '2-Col Compact' },
@@ -97,40 +75,32 @@ const currentFont = computed(() => {
 	return typeof val === 'string' && val.trim() ? val.trim() : '';
 });
 
-const fontOptions = computed<string[]>(() => {
-	const list = [...QUICK_FONTS];
+const customFontNames = computed<string[]>(() => {
 	const custom = getView(props.character)?.customFonts;
-	if (Array.isArray(custom)) {
-		for (const entry of custom) {
-			const name = entry?.name?.trim();
-			if (name && !list.includes(name)) list.push(name);
-		}
-	}
-	if (currentFont.value && !list.includes(currentFont.value)) {
-		list.unshift(currentFont.value);
-	}
-	return list;
+	if (!Array.isArray(custom)) return [];
+	return custom.map((entry) => entry?.name?.trim()).filter((name): name is string => Boolean(name));
 });
 
-function onFontChange(event: Event) {
-	const value = (event.target as HTMLSelectElement).value;
-	if (value === '__more__') {
-		(event.target as HTMLSelectElement).value = currentFont.value;
-		emit('openFonts');
-		return;
-	}
+const fontPickerId = computed(() => `inline-style-font-${props.role}`);
+
+function setFont(value: string) {
+	const trimmed = value.trim();
 	const v = ensureView(props.character);
 	if (!v.theme || typeof v.theme !== 'object') v.theme = {};
 	if (!v.theme.fonts || typeof v.theme.fonts !== 'object') v.theme.fonts = {};
-	if (value) {
-		v.theme.fonts[fontSlot.value] = value;
-		if (!isSelfHostedFont(value)) {
-			characterCurioFunctions.loadGoogleFont(value);
+	if (trimmed) {
+		v.theme.fonts[fontSlot.value] = trimmed;
+		if (!isSelfHostedFont(trimmed) && !customFontNames.value.some((n) => n.toLowerCase() === trimmed.toLowerCase())) {
+			characterCurioFunctions.loadGoogleFont(trimmed);
 		}
 	} else {
 		delete v.theme.fonts[fontSlot.value];
 	}
 	emit('change');
+}
+
+function resetFont() {
+	setFont('');
 }
 
 const transformSlot = computed<'headingTransform' | 'traitTransform' | null>(() => {
@@ -280,17 +250,16 @@ const toolbarLabel = computed(() => {
 
 		<!-- SHEET NAME / TRAIT NAME / DESCRIPTION: TYPOGRAPHY & ELEMENT TOOLS -->
 		<div v-else class="inline-style-bar-group">
-			<select
-				class="inline-style-font-select"
-				:aria-label="fontSlotLabel"
-				:title="fontSlotLabel"
-				:value="currentFont"
-				@change="onFontChange"
-			>
-				<option value="">{{ defaultFont }} (Default)</option>
-				<option v-for="fam in fontOptions" :key="fam" :value="fam">{{ fam }}</option>
-				<option value="__more__">All fonts &amp; URLs…</option>
-			</select>
+			<FontPicker
+				:model-value="currentFont"
+				:default-font="defaultFont"
+				:input-id="fontPickerId"
+				:name="fontPickerId"
+				:label="fontSlotLabel"
+				:custom-fonts="customFontNames"
+				@update:model-value="setFont"
+				@reset="resetFont"
+			/>
 
 			<div v-if="transformSlot" class="inline-style-case-group" role="group" aria-label="Text casing">
 				<button

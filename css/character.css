@@ -40,6 +40,8 @@
 }
 
 .character-sheet {
+	font-family: var(--font-primary);
+
 	&.v-enter-active,
 	&.v-leave-active {
 		transition:
@@ -952,7 +954,7 @@
 	.trait-title .trait-name,
 	.trait-name,
 	.trait-name-inline-input {
-		font-family: var(--font-primary);
+		font-family: var(--font-secondary);
 		text-transform: none;
 		font-weight: 400;
 		letter-spacing: normal;
@@ -963,7 +965,7 @@
 		gap: 0;
 
 		.trait-name {
-			font-family: var(--font-primary);
+			font-family: var(--font-secondary);
 			text-transform: none;
 			font-weight: 400;
 			letter-spacing: normal;
@@ -3524,6 +3526,39 @@ button.trait-title-btn {
 	gap: 0.3rem;
 }
 
+.inline-style-bar .font-picker {
+	flex: 1 1 11rem;
+	min-width: 10.5rem;
+	max-width: 15.5rem;
+	font-family: var(--font-ui);
+
+	.font-picker-control {
+		min-height: 2rem;
+		padding: 0.12rem 0.25rem 0.12rem 0.45rem;
+		border: 1px solid var(--border-strong);
+		background: var(--bg-surface-card);
+		color: var(--text-main);
+	}
+
+	.font-picker-ag {
+		font-size: 1rem;
+		min-width: 1.35rem;
+	}
+
+	input.font-picker-input {
+		font-size: 0.8rem;
+		font-weight: 600;
+		padding: 0.1rem 0.1rem;
+	}
+
+	.font-picker-listbox {
+		min-width: 15rem;
+		background: var(--bg-surface-elevated);
+		color: var(--text-main);
+		border-color: var(--border-strong);
+	}
+}
+
 .inline-style-font-select {
 	min-height: 2rem;
 	max-width: 13rem;
@@ -4393,11 +4428,10 @@ html.is-dragging-trait * {
 }
 
 .organic-part-chips {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.28rem;
-	margin-top: 0.45rem;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.4rem;
+	margin-top: 0.5rem;
 }
 
 .trait-inline-part-chips {
@@ -4407,7 +4441,9 @@ html.is-dragging-trait * {
 .organic-part-chip {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.25rem;
+	justify-content: center;
+	gap: 0.28rem;
+	min-block-size: 2.15rem;
 	padding: 0.3rem 0.5rem;
 	border-radius: 999rem;
 	border: 1px solid var(--border-strong);
@@ -4416,6 +4452,11 @@ html.is-dragging-trait * {
 	font-family: var(--font-ui);
 	font-size: 0.76rem;
 	font-weight: 700;
+	line-height: 1;
+	text-box-trim: trim-both;
+	text-box-edge: cap alphabetic;
+	white-space: nowrap;
+	min-width: 0;
 	cursor: pointer;
 
 	i {
@@ -4492,8 +4533,8 @@ html.is-dragging-trait * {
 	}
 
 	.organic-part-chip {
-		min-block-size: 2.25rem;
-		padding-inline: 0.45rem;
+		min-block-size: 2.5rem;
+		padding-inline: 0.35rem;
 		font-size: 0.73rem;
 		gap: 0.22rem;
 	}

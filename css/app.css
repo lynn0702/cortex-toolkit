@@ -183,6 +183,17 @@ body {
 	color: var(--text-main);
 }
 
+input[type='number'] {
+	-moz-appearance: textfield;
+	appearance: textfield;
+
+	&::-webkit-outer-spin-button,
+	&::-webkit-inner-spin-button {
+		-webkit-appearance: none;
+		margin: 0;
+	}
+}
+
 input,
 textarea,
 [contenteditable] {

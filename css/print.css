@@ -1067,6 +1067,7 @@
 
 		.trait-name,
 		.trait-name-inline-input {
+			font-family: var(--font-secondary);
 			font-size: var(--text-trait-title);
 			font-weight: 800;
 			text-transform: var(--trait-transform, none);

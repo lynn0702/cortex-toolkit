@@ -1647,14 +1647,33 @@ const hasAdvancedTraitSettings = computed(() =>
 							<div v-if="!isPlay" class="editor-row-inline flex-wrap">
 								<div class="flex-1 min-w-5rem">
 									<label :for="'trait-' + traitID + '-counter-number'" class="editor-sub-label">Count</label>
-									<input
-										type="number"
-										:id="'trait-' + traitID + '-counter-number'"
-										name="counterNumber"
-										v-model.number="counterNumber"
-										inputmode="numeric"
-										class="w-full"
-									/>
+									<div class="num-stepper">
+										<button
+											type="button"
+											class="btn-step"
+											:disabled="counterNumber <= counterBounds()[0]"
+											aria-label="Decrease counter"
+											@click="counterNumber = Math.max(counterBounds()[0], counterNumber - 1)"
+										>
+											<i class="fas fa-minus" aria-hidden="true"></i>
+										</button>
+										<input
+											type="number"
+											:id="'trait-' + traitID + '-counter-number'"
+											name="counterNumber"
+											v-model.number="counterNumber"
+											inputmode="numeric"
+										/>
+										<button
+											type="button"
+											class="btn-step"
+											:disabled="counterNumber >= counterBounds()[1]"
+											aria-label="Increase counter"
+											@click="counterNumber = Math.min(counterBounds()[1], counterNumber + 1)"
+										>
+											<i class="fas fa-plus" aria-hidden="true"></i>
+										</button>
+									</div>
 								</div>
 								<div class="flex-1 min-w-4rem">
 									<label :for="'trait-' + traitID + '-counter-min'" class="editor-sub-label">Min</label>
