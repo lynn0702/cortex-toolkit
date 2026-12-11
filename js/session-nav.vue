@@ -43,7 +43,7 @@ function safeImageUrl(url: string | null | undefined) {
 				title="Properties"
 				v-if="!isStudioPanelOpen"
 			>
-				<i class="fas fa-sliders" aria-hidden="true"></i>
+				<i class="fas fa-cog" aria-hidden="true"></i>
 				<span class="sheet-bar-btn-label">Properties</span>
 			</button>
 

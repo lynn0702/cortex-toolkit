@@ -5,6 +5,7 @@ import { injectTraitSet } from './use-trait-set.ts';
 import { useTraitDrag } from './use-trait-drag.ts';
 import TraitSetPips from './trait-set-pips.vue';
 import InlineRatingBar from './inline-rating-bar.vue';
+import InlineStyleBar from './inline-style-bar.vue';
 import TraitRowTitle from './trait-row-title.vue';
 import TraitRowRating from './trait-row-rating.vue';
 import TraitRowPart from './trait-row-part.vue';
@@ -363,9 +364,39 @@ const {
 						</div>
 					</transition>
 
+					<InlineStyleBar
+						v-if="
+							submode === 'edit' &&
+							!printBlank &&
+							!item.isPlaceholder &&
+							isCanvasTraitActive(s, item.originalIndex, 'name')
+						"
+						:character="character"
+						role="trait-name"
+						:subject-label="item.trait.name || traitSet.noun || 'Trait'"
+						show-more
+						show-delete
+						@change="updateCharacter(character)"
+						@close="closeCanvasTrait()"
+						@open-fonts="
+							closeCanvasTrait();
+							selectElement(['fonts']);
+						"
+						@open-more="
+							closeCanvasTrait();
+							selectElement(['trait', s, item.originalIndex]);
+						"
+						@delete="
+							closeCanvasTrait();
+							if (item.originalIndex !== null) removeTrait(s, item.originalIndex);
+						"
+					/>
 					<InlineRatingBar
 						v-if="
-							submode === 'edit' && !printBlank && !item.isPlaceholder && isCanvasTraitActive(s, item.originalIndex)
+							submode === 'edit' &&
+							!printBlank &&
+							!item.isPlaceholder &&
+							isCanvasTraitActive(s, item.originalIndex, 'rating')
 						"
 						:node="item.trait"
 						:parent-set="traitSet"
@@ -418,7 +449,7 @@ const {
 								"
 								@click.stop="toggleTraitPartMenu(s, item.originalIndex, $event.currentTarget as HTMLElement)"
 							>
-								<i class="fas fa-plus" aria-hidden="true"></i> Part
+								<i class="fas fa-plus" aria-hidden="true"></i> Trait Part
 							</button>
 						</div>
 						<div

@@ -36,6 +36,7 @@
 			}
 
 			.name-content,
+			.sheet-name-inline-input,
 			.desc-content,
 			.sheet-nickname-val,
 			.sheet-pronoun-val {
@@ -142,6 +143,7 @@
 		}
 
 		.trait-name,
+		.trait-name-inline-input,
 		.trait-title-name,
 		.ladder-name,
 		.subtrait-name,

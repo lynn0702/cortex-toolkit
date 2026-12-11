@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { nextTick } from 'vue';
+import { nextTick, ref } from 'vue';
 import { getView, resolveSubtraitNoun, type Trait, type TraitSet } from './model.ts';
 import { characterCurioFunctions } from './functions.ts';
 import { injectTraitSet, type RenderedTraitItem } from './use-trait-set.ts';
+import InlineStyleBar from './inline-style-bar.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -21,6 +22,7 @@ const {
 	submode,
 	printBlank,
 	character,
+	selectElement,
 	updateCharacter,
 	getSubtraitRatings,
 	renderDieValueForPrint,
@@ -59,6 +61,16 @@ function startInlineTrackLabel(tIdx: number | null | undefined, ev: Event) {
 			input?.select();
 		}
 	});
+}
+
+const isDescStyleOpen = ref(false);
+
+function insertDescMarkdown(trait: Trait | null | undefined, token: 'bold' | 'italic' | 'link') {
+	if (!trait) return;
+	const cur = trait.description || '';
+	const snippet = token === 'bold' ? '**bold**' : token === 'italic' ? '*italic*' : '[[Curiosity]]';
+	trait.description = cur ? `${cur} ${snippet}` : snippet;
+	updateCharacter(character.value);
 }
 
 function onTraitDescInlineInput(trait: Trait | null | undefined, event: Event) {
@@ -231,8 +243,33 @@ function activateSubtrait(subtrait: Trait, size: number | null, parentOriginalIn
 			placeholder="Description..."
 			aria-label="Trait description"
 			@click.stop
+			@focus="isDescStyleOpen = true"
 			@input="onTraitDescInlineInput(item.trait, $event)"
-			@keydown.enter="onInlineEnter"
+			@keydown.enter="
+				isDescStyleOpen = false;
+				onInlineEnter($event);
+			"
+			@keydown.escape.stop="isDescStyleOpen = false"
+		/>
+		<InlineStyleBar
+			v-if="
+				submode === 'edit' &&
+				!printBlank &&
+				!item.isPlaceholder &&
+				isDescStyleOpen &&
+				(isTraitDescInlineOpen(item.trait, item.originalIndex) || isCanvasTraitActive(s, item.originalIndex))
+			"
+			:character="character"
+			role="description"
+			:subject-label="(item.trait.name || 'Trait') + ' description'"
+			:show-more="false"
+			@change="updateCharacter(character)"
+			@close="isDescStyleOpen = false"
+			@open-fonts="
+				isDescStyleOpen = false;
+				selectElement(['fonts']);
+			"
+			@insert-markdown="insertDescMarkdown(item.trait, $event)"
 		/>
 		<component
 			:is="props.inPartsGrid ? 'span' : 'div'"

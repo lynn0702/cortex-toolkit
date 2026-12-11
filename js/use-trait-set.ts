@@ -98,27 +98,31 @@ export function useTraitSet(props: TraitSetProps, emit: TraitSetEmit) {
 	const s = computed<number>(() => props.traitSetID as number);
 
 	const fallbackActiveTrait = ref<[number, number] | null>(null);
+	const fallbackActiveTraitZone = ref<'name' | 'rating'>('name');
 	const fallbackActiveSet = ref<number | null>(null);
 	const fallbackActivePartSet = ref<number | null>(null);
 	const fallbackTraitPartMenu = ref<[number, number] | null>(null);
 	const canvasInline = inject<{
 		activeTrait: { value: [number, number] | null };
+		activeTraitZone?: { value: 'name' | 'rating' };
 		activeSet: { value: number | null };
 		activePartSet: { value: number | null };
 		activePartTrait?: { value: [number, number] | null };
-		setActiveTrait: (target: [number, number] | null, opts?: { focusName?: boolean }) => void;
+		setActiveTrait: (target: [number, number] | null, opts?: { focusName?: boolean; zone?: 'name' | 'rating' }) => void;
 		setActiveSet: (setIdx: number | null) => void;
 		setActivePartSet: (setIdx: number | null) => void;
 		setActivePartTrait?: (target: [number, number] | null, triggerEl?: HTMLElement | null) => void;
 		requestCanvasFocus?: (targetEl?: HTMLElement | null) => void;
 	}>('curioCanvasInline', {
 		activeTrait: fallbackActiveTrait,
+		activeTraitZone: fallbackActiveTraitZone,
 		activeSet: fallbackActiveSet,
 		activePartSet: fallbackActivePartSet,
 		activePartTrait: fallbackTraitPartMenu,
-		setActiveTrait: (target) => {
+		setActiveTrait: (target, opts) => {
 			fallbackActiveTrait.value = target;
 			if (target) {
+				fallbackActiveTraitZone.value = opts?.zone ?? (opts?.focusName ? 'name' : 'rating');
 				fallbackActiveSet.value = null;
 				if (
 					fallbackTraitPartMenu.value &&
@@ -159,27 +163,29 @@ export function useTraitSet(props: TraitSetProps, emit: TraitSetEmit) {
 		);
 	}
 
-	function isCanvasTraitActive(sArg: number, tIdx: number | null | undefined): boolean {
+	function isCanvasTraitActive(sArg: number, tIdx: number | null | undefined, zone?: 'name' | 'rating'): boolean {
 		if (!canInlineEditOnCanvas() || typeof tIdx !== 'number') return false;
 		const cur = canvasInline.activeTrait.value;
-		return Boolean(cur && cur[0] === sArg && cur[1] === tIdx);
+		if (!cur || cur[0] !== sArg || cur[1] !== tIdx) return false;
+		if (!zone) return true;
+		return (canvasInline.activeTraitZone?.value ?? 'name') === zone;
 	}
 
-	function toggleCanvasTrait(sArg: number, tIdx: number | null | undefined) {
+	function toggleCanvasTrait(sArg: number, tIdx: number | null | undefined, zone: 'name' | 'rating' = 'rating') {
 		if (!canInlineEditOnCanvas() || typeof tIdx !== 'number') return;
-		if (isCanvasTraitActive(sArg, tIdx)) {
+		if (isCanvasTraitActive(sArg, tIdx, zone)) {
 			canvasInline.setActiveTrait(null);
 		} else {
 			if (canvasInline.setActivePartTrait) canvasInline.setActivePartTrait(null);
 			else fallbackTraitPartMenu.value = null;
-			canvasInline.setActiveTrait([sArg, tIdx]);
+			canvasInline.setActiveTrait([sArg, tIdx], { zone, focusName: zone === 'name' });
 		}
 	}
 
-	function openCanvasTrait(sArg: number, tIdx: number | null | undefined) {
+	function openCanvasTrait(sArg: number, tIdx: number | null | undefined, zone: 'name' | 'rating' = 'name') {
 		if (!canInlineEditOnCanvas() || typeof tIdx !== 'number') return;
-		if (!isCanvasTraitActive(sArg, tIdx)) {
-			canvasInline.setActiveTrait([sArg, tIdx]);
+		if (!isCanvasTraitActive(sArg, tIdx, zone)) {
+			canvasInline.setActiveTrait([sArg, tIdx], { zone, focusName: zone === 'name' });
 		}
 	}
 

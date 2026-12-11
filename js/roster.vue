@@ -679,7 +679,7 @@ function getRelativeDateLabel(
 				<div class="roster-button-container-inner">
 					<div class="roster-primary-actions">
 						<button type="button" class="roster-button roster-button-library" @click.stop="openLibrary">
-							<span><i class="fas fa-layer-group" aria-hidden="true"></i> Library</span>
+							<span><i class="fas fa-book-open" aria-hidden="true"></i> Library</span>
 						</button>
 
 						<button type="button" class="roster-button roster-button-new" @click.stop="createCharacter">

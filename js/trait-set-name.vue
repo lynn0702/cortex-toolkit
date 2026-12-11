@@ -21,6 +21,7 @@ import { characterCurioFunctions } from './functions.ts';
 import { normalizeZoom } from './frame-geometry.ts';
 import { injectTraitSet } from './use-trait-set.ts';
 import InlineRatingBar from './inline-rating-bar.vue';
+import InlineStyleBar from './inline-style-bar.vue';
 import TraitSetList from './trait-set-list.vue';
 
 const {
@@ -68,6 +69,10 @@ const NAME_QUICK_PARTS: ReadonlyArray<{ key: NameQuickPartKey; label: string }> 
 
 const nameActionsRef = ref<HTMLElement | null>(null);
 const nameRatingBarAnchorRef = ref<HTMLElement | null>(null);
+const canvasInlineCtx = inject<{
+	activeTrait?: { value: [number, number] | null };
+	activeSet?: { value: number | null };
+} | null>('curioCanvasInline', null);
 const isEditingNameInPlay = ref(false);
 const playNameInputRef = ref<HTMLInputElement | null>(null);
 
@@ -361,15 +366,23 @@ const nameSetRating = computed(() => getRating(traitSet.value));
 const nameSetDice = computed(() => ratingDice(nameSetRating.value));
 const hasRatedNameSet = computed(() => Boolean(nameSetRating.value));
 const showNameRatingBar = ref(false);
+const showNameStyleBar = ref(false);
 
 function toggleNameRatingBar() {
 	const opening = !showNameRatingBar.value;
 	showNameRatingBar.value = opening;
 	if (opening) {
+		showNameStyleBar.value = false;
 		nextTick(() => {
 			requestCanvasFocus(nameRatingBarAnchorRef.value);
 		});
 	}
+}
+
+function openNameStyleBar() {
+	if (submode.value !== 'edit') return;
+	showNameRatingBar.value = false;
+	showNameStyleBar.value = true;
 }
 
 watch(
@@ -377,6 +390,7 @@ watch(
 	(mode) => {
 		if (mode !== 'edit') {
 			showNameRatingBar.value = false;
+			showNameStyleBar.value = false;
 		}
 		if (mode !== 'play') {
 			isEditingNameInPlay.value = false;
@@ -388,6 +402,17 @@ watch(
 	() => character.value?.id,
 	() => {
 		isEditingNameInPlay.value = false;
+		showNameStyleBar.value = false;
+	},
+);
+
+watch(
+	() => [canvasInlineCtx?.activeTrait?.value, canvasInlineCtx?.activeSet?.value],
+	([tr, st]) => {
+		if (tr || st !== null) {
+			showNameStyleBar.value = false;
+			showNameRatingBar.value = false;
+		}
 	},
 );
 
@@ -396,6 +421,7 @@ watch(
 	(sel) => {
 		if (Array.isArray(sel) && sel.length > 0) {
 			showNameRatingBar.value = false;
+			showNameStyleBar.value = false;
 		}
 	},
 );
@@ -567,12 +593,13 @@ const nameBorderShape = computed<'none' | 'block' | 'line'>(() => {
 						<button
 							v-if="submode === 'edit'"
 							type="button"
-							class="sheet-header-settings-btn"
+							class="sheet-header-settings-btn sheet-header-settings-pill"
 							title="Sheet & theme settings"
 							aria-label="Sheet and theme settings"
 							@click.stop="selectElement(['name'])"
 						>
 							<i class="fas fa-cog" aria-hidden="true"></i>
+							<span>Sheet</span>
 						</button>
 					</div>
 
@@ -613,7 +640,9 @@ const nameBorderShape = computed<'none' | 'block' | 'line'>(() => {
 								placeholder="Name"
 								aria-label="Character name"
 								@click.stop
+								@focus="openNameStyleBar"
 								@keydown.enter="onInlineEnter"
+								@keydown.escape.stop="showNameStyleBar = false"
 							/>
 							<button
 								v-if="hasRatedNameSet && (nameSetRating?.type === 'Die' || nameSetRating?.type === 'Dice')"
@@ -660,7 +689,7 @@ const nameBorderShape = computed<'none' | 'block' | 'line'>(() => {
 									title="Edit rating"
 									@click.stop="toggleNameRatingBar"
 								>
-									<i class="fas fa-sliders" aria-hidden="true"></i>
+									<i class="fas fa-cog" aria-hidden="true"></i>
 								</button>
 							</div>
 							<div v-else-if="nameSetRating?.type === 'Counter'" class="trait-value counter-value" @click.stop>
@@ -690,18 +719,19 @@ const nameBorderShape = computed<'none' | 'block' | 'line'>(() => {
 									title="Edit rating"
 									@click.stop="toggleNameRatingBar"
 								>
-									<i class="fas fa-sliders" aria-hidden="true"></i>
+									<i class="fas fa-cog" aria-hidden="true"></i>
 								</button>
 							</div>
 							<button
 								v-if="isCompactHeader && !hasCustomNameLabel && !pillarCtx?.sheetUsesPillars.value"
 								type="button"
-								class="sheet-header-settings-btn"
+								class="sheet-header-settings-btn sheet-header-settings-pill"
 								title="Sheet & theme settings"
 								aria-label="Sheet and theme settings"
 								@click.stop="selectElement(['name'])"
 							>
 								<i class="fas fa-cog" aria-hidden="true"></i>
+								<span>Sheet</span>
 							</button>
 						</template>
 
@@ -800,6 +830,27 @@ const nameBorderShape = computed<'none' | 'block' | 'line'>(() => {
 							</div>
 						</template>
 					</div>
+
+					<InlineStyleBar
+						v-if="submode === 'edit' && showNameStyleBar && character"
+						:character="character"
+						role="sheet-name"
+						:subject-label="character.name || 'Name'"
+						@change="updateCharacter(character)"
+						@close="showNameStyleBar = false"
+						@open-fonts="
+							showNameStyleBar = false;
+							selectElement(['fonts']);
+						"
+						@open-colors="
+							showNameStyleBar = false;
+							selectElement(['theme']);
+						"
+						@open-more="
+							showNameStyleBar = false;
+							selectElement(['name']);
+						"
+					/>
 
 					<div ref="nameRatingBarAnchorRef" v-if="submode === 'edit' && showNameRatingBar && traitSet">
 						<InlineRatingBar
@@ -932,7 +983,7 @@ const nameBorderShape = computed<'none' | 'block' | 'line'>(() => {
 							@click.stop="selectElement(['name'])"
 							title="Edit Character Portrait"
 						>
-							<i class="fas fa-sliders" aria-hidden="true"></i> {{ hasNameSetPortrait ? 'Portrait' : 'Add Portrait' }}
+							<i class="fas fa-cog" aria-hidden="true"></i> {{ hasNameSetPortrait ? 'Portrait' : 'Add Portrait' }}
 						</button>
 						<button
 							type="button"
@@ -1068,12 +1119,12 @@ const nameBorderShape = computed<'none' | 'block' | 'line'>(() => {
 						:aria-expanded="isCanvasPartDrawerOpen(s)"
 						@click.stop="onToggleNameParts"
 					>
-						<span><i class="fas fa-plus" aria-hidden="true"></i> Part</span>
+						<span><i class="fas fa-plus" aria-hidden="true"></i> Set Part</span>
 					</button>
 				</div>
 				<div v-if="isCanvasPartDrawerOpen(s)" class="set-inline-part-drawer name-inline-part-drawer" @click.stop>
 					<div class="inline-add-header">
-						<span class="inline-add-title"><i class="fas fa-sliders" aria-hidden="true"></i> Name Parts</span>
+						<span class="inline-add-title"><i class="fas fa-cog" aria-hidden="true"></i> Set Parts</span>
 						<button
 							type="button"
 							class="btn-inline-close"

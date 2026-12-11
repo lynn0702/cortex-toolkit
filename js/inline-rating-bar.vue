@@ -353,7 +353,13 @@ function getDieDisplayValue(size: number, filled: boolean): string {
 </script>
 
 <template>
-	<div class="inline-rating-bar" role="region" :aria-label="`${subjectLabel} rating`" @click.stop>
+	<div
+		class="inline-rating-bar"
+		:class="{ 'is-inline-die-row': activeMode === 'Die' }"
+		role="region"
+		:aria-label="`${subjectLabel} rating`"
+		@click.stop
+	>
 		<div class="inline-rating-header">
 			<div class="inline-rating-modes" role="group" aria-label="Rating type">
 				<button
@@ -368,12 +374,44 @@ function getDieDisplayValue(size: number, filled: boolean): string {
 					{{ opt.label }}
 				</button>
 			</div>
+
+			<div
+				v-if="activeMode === 'Die'"
+				class="inline-rating-dice-row"
+				role="group"
+				:aria-label="`${subjectLabel} die size`"
+			>
+				<button
+					v-for="size in dieScale"
+					:key="'ir-die-' + size"
+					type="button"
+					class="inline-rating-die-btn"
+					:class="{ active: activeSingleDie === size && !isNodeOut }"
+					:aria-pressed="activeSingleDie === size && !isNodeOut"
+					:aria-label="`Set d${size}`"
+					@click.stop="pickSingleDie(size)"
+				>
+					<span class="diecon-wrapper" v-html="getDieDisplayValue(size, activeSingleDie === size && !isNodeOut)"></span>
+				</button>
+				<button
+					v-if="canPickOut"
+					type="button"
+					class="inline-rating-die-btn inline-rating-out-btn"
+					:class="{ active: isNodeOut }"
+					:aria-pressed="isNodeOut"
+					:aria-label="`Set ${outLabel}`"
+					@click.stop="pickOut"
+				>
+					<span class="inline-out-label">{{ outLabel }}</span>
+				</button>
+			</div>
+
 			<div class="inline-rating-actions">
 				<button
 					v-if="showMore"
 					type="button"
 					class="btn-inline-rating-icon"
-					title="More options"
+					title="Trait settings"
 					aria-label="More options"
 					@click.stop="emit('openMore')"
 				>
@@ -401,35 +439,7 @@ function getDieDisplayValue(size: number, filled: boolean): string {
 			</div>
 		</div>
 
-		<div v-if="activeMode === 'Die'" class="inline-rating-body">
-			<div class="inline-rating-dice-row" role="group" :aria-label="`${subjectLabel} die size`">
-				<button
-					v-for="size in dieScale"
-					:key="'ir-die-' + size"
-					type="button"
-					class="inline-rating-die-btn"
-					:class="{ active: activeSingleDie === size && !isNodeOut }"
-					:aria-pressed="activeSingleDie === size && !isNodeOut"
-					:aria-label="`Set d${size}`"
-					@click.stop="pickSingleDie(size)"
-				>
-					<span class="diecon-wrapper" v-html="getDieDisplayValue(size, activeSingleDie === size && !isNodeOut)"></span>
-				</button>
-				<button
-					v-if="canPickOut"
-					type="button"
-					class="inline-rating-die-btn inline-rating-out-btn"
-					:class="{ active: isNodeOut }"
-					:aria-pressed="isNodeOut"
-					:aria-label="`Set ${outLabel}`"
-					@click.stop="pickOut"
-				>
-					<span class="inline-out-label">{{ outLabel }}</span>
-				</button>
-			</div>
-		</div>
-
-		<div v-else-if="activeMode === 'Dice'" class="inline-rating-body inline-rating-body-dice">
+		<div v-if="activeMode === 'Dice'" class="inline-rating-body inline-rating-body-dice">
 			<div class="inline-dice-pool" role="group" aria-label="Active dice">
 				<button
 					v-for="(dieSize, dIdx) in activeDicePool"

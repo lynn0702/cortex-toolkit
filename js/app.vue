@@ -954,7 +954,7 @@ function toggleMobileEditStudio() {
 
 // Below the wide push-aside layout the panel is an overlay drawer.
 function isNarrowViewport() {
-	return Boolean(window.matchMedia && window.matchMedia('(max-width: 1399px)').matches);
+	return Boolean(window.matchMedia && window.matchMedia('(max-width: 87.4375rem)').matches);
 }
 
 const studioPanelRef = ref<StudioPanelInstance | null>(null);

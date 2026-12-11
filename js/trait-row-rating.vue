@@ -198,12 +198,12 @@ function activatePipBubble(trait: Trait, pIdx: number) {
 			v-if="submode === 'edit' && canMutateItem(item)"
 			type="button"
 			class="btn-canvas-edit-rating"
-			:aria-expanded="isCanvasTraitActive(s, item.originalIndex)"
+			:aria-expanded="isCanvasTraitActive(s, item.originalIndex, 'rating')"
 			:aria-label="`Edit ${item.trait.name || 'trait'} rating`"
 			title="Edit rating"
-			@click.stop="toggleCanvasTrait(s, item.originalIndex)"
+			@click.stop="toggleCanvasTrait(s, item.originalIndex, 'rating')"
 		>
-			<i class="fas fa-sliders" aria-hidden="true"></i>
+			<i class="fas fa-cog" aria-hidden="true"></i>
 		</button>
 	</div>
 
@@ -224,9 +224,9 @@ function activatePipBubble(trait: Trait, pIdx: number) {
 				v-if="submode === 'edit'"
 				type="button"
 				class="counter-display counter-display-btn"
-				:aria-expanded="isCanvasTraitActive(s, item.originalIndex)"
+				:aria-expanded="isCanvasTraitActive(s, item.originalIndex, 'rating')"
 				:aria-label="`Edit ${item.trait.name || 'trait'} rating`"
-				@click.stop="toggleCanvasTrait(s, item.originalIndex)"
+				@click.stop="toggleCanvasTrait(s, item.originalIndex, 'rating')"
 			>
 				{{ resolveTraitRating(item.trait)?.value?.[0] ?? 0 }}
 			</button>
@@ -260,9 +260,9 @@ function activatePipBubble(trait: Trait, pIdx: number) {
 			v-if="submode === 'edit'"
 			type="button"
 			class="btn-canvas-add-rating"
-			:aria-expanded="isCanvasTraitActive(s, item.originalIndex)"
+			:aria-expanded="isCanvasTraitActive(s, item.originalIndex, 'rating')"
 			:aria-label="`Add rating to ${item.trait.name || 'trait'}`"
-			@click.stop="toggleCanvasTrait(s, item.originalIndex)"
+			@click.stop="toggleCanvasTrait(s, item.originalIndex, 'rating')"
 		>
 			<i class="fas fa-plus" aria-hidden="true"></i> Rating
 		</button>

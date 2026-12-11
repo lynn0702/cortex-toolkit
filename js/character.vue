@@ -87,6 +87,7 @@ const inlineBuiltInPresets = Object.values(characterCurioSetPresets);
 const inlineCustomPresets = ref<SetPresetEntry[]>([]);
 
 const canvasInlineTrait = ref<[number, number] | null>(null);
+const canvasInlineTraitZone = ref<'name' | 'rating'>('name');
 const canvasInlineSet = ref<number | null>(null);
 const canvasInlinePartSet = ref<number | null>(null);
 const canvasInlinePartTrait = ref<[number, number] | null>(null);
@@ -112,9 +113,13 @@ function isCoarsePointer(): boolean {
 	return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
 }
 
-function setCanvasInlineTrait(target: [number, number] | null, opts?: { focusName?: boolean }) {
+function setCanvasInlineTrait(
+	target: [number, number] | null,
+	opts?: { focusName?: boolean; zone?: 'name' | 'rating' },
+) {
 	canvasInlineTrait.value = target;
 	if (target) {
+		canvasInlineTraitZone.value = opts?.zone ?? 'name';
 		if (
 			canvasInlinePartTrait.value &&
 			(canvasInlinePartTrait.value[0] !== target[0] || canvasInlinePartTrait.value[1] !== target[1])
@@ -129,7 +134,7 @@ function setCanvasInlineTrait(target: [number, number] | null, opts?: { focusNam
 				const input = rootEl.value?.querySelector<HTMLInputElement>(
 					`[data-set-index="${target[0]}"] input.trait-name-inline-input`,
 				);
-				if (opts?.focusName && input) {
+				if (canvasInlineTraitZone.value === 'name' && opts?.focusName && input) {
 					input.focus();
 					if (!isCoarsePointer()) input.select();
 					requestCanvasFocus(input);
@@ -137,6 +142,7 @@ function setCanvasInlineTrait(target: [number, number] | null, opts?: { focusNam
 				}
 				const el =
 					rootEl.value?.querySelector<HTMLElement>(`[data-set-index="${target[0]}"] .inline-rating-bar`) ||
+					rootEl.value?.querySelector<HTMLElement>(`[data-set-index="${target[0]}"] .inline-style-bar`) ||
 					input ||
 					null;
 				requestCanvasFocus(el);
@@ -205,6 +211,7 @@ function setCanvasInlinePartTrait(target: [number, number] | null, triggerEl?: H
 
 provide('curioCanvasInline', {
 	activeTrait: canvasInlineTrait,
+	activeTraitZone: canvasInlineTraitZone,
 	activeSet: canvasInlineSet,
 	activePartSet: canvasInlinePartSet,
 	activePartTrait: canvasInlinePartTrait,
@@ -444,6 +451,8 @@ const characterSheetStyle = computed(() => {
 	if (ctk.theme?.fonts?.heading) style['--font-heading'] = `'${ctk.theme.fonts.heading}', sans-serif`;
 	if (ctk.theme?.fonts?.primary) style['--font-primary'] = `'${ctk.theme.fonts.primary}', sans-serif`;
 	if (ctk.theme?.fonts?.secondary) style['--font-secondary'] = `'${ctk.theme.fonts.secondary}', sans-serif`;
+	style['--heading-transform'] = ctk.theme?.headingTransform === 'uppercase' ? 'uppercase' : 'none';
+	style['--trait-transform'] = ctk.theme?.traitTransform === 'uppercase' ? 'uppercase' : 'none';
 
 	return style;
 });
@@ -789,7 +798,7 @@ function addTrait(traitSetID: number) {
 	const newTraitID = traitSet.traits.length - 1;
 	const isPlayMutable = Boolean(getView(traitSet)?.playMutable || resolveVisibility(traitSet) === 'play-only');
 	if (props.submode === 'edit' || (props.submode === 'play' && isPlayMutable)) {
-		setCanvasInlineTrait([traitSetID, newTraitID]);
+		setCanvasInlineTrait([traitSetID, newTraitID], { zone: 'name', focusName: true });
 		nextTick(() => {
 			const input = rootEl.value?.querySelector<HTMLInputElement>(
 				`[data-set-index="${traitSetID}"] input.trait-name-inline-input`,

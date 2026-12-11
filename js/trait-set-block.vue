@@ -20,6 +20,7 @@ import TraitSetDieRows from './trait-set-die-rows.vue';
 import TraitSetDiceCount from './trait-set-dice-count.vue';
 import TraitSetList from './trait-set-list.vue';
 import TraitSetFrame from './trait-set-frame.vue';
+import InlineStyleBar from './inline-style-bar.vue';
 import TraitSetName from './trait-set-name.vue';
 import TraitSetCuriosity from './trait-set-curiosity.vue';
 import PortraitRing from './portrait-ring.vue';
@@ -156,7 +157,9 @@ function onSetNameInlineBlur() {
 		traitSet.value.name = 'New Set';
 		updateCharacter(props.character);
 	}
-	closeCanvasSet();
+	if (submode.value !== 'edit') {
+		closeCanvasSet();
+	}
 }
 
 const canRemoveSetInPlay = computed(() => {
@@ -366,6 +369,32 @@ watch(rootEl, (el) => {
 					@keydown.enter="onSetNameInlineEnter"
 					@keydown.escape.stop.prevent="closeCanvasSet()"
 					@blur="onSetNameInlineBlur"
+				/>
+				<InlineStyleBar
+					v-if="submode === 'edit'"
+					:character="character"
+					:trait-set="traitSet"
+					role="set-header"
+					:subject-label="traitSet.name || 'Set'"
+					:show-delete="isSetTrulyEmpty"
+					@change="updateCharacter(character)"
+					@close="closeCanvasSet()"
+					@open-fonts="
+						closeCanvasSet();
+						selectElement(['fonts']);
+					"
+					@open-colors="
+						closeCanvasSet();
+						selectElement(['theme']);
+					"
+					@open-more="
+						closeCanvasSet();
+						selectElement(['traitSet', s]);
+					"
+					@delete="
+						closeCanvasSet();
+						removeTraitSet(s);
+					"
 				/>
 			</div>
 			<transition v-else appear>

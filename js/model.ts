@@ -923,6 +923,8 @@ export interface CharacterCurioCustom {
 	};
 	theme?: {
 		[k: string]: unknown;
+		headingTransform?: 'none' | 'uppercase';
+		traitTransform?: 'none' | 'uppercase';
 		fonts?: {
 			heading?: string;
 			primary?: string;

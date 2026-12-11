@@ -1,6 +1,6 @@
 .editor {
 	color-scheme: dark;
-	font-family: var(--font-primary);
+	font-family: var(--font-ui);
 	font-size: 1rem;
 	color: var(--studio-text);
 	box-sizing: border-box;
@@ -63,7 +63,7 @@
 	label,
 	.editor-label {
 		display: block;
-		font-family: var(--font-primary);
+		font-family: var(--font-ui);
 		font-size: 0.75rem;
 		font-weight: 600;
 		letter-spacing: 0.01em;
@@ -88,7 +88,7 @@
 		border-radius: 0.375rem;
 		border: 1px solid color-mix(in oklab, currentColor 18%, transparent);
 		padding: 0.32rem 0.55rem;
-		font-family: var(--font-primary);
+		font-family: var(--font-ui);
 		font-size: 0.8125rem;
 		line-height: 1.35;
 		background: color-mix(in oklab, currentColor 7%, transparent);
@@ -153,7 +153,7 @@
 		border: 1px solid color-mix(in oklab, currentColor 20%, transparent);
 		background: color-mix(in oklab, currentColor 6%, transparent);
 		color: currentColor;
-		font-family: var(--font-primary);
+		font-family: var(--font-ui);
 		font-size: 0.8125rem;
 		font-weight: 700;
 		cursor: pointer;
@@ -176,7 +176,7 @@
 	}
 
 	.editor-button {
-		font-family: var(--font-primary);
+		font-family: var(--font-ui);
 		font-size: 0.76rem;
 		font-weight: 600;
 		text-transform: none;
@@ -354,7 +354,7 @@
 }
 
 .editor-sub-label {
-	font-family: var(--font-primary);
+	font-family: var(--font-ui);
 	font-size: 0.69rem;
 	font-weight: 600;
 	color: color-mix(in oklab, currentColor 62%, transparent);
@@ -395,7 +395,7 @@
 	}
 
 	label {
-		font-family: var(--font-primary);
+		font-family: var(--font-ui);
 		font-size: 0.74rem;
 		font-weight: 600;
 		color: color-mix(in oklab, currentColor 80%, transparent);
@@ -644,7 +644,7 @@
 .editor-fields input.name-heading-input {
 	display: block;
 	width: 100%;
-	font-family: var(--font-secondary);
+	font-family: var(--font-ui);
 	color: color-mix(in oklab, currentColor 88%, transparent);
 	background: transparent;
 	border: none;
@@ -692,7 +692,7 @@
 		align-items: center;
 		gap: 0.45rem;
 		cursor: pointer;
-		font-family: var(--font-primary);
+		font-family: var(--font-ui);
 		color: color-mix(in oklab, currentColor 62%, transparent);
 		font-size: 0.7rem;
 		font-weight: 700;
@@ -1078,7 +1078,7 @@
 		border: 1px solid var(--color-primary);
 		border-radius: 2px;
 		color: var(--studio-text);
-		font-family: var(--font-secondary);
+		font-family: var(--font-ui);
 		font-size: 0.62rem;
 		font-weight: 700;
 		letter-spacing: 0.06em;
@@ -1411,7 +1411,7 @@
 	border: 1px solid color-mix(in oklab, currentColor 22%, transparent);
 	border-radius: 999px;
 	padding: 0.2rem 0.55rem;
-	font-family: var(--font-primary);
+	font-family: var(--font-ui);
 	font-size: 0.72rem;
 	font-weight: 600;
 	line-height: 1.2;
@@ -2231,7 +2231,7 @@
 		border-radius: 0.25rem;
 		color: color-mix(in oklab, currentColor 82%, transparent);
 		padding: 0.3rem 0.45rem;
-		font-family: var(--font-primary);
+		font-family: var(--font-ui);
 		font-size: 0.75rem;
 		font-weight: 600;
 		cursor: pointer;
@@ -2326,7 +2326,7 @@
 		color: color-mix(in oklab, currentColor 82%, transparent);
 
 		.slider-val {
-			font-family: var(--font-primary);
+			font-family: var(--font-ui);
 			font-variant-numeric: tabular-nums;
 			color: var(--text-muted);
 			font-weight: 600;
@@ -2356,7 +2356,7 @@
 			flex: 1;
 			min-height: 1.75rem;
 			padding: 0.25rem 0.35rem;
-			font-family: var(--font-primary);
+			font-family: var(--font-ui);
 			font-size: 0.72rem;
 			font-weight: 600;
 			background: transparent;
@@ -2398,7 +2398,7 @@
 			background: color-mix(in oklab, currentColor 6%, transparent);
 			border: 1px solid color-mix(in oklab, currentColor 14%, transparent);
 			color: var(--text-muted);
-			font-family: var(--font-primary);
+			font-family: var(--font-ui);
 			font-size: 0.75rem;
 			font-weight: 600;
 			padding: 0.25rem 0.6rem;
@@ -2514,6 +2514,32 @@
 /* THEME & LAYOUT EDITOR STYLES */
 
 /* Section divider inside a merged editor panel (Theme & Dice). */
+.editor-jump-bar {
+	display: flex;
+	gap: 0.35rem;
+	margin-bottom: 0.75rem;
+}
+
+.editor-jump-btn {
+	flex: 1 1 0;
+	min-height: 2rem;
+	padding: 0.25rem 0.5rem;
+	border: 1px solid var(--studio-border);
+	border-radius: 0.35rem;
+	background: var(--studio-surface-input);
+	color: var(--studio-text-secondary);
+	font-family: var(--font-ui);
+	font-size: 0.78rem;
+	font-weight: 700;
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		border-color: var(--color-interactive);
+		color: var(--studio-text);
+	}
+}
+
 .editor-section-divider {
 	margin: 1rem 0 0.75rem;
 	padding-top: 0.6rem;
@@ -3709,7 +3735,7 @@ dialog.trait-set-mini-dialog {
 	border: 1px dashed color-mix(in oklab, currentColor 28%, transparent);
 	border-radius: 0.35rem;
 	color: color-mix(in oklab, currentColor 72%, transparent);
-	font-family: var(--font-primary);
+	font-family: var(--font-ui);
 	font-size: 0.72rem;
 	font-weight: 700;
 	padding: 0.2rem 0.45rem;
@@ -3780,7 +3806,7 @@ dialog.trait-set-mini-dialog {
 	border-radius: 999rem;
 	background: var(--bg-surface-elevated);
 	color: var(--text-secondary);
-	font-family: var(--font-primary);
+	font-family: var(--font-ui);
 	font-size: 0.78rem;
 	font-weight: 600;
 	padding: 0.2rem 0.6rem;

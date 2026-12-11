@@ -218,7 +218,7 @@ function titleAriaLabel(item: RenderedTraitItem, assetFallback = false): string 
 				(submode === 'edit' || isPlayMutableSet(traitSet)) &&
 				!printBlank &&
 				!item.isPlaceholder &&
-				isCanvasTraitActive(s, item.originalIndex)
+				isCanvasTraitActive(s, item.originalIndex, 'name')
 			"
 			class="trait-name-inline-wrap"
 			@click.stop

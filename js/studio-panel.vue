@@ -234,7 +234,7 @@ type SheetTab = 'sheet' | 'page' | 'theme';
 const SHEET_TABS: { key: SheetTab; icon: string; label: string }[] = [
 	{ key: 'sheet', icon: 'fa-id-card', label: 'Sheet' },
 	{ key: 'page', icon: 'fa-columns', label: 'Page' },
-	{ key: 'theme', icon: 'fa-palette', label: 'Theme & Dice' },
+	{ key: 'theme', icon: 'fa-palette', label: 'Style' },
 ];
 
 const panelEl = ref<HTMLElement | null>(null);
@@ -288,13 +288,14 @@ function enterSheetTab(sel: EditingPath | undefined) {
 		(primary === 'traitSet' && isNameSet(props.character?.traitSets?.[Number(sel?.[1])]))
 	) {
 		sheetTab.value = 'sheet';
-	} else if (primary === 'theme' || primary === 'dice') {
+	} else if (primary === 'theme' || primary === 'fonts' || primary === 'dice') {
 		sheetTab.value = 'theme';
 		nextTick(() => {
 			const body = panelEl.value?.querySelector<HTMLElement>('.studio-panel-body');
 			if (!body) return;
-			if (primary === 'dice') {
-				const anchor = panelEl.value?.querySelector<HTMLElement>('#die-style-anchor');
+			const anchorId = primary === 'fonts' ? '#theme-fonts-anchor' : primary === 'dice' ? '#die-style-anchor' : '';
+			if (anchorId) {
+				const anchor = panelEl.value?.querySelector<HTMLElement>(anchorId);
 				if (anchor) {
 					const top = anchor.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
 					body.scrollTo({ top, behavior: 'auto' });
@@ -472,7 +473,7 @@ defineExpose({
 						@click="emit('update:panelTab', 'properties')"
 						title="Properties"
 					>
-						<i class="fas fa-sliders" aria-hidden="true"></i><span class="studio-tab-label">Properties</span>
+						<i class="fas fa-cog" aria-hidden="true"></i><span class="studio-tab-label">Properties</span>
 					</button>
 					<button
 						type="button"

@@ -1,14 +1,14 @@
 ---
 name: style-controls
 description: >-
-  Enforce the 9 CSS and template style controls covering tokens, z-index, !important budget, shallow selectors, units, Prettier, and self-hosted fonts/icons. Use when editing CSS, Vue templates, HTML, or reviewing style-adjacent changes.
+  Enforce the 10 CSS and template style controls covering tokens, z-index, !important budget, shallow selectors, units, Prettier, self-hosted fonts/icons, and zero avoidable hardcoded workarounds / UI chrome separation. Use when editing CSS, Vue templates, HTML, or reviewing style-adjacent changes.
 ---
 
 # Style Controls
 
 Prevent specificity bloat, token drift, hardcoded values, and external asset dependencies from re-entering the stylesheets or templates.
 
-## The 9 standing controls
+## The 10 standing controls
 
 1. **No static inline styles**: Do not put static `style="..."` attributes in `js/*.vue` or `index.html`. Dynamic `:style="..."` bindings are permitted only for computed runtime geometry/data values (e.g., portrait crop/zoom or grid spans).
 2. **No hardcoded numeric `z-index`**: Use `css/app.css` `:root` layering tokens (`--z-chip-drag` through `--z-modal-close`). Prefer native top-layer `<dialog>` (`showModal()`) and `[popover]` elements, which render in the browser top layer and need no `z-index`.
@@ -19,6 +19,7 @@ Prevent specificity bloat, token drift, hardcoded values, and external asset dep
 7. **Units discipline**: Reserve `px` for 1–2px hairlines, border widths, fixed icon frames, or print geometry (`css/print.css`). Use `rem` for spacing/typography and `%` for positioning offsets. Exclude generated `css/fonts.css` and `css/fontawesome.css` alongside `css/app.min.css` and `css/print.css` when checking screen `px` usage.
 8. **No empty rulesets**: Delete unused selectors rather than leaving empty `{}` blocks.
 9. **Self-hosted fonts & subset icons only**: Zero external font or icon CDNs (`fonts.googleapis.com`, `fonts.gstatic.com`, Font Awesome CDN). Sheet fonts belong in `css/fonts.css` (`scripts/fetch-fonts.mjs`) and icons in `css/fontawesome.css` (`scripts/generate-fa-subset.py`, enforced by Gate Step 7).
+10. **No avoidable hardcoded workarounds & UI chrome separation**: Never use magic pixel/em offsets (`translateY(...)`, asymmetric padding), one-off viewport/font/template overrides, or magic constants to compensate for a systemic layout or metric issue. Solve root causes with intrinsic CSS (`flex`/`grid`, `text-box-trim: trim-both; text-box-edge: cap alphabetic;`, container queries), semantic tokens, and explicit `view`/schema properties. Keep editor/app chrome controls (pills, jump strips, mini-bars, drag hints) on immutable UI tokens (`var(--font-ui)`) rather than user-customizable sheet tokens (`--font-heading`, `--font-primary`, `--font-secondary`).
 
 ## Cross-platform self-check
 

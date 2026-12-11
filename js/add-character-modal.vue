@@ -82,7 +82,7 @@ function targetValue(e: Event) {
 				<div class="session-modal-empty" v-if="items.length === 0">
 					<p>No additional curiosities available in your roster.</p>
 					<button type="button" class="btn-session-library" @click.stop="emit('gotoRoster')">
-						<i class="fas fa-layer-group" aria-hidden="true"></i> Go to Roster / Library
+						<i class="fas fa-book-open" aria-hidden="true"></i> Go to Roster / Library
 					</button>
 				</div>
 			</div>

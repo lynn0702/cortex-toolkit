@@ -263,7 +263,13 @@ describe('Organic New Sheet ("Jimmy the Snitch d8")', () => {
 		expect(wrapper.find('[data-set-index="1"] .preview-button-icon').exists()).toBe(false);
 		// Single active die rendered per trait on canvas, NOT a 5-die full array
 		expect(wrapper.find('[data-set-index="1"] .trait').findAll('.single-die-value [role="button"]')).toHaveLength(1);
+		// Adding a trait focuses its name and opens the text style mini-bar, NOT the die rating bar
+		expect(wrapper.find('[data-set-index="1"] .trait .inline-style-bar').exists()).toBe(true);
+		expect(wrapper.find('[data-set-index="1"] .trait .inline-rating-bar').exists()).toBe(false);
 
+		// Clicking the trait's die opens the inline rating bar
+		const secondTraitDie = wrapper.findAll('[data-set-index="1"] .trait')[1].find('.single-die-value [role="button"]');
+		await secondTraitDie.trigger('click');
 		await wrapper
 			.findAll('[data-set-index="1"] .trait .inline-rating-bar .inline-rating-mode-btn')
 			.find((b) => b.text() === 'Dice')!

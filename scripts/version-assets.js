@@ -133,9 +133,16 @@ if (stampHtml) {
 
 	const swAbs = path.join(targetDir, 'sw.js');
 	if (fs.existsSync(swAbs)) {
+		const allChunks = fs.existsSync(chunksDir)
+			? fs
+					.readdirSync(chunksDir)
+					.filter((entry) => entry.endsWith('.js'))
+					.sort()
+					.map((entry) => `js/chunks/${entry}`)
+			: staticImports;
 		const swVersion = crypto
 			.createHash('sha1')
-			.update([appHash, cssHash, fontsHash, tplHash, ...staticImports].join(':'))
+			.update([appHash, cssHash, fontsHash, tplHash, ...allChunks].join(':'))
 			.digest('hex')
 			.slice(0, 10);
 		const precacheList = [
@@ -143,11 +150,12 @@ if (stampHtml) {
 			'./index.html',
 			'./manifest.webmanifest',
 			`./css/fonts.css?v=${fontsHash}`,
+			'./css/fontawesome.css',
 			`./css/app.min.css?v=${cssHash}`,
 			`./js/app.min.js?v=${appHash}`,
 			`./js/templates.bundle.js?v=${tplHash}`,
 			'./images/favicon.ico',
-			...staticImports.map((chunkRel) => `./${chunkRel}`),
+			...allChunks.map((chunkRel) => `./${chunkRel}`),
 		];
 		rewrite(targetDir, 'sw.js', [
 			[/__CURIO_SW_VERSION__/g, swVersion],

@@ -968,6 +968,17 @@ function removePortrait() {
 function updateCharacter(character: Character) {
 	emit('updateCharacter', character);
 }
+function scrollToStyleAnchor(anchorId: string) {
+	const anchor = document.getElementById(anchorId);
+	if (!anchor) return;
+	const scroller = anchor.closest<HTMLElement>('.studio-panel-body');
+	if (scroller) {
+		const top = anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+		scroller.scrollTo({ top, behavior: 'smooth' });
+	} else {
+		anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+}
 </script>
 
 <template>
@@ -1918,9 +1929,21 @@ function updateCharacter(character: Character) {
 						</div>
 					</template>
 
-					<!-- ================= TAB 3: THEME & DICE ================= -->
+					<!-- ================= TAB 3: STYLE (COLORS, FONTS, DICE) ================= -->
 					<template v-else-if="currentTab === 'theme'">
-						<div class="editor-field">
+						<nav class="editor-jump-bar" aria-label="Style sections">
+							<button type="button" class="editor-jump-btn" @click.stop="scrollToStyleAnchor('theme-colors-anchor')">
+								Colors
+							</button>
+							<button type="button" class="editor-jump-btn" @click.stop="scrollToStyleAnchor('theme-fonts-anchor')">
+								Fonts
+							</button>
+							<button type="button" class="editor-jump-btn" @click.stop="scrollToStyleAnchor('die-style-anchor')">
+								Dice
+							</button>
+						</nav>
+
+						<div id="theme-colors-anchor" class="editor-field">
 							<div class="editor-row-between mb-sm">
 								<div class="editor-label m-0">Sheet Palettes</div>
 								<button
@@ -1993,6 +2016,8 @@ function updateCharacter(character: Character) {
 						</div>
 
 						<!-- TYPOGRAPHY PICKERS WITH LIVE PREVIEW -->
+						<div id="theme-fonts-anchor" class="editor-section-divider">Typography &amp; Fonts</div>
+
 						<div class="editor-field">
 							<label for="char-field-heading-font">Heading Font</label>
 							<FontPicker

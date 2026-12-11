@@ -539,7 +539,8 @@
 
 	.trait-value {
 		position: relative;
-		transform: translateY(-0.15em);
+		display: inline-flex;
+		align-items: center;
 
 		& > span:not(.active) {
 			display: none;
@@ -2616,13 +2617,15 @@
 
 	.trait-set-header-inner {
 		writing-mode: horizontal-tb;
-		transform: translateY(1px);
+		transform: none;
 		display: inline-flex;
 		align-items: center;
 		flex-wrap: wrap;
 		row-gap: 0.15rem;
 		width: 100%;
 		line-height: 1.2;
+		text-box-trim: trim-both;
+		text-box-edge: cap alphabetic;
 		overflow-wrap: break-word;
 		font-size: var(--text-header);
 		letter-spacing: 0.08em;
@@ -2875,16 +2878,16 @@
 
 @media print {
 	.pip {
-		border-color: #000000 !important;
-		background-color: #ffffff !important;
+		border-color: var(--paper-ink-black) !important;
+		background-color: var(--paper-surface-card) !important;
 
 		&::before {
 			display: none;
 		}
 
 		&.questioned {
-			background-color: #000000 !important;
-			border-color: #000000 !important;
+			background-color: var(--paper-ink-black) !important;
+			border-color: var(--paper-ink-black) !important;
 		}
 	}
 }

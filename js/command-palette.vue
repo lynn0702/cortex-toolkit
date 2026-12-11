@@ -319,6 +319,32 @@ const allItems = computed<PaletteItem[]>(() => {
 		if (props.mode !== 'character' || props.submode !== 'print') {
 			items.push(makeAction('print', 'fa-print', 'Open Print View', 'Preview printable sheet', ['mode', 'print']));
 		}
+		items.push(
+			makeAction('open-fonts', 'fa-palette', 'Sheet Typography & Fonts', 'Heading, body, trait, and external fonts', [
+				'font',
+				'fonts',
+				'typography',
+				'typeface',
+				'heading',
+				'body',
+				'google',
+				'external',
+				'style',
+			]),
+			makeAction(
+				'open-theme',
+				'fa-palette',
+				'Sheet Theme & Colors',
+				'Palettes, primary, accent, and secondary colors',
+				['theme', 'color', 'colors', 'palette', 'style'],
+			),
+			makeAction('open-dice', 'fa-dice', 'Die Style & Geometry', 'Die shapes, fill, and custom dice colors', [
+				'dice',
+				'die',
+				'geometry',
+				'style',
+			]),
+		);
 		if (ch.id) {
 			items.push(
 				makeAction('export-json', 'fa-download', 'Export Character JSON', 'Download .character.curio.json file', [
@@ -514,7 +540,15 @@ function activateItem(item: PaletteItem, keepOpen = false) {
 		else if (item.actionId === 'toggle-pool-side') emit('togglePoolSide');
 		else if (item.actionId === 'roll-pool') emit('rollPool');
 		else if (item.actionId === 'clear-pools') emit('clearPools');
-		else if (item.actionId === 'toggle-theme') emit('toggleTheme');
+		else if (item.actionId === 'open-fonts' || item.actionId === 'open-theme' || item.actionId === 'open-dice') {
+			const target = item.actionId === 'open-fonts' ? 'fonts' : item.actionId === 'open-dice' ? 'dice' : 'theme';
+			if (props.mode !== 'character' || props.submode !== 'edit') {
+				emit('navigate', 'character', 'edit');
+			}
+			nextTick(() => {
+				emit('selectElement', [target]);
+			});
+		} else if (item.actionId === 'toggle-theme') emit('toggleTheme');
 		if (!keepOpen) emit('close');
 		return;
 	}

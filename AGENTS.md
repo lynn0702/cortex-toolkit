@@ -26,7 +26,8 @@ prompt, the prompt wins for that session — then update this file.
 - **When unsure, ask one question** instead of building the wrong thing.
   Never present a guess as a decision.
 - **No concept/name sniffing.** Never branch layout, image sizing, editing behavior, or interactions on hardcoded trait-set or trait names (e.g. `isNameSet`, `isFixedSkillNames`, or string-matching `'hinder'` / `'scale'`); drive rendering from explicit orthogonal `view`/schema properties instead.
-- **Consistent card control placement.** Recurring set/card configuration actions (settings `sliders`, pillar selector, empty-set delete) belong in a consistent top-right header action slot matching `Name` rather than migrating to vertical sidebars or set-bottom action bars.
+- **Consistent card control placement.** Recurring set/card configuration actions (settings `fa-cog`, pillar selector, empty-set delete) belong in a consistent top-right header action slot matching `Name` rather than migrating to vertical sidebars or set-bottom action bars.
+- **No hardcoded workarounds where avoidable.** Never patch visual or behavioral issues with magic pixel/em offsets (`translateY(...)`, asymmetric padding), raw colors, numeric `z-index`, or one-off special-case branches for a single font, template, or viewport. Solve root causes with semantic tokens, intrinsic CSS (`flex`/`grid`, `text-box-trim: trim-both; text-box-edge: cap alphabetic;`, container queries), explicit `view`/schema properties, and immutable UI chrome tokens (`var(--font-ui)`) separated from user-customizable sheet tokens.
 
 ## Skills (load before acting)
 

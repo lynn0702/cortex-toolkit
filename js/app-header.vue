@@ -271,7 +271,7 @@ onUnmounted(() => {
 								class="mobile-sheet-action-btn"
 								@click="onAction(() => emit('openSheetProperties'))"
 							>
-								<i class="fas fa-sliders" aria-hidden="true"></i>
+								<i class="fas fa-cog" aria-hidden="true"></i>
 								<span>Sheet Settings</span>
 							</button>
 							<button
@@ -354,7 +354,7 @@ onUnmounted(() => {
 					:title="submode === 'play' ? 'Dice Roller' : 'Properties'"
 					@click.stop="emit('toggleStudio')"
 				>
-					<i :class="submode === 'play' ? 'fas fa-dice' : 'fas fa-sliders'" aria-hidden="true"></i>
+					<i :class="submode === 'play' ? 'fas fa-dice' : 'fas fa-cog'" aria-hidden="true"></i>
 				</button>
 				<button
 					type="button"

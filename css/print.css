@@ -138,7 +138,7 @@
 
 /* MULTI-PAGE & PRINT LAYOUT */
 .character-sheet.submode-print {
-	background: #f1f5f9;
+	background: var(--paper-surface-muted);
 	min-height: 100vh;
 	padding-bottom: 4rem;
 
@@ -159,14 +159,14 @@
 		width: var(--page-width);
 		min-height: var(--page-height);
 		height: auto;
-		background: #ffffff;
+		background: var(--paper-surface-card);
 		padding: var(--page-margin);
 		margin-inline: auto;
 		box-shadow:
-			0 10px 25px -5px rgba(0, 0, 0, 0.15),
-			0 8px 10px -6px rgba(0, 0, 0, 0.1);
+			0 10px 25px -5px color-mix(in oklab, var(--paper-ink-black) 15%, transparent),
+			0 8px 10px -6px color-mix(in oklab, var(--paper-ink-black) 10%, transparent);
 		border-radius: 4px;
-		border: 1px solid #cbd5e1;
+		border: 1px solid var(--paper-border-muted);
 		box-sizing: border-box;
 		overflow: hidden;
 		display: flex;
@@ -178,8 +178,8 @@
 			to bottom,
 			transparent 0,
 			transparent calc(var(--page-height) - 1px),
-			rgba(239, 68, 68, 0.6) calc(var(--page-height) - 1px),
-			rgba(239, 68, 68, 0.6) var(--page-height)
+			color-mix(in oklab, var(--paper-status-danger) 60%, transparent) calc(var(--page-height) - 1px),
+			color-mix(in oklab, var(--paper-status-danger) 60%, transparent) var(--page-height)
 		);
 
 		.page-watermark {
@@ -252,10 +252,10 @@
 			display: grid;
 			grid-template-columns: minmax(180px, 32%) 1fr 25%;
 			gap: 0.75rem;
-			border: 2px solid #000000;
+			border: 2px solid var(--paper-ink-black);
 			border-radius: 4px;
 			padding: 0.5rem;
-			background: #ffffff;
+			background: var(--paper-surface-card);
 			align-items: stretch;
 			min-height: 110px;
 			box-sizing: border-box;
@@ -309,10 +309,10 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: space-between;
-		border: 1.5px solid #000000;
+		border: 1.5px solid var(--paper-ink-black);
 		border-radius: 3px;
 		padding: 0.4rem 0.6rem;
-		background: #ffffff;
+		background: var(--paper-surface-card);
 		cursor: pointer;
 
 		.sheet-meta-name-cell {
@@ -329,7 +329,7 @@
 			.sheet-cell-label {
 				font-size: var(--text-meta);
 				font-weight: 900;
-				color: #000000;
+				color: var(--paper-ink-black);
 				letter-spacing: 0.08em;
 				text-transform: uppercase;
 			}
@@ -337,15 +337,16 @@
 			.sheet-cell-sublabel {
 				font-size: var(--text-meta);
 				font-weight: 700;
-				color: #64748b;
+				color: var(--paper-text-muted);
 				text-transform: uppercase;
 			}
 
-			.name-content {
+			.name-content,
+			.sheet-name-inline-input {
 				font-size: var(--text-header);
 				font-weight: 800;
-				color: #000000;
-				text-transform: uppercase;
+				color: var(--paper-ink-black);
+				text-transform: var(--heading-transform, none);
 				line-height: 1.2;
 				margin-top: 0.2rem;
 				white-space: pre-wrap;
@@ -353,14 +354,14 @@
 
 			.sheet-blank-line {
 				width: 100%;
-				border-bottom: 1.5px solid #000000;
+				border-bottom: 1.5px solid var(--paper-ink-black);
 				height: 1.2rem;
 				margin-top: 0.2rem;
 			}
 		}
 
 		.sheet-meta-divider {
-			border-top: 1.5px solid #000000;
+			border-top: 1.5px solid var(--paper-ink-black);
 			margin: 0.35rem -0.6rem;
 		}
 
@@ -372,7 +373,7 @@
 			.sheet-cell-label {
 				font-size: var(--text-meta);
 				font-weight: 900;
-				color: #000000;
+				color: var(--paper-ink-black);
 				letter-spacing: 0.08em;
 				text-transform: uppercase;
 			}
@@ -380,12 +381,12 @@
 			.sheet-nickname-val {
 				font-size: var(--text-body);
 				font-weight: 700;
-				color: #1e293b;
+				color: var(--paper-die-outline);
 			}
 
 			.sheet-blank-line {
 				flex: 1 1 auto;
-				border-bottom: 1.5px solid #000000;
+				border-bottom: 1.5px solid var(--paper-ink-black);
 				height: 0.8rem;
 			}
 		}
@@ -398,7 +399,7 @@
 			.sheet-cell-label {
 				font-size: var(--text-meta);
 				font-weight: 900;
-				color: #000000;
+				color: var(--paper-ink-black);
 				letter-spacing: 0.08em;
 				text-transform: uppercase;
 			}
@@ -406,12 +407,12 @@
 			.sheet-pronoun-val {
 				font-size: var(--text-body);
 				font-weight: 700;
-				color: #1e293b;
+				color: var(--paper-die-outline);
 			}
 
 			.sheet-blank-line {
 				flex: 1 1 auto;
-				border-bottom: 1.5px solid #000000;
+				border-bottom: 1.5px solid var(--paper-ink-black);
 				height: 0.8rem;
 			}
 		}
@@ -420,10 +421,10 @@
 	.sheet-header-desc-box {
 		display: flex;
 		flex-direction: column;
-		border: 1.5px solid #000000;
+		border: 1.5px solid var(--paper-ink-black);
 		border-radius: 3px;
 		padding: 0.4rem 0.6rem;
-		background: #ffffff;
+		background: var(--paper-surface-card);
 		min-height: 80px;
 
 		.sheet-cell-header {
@@ -435,16 +436,16 @@
 			.sheet-cell-label {
 				font-size: var(--text-meta);
 				font-weight: 900;
-				color: #000000;
+				color: var(--paper-ink-black);
 				letter-spacing: 0.08em;
 				text-transform: uppercase;
 			}
 
 			.sheet-add-portrait-link {
 				background: transparent;
-				border: 1px dashed #94a3b8;
+				border: 1px dashed var(--paper-ink-subtle);
 				border-radius: 3px;
-				color: #0284c7;
+				color: var(--studio-accent-strong);
 				font-size: var(--text-meta);
 				font-weight: 700;
 				padding: 0.1rem 0.4rem;
@@ -452,8 +453,8 @@
 				transition: all 0.15s ease;
 
 				&:hover {
-					background: #f0f9ff;
-					border-color: #0284c7;
+					background: var(--paper-surface-elevated);
+					border-color: var(--studio-accent-strong);
 				}
 			}
 		}
@@ -469,19 +470,19 @@
 			font-family: inherit;
 			font-size: var(--text-body);
 			line-height: 1.35;
-			color: #1e293b;
+			color: var(--paper-die-outline);
 			padding: 0;
 			box-sizing: border-box;
 
 			&:focus {
-				background: #f8fafc;
+				background: var(--paper-surface-elevated);
 			}
 		}
 
 		.desc-content {
 			font-size: var(--text-body);
 			line-height: 1.35;
-			color: #1e293b;
+			color: var(--paper-die-outline);
 		}
 
 		.desc-blank-area {
@@ -492,7 +493,7 @@
 
 			.desc-blank-line {
 				width: 100%;
-				border-bottom: 1px solid #94a3b8;
+				border-bottom: 1px solid var(--paper-ink-subtle);
 				height: 0.75rem;
 			}
 		}
@@ -506,9 +507,9 @@
 		max-width: 130px;
 		aspect-ratio: 1 / 1;
 		margin: auto;
-		border: 1.5px solid #000000;
+		border: 1.5px solid var(--paper-ink-black);
 		border-radius: 50%;
-		background: #ffffff;
+		background: var(--paper-surface-card);
 		overflow: hidden;
 		position: relative;
 		cursor: pointer;
@@ -561,7 +562,7 @@
 			justify-content: center;
 			padding: 0.25rem;
 			text-align: center;
-			color: #94a3b8;
+			color: var(--paper-ink-subtle);
 			width: 100%;
 			height: 100%;
 			-webkit-print-color-adjust: exact;
@@ -579,7 +580,7 @@
 			.sheet-add-hint {
 				font-size: var(--text-meta);
 				font-weight: 600;
-				color: #64748b;
+				color: var(--paper-text-muted);
 				margin-top: 0.25rem;
 			}
 		}
@@ -588,8 +589,8 @@
 			position: absolute;
 			top: 4px;
 			right: 4px;
-			background: rgba(239, 68, 68, 0.9);
-			color: #ffffff;
+			background: color-mix(in oklab, var(--paper-status-danger) 90%, transparent);
+			color: var(--paper-surface-card);
 			border: none;
 			border-radius: 3px;
 			width: 22px;
@@ -604,7 +605,7 @@
 
 			&:hover {
 				opacity: 1;
-				background: #dc2626;
+				background: var(--paper-status-danger);
 			}
 		}
 	}
@@ -628,7 +629,7 @@
 		.sheet-portrait-caption {
 			font-size: var(--text-meta);
 			font-weight: 600;
-			color: #000000;
+			color: var(--paper-ink-black);
 			text-align: center;
 			max-width: 100%;
 		}
@@ -639,10 +640,10 @@
 		margin-bottom: 1.25rem;
 
 		.page-2-header-inner {
-			border: 2px solid #111;
+			border: 2px solid var(--paper-text-main);
 			border-radius: 4px;
 			padding: 0.5rem 0.75rem;
-			background: #fafafa;
+			background: var(--paper-surface-elevated);
 			display: flex;
 			justify-content: space-between;
 			align-items: center;
@@ -652,15 +653,15 @@
 			font-size: var(--text-header);
 			font-weight: 800;
 			text-transform: uppercase;
-			color: #111;
+			color: var(--paper-text-main);
 		}
 
 		.page-2-badge {
 			font-size: var(--text-meta);
 			font-weight: 700;
 			text-transform: uppercase;
-			color: #475569;
-			background: #e2e8f0;
+			color: var(--paper-text-secondary);
+			background: var(--paper-surface-hover);
 			padding: 0.2rem 0.5rem;
 			border-radius: 3px;
 		}
@@ -871,9 +872,9 @@
 		}
 
 		.btn-sheet-add {
-			background: #f1f5f9;
-			border: 1px dashed #94a3b8;
-			color: #475569;
+			background: var(--paper-surface-muted);
+			border: 1px dashed var(--paper-ink-subtle);
+			color: var(--paper-text-secondary);
 			font-size: var(--text-meta);
 			font-weight: 700;
 			padding: 0.35rem 0.75rem;
@@ -882,9 +883,9 @@
 			transition: all 0.15s ease;
 
 			&:hover {
-				background: #e2e8f0;
-				border-color: #64748b;
-				color: #0f172a;
+				background: var(--paper-surface-hover);
+				border-color: var(--paper-text-muted);
+				color: var(--paper-text-main);
 			}
 		}
 	}
@@ -898,10 +899,10 @@
 		position: relative;
 
 		&:not(.trait-set-borderless) {
-			border: 2px solid #111;
+			border: 2px solid var(--paper-text-main);
 			border-radius: 4px;
-			background: #ffffff;
-			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+			background: var(--paper-surface-card);
+			box-shadow: 0 1px 3px color-mix(in oklab, var(--paper-ink-black) 5%, transparent);
 		}
 
 		&.trait-set-borderless {
@@ -938,16 +939,16 @@
 		}
 
 		&.trait-set-framed:not(.trait-set-borderless) {
-			background: var(--bg-surface-card, #ffffff);
+			background: var(--bg-surface-card, var(--paper-surface-card));
 
 			&.trait-set-frame-ring,
 			&.trait-set-frame-arc {
-				border: 2px solid #111;
-				background: var(--bg-surface-card, #ffffff);
-				box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+				border: 2px solid var(--paper-text-main);
+				background: var(--bg-surface-card, var(--paper-surface-card));
+				box-shadow: 0 1px 3px color-mix(in oklab, var(--paper-ink-black) 5%, transparent);
 
 				.trait-set-header {
-					background: #f8fafc;
+					background: var(--paper-surface-elevated);
 				}
 			}
 
@@ -988,8 +989,8 @@
 		.trait-set-header {
 			width: 1.9rem;
 			min-width: 1.9rem;
-			background: #f8fafc;
-			border-right: 2px solid #111;
+			background: var(--paper-surface-elevated);
+			border-right: 2px solid var(--paper-text-main);
 			border-radius: 2px 0 0 2px;
 			display: flex;
 			align-items: center;
@@ -1007,7 +1008,7 @@
 				font-weight: 900;
 				letter-spacing: 0.12em;
 				text-transform: uppercase;
-				color: var(--color-primary, #0f172a);
+				color: var(--color-primary, var(--paper-text-main));
 				white-space: nowrap;
 				-webkit-font-smoothing: antialiased;
 				-moz-osx-font-smoothing: grayscale;
@@ -1032,7 +1033,7 @@
 
 				&:hover {
 					border-color: transparent;
-					background: rgba(0, 0, 0, 0.02);
+					background: color-mix(in oklab, var(--paper-ink-black) 2%, transparent);
 				}
 			}
 		}
@@ -1042,7 +1043,7 @@
 	.trait {
 		padding-bottom: 0.35rem;
 		margin-bottom: 0.35rem;
-		border-bottom: 1px solid #e2e8f0;
+		border-bottom: 1px solid var(--paper-surface-hover);
 		min-width: 0;
 		box-sizing: border-box;
 
@@ -1064,11 +1065,12 @@
 		min-width: 0;
 		box-sizing: border-box;
 
-		.trait-name {
+		.trait-name,
+		.trait-name-inline-input {
 			font-size: var(--text-trait-title);
 			font-weight: 800;
-			text-transform: uppercase;
-			color: #0f172a;
+			text-transform: var(--trait-transform, none);
+			color: var(--paper-text-main);
 			min-width: 0;
 
 			&.trait-name-blank {
@@ -1079,7 +1081,7 @@
 			}
 
 			.trait-name-hint {
-				color: #94a3b8;
+				color: var(--paper-ink-subtle);
 				font-style: italic;
 				font-weight: 500;
 				letter-spacing: normal;
@@ -1104,8 +1106,8 @@
 				min-width: 10px;
 				min-height: 10px;
 				border-radius: 50%;
-				border: 1.5px solid #000000;
-				background-color: #ffffff;
+				border: 1.5px solid var(--paper-ink-black);
+				background-color: var(--paper-surface-card);
 				cursor: pointer;
 				user-select: none;
 				box-sizing: border-box;
@@ -1122,20 +1124,20 @@
 				}
 
 				&.questioned {
-					background-color: #000000;
+					background-color: var(--paper-ink-black);
 				}
 			}
 
 			.trait-pip-box {
 				flex: 1 1 auto;
 				min-width: 0;
-				border: 1.5px solid #000000;
+				border: 1.5px solid var(--paper-ink-black);
 				border-radius: 2px;
 				padding: 0.15rem 0.45rem;
 				font-size: var(--text-body);
 				line-height: 1.25;
-				color: #1e293b;
-				background: #ffffff;
+				color: var(--paper-die-outline);
+				background: var(--paper-surface-card);
 				min-height: 1.35rem;
 				display: flex;
 				align-items: center;
@@ -1169,7 +1171,7 @@
 				}
 
 				.trait-pip-hint {
-					color: #94a3b8;
+					color: var(--paper-ink-subtle);
 					font-style: italic;
 				}
 			}
@@ -1182,7 +1184,8 @@
 			text-align: center;
 			gap: 0.2rem;
 
-			.trait-name {
+			.trait-name,
+			.trait-name-inline-input {
 				text-align: center;
 				width: 100%;
 				font-size: var(--text-trait-title);
@@ -1225,12 +1228,12 @@
 		}
 
 		.trait-asset-box {
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 			border-radius: 2px;
 			padding: 0.35rem 0.5rem;
 			min-height: 2.3rem;
 			box-sizing: border-box;
-			background: #ffffff;
+			background: var(--paper-surface-card);
 			display: flex;
 			flex-direction: column;
 			justify-content: center;
@@ -1238,20 +1241,20 @@
 			.trait-asset-name {
 				font-weight: 800;
 				font-size: var(--text-card-title);
-				color: #0f172a;
+				color: var(--paper-text-main);
 				line-height: 1.2;
 			}
 
 			.trait-asset-desc {
 				font-size: var(--text-body);
-				color: #334155;
+				color: var(--paper-text-secondary);
 				line-height: 1.2;
 				margin-top: 0.1rem;
 			}
 
 			.trait-asset-hint {
 				font-size: var(--text-meta);
-				color: #94a3b8;
+				color: var(--paper-ink-subtle);
 				font-style: italic;
 			}
 		}
@@ -1259,7 +1262,7 @@
 
 	.trait-description {
 		font-size: var(--text-body);
-		color: #334155;
+		color: var(--paper-text-secondary);
 		margin-top: 0.2rem;
 		line-height: 1.25;
 		min-width: 0;
@@ -1311,9 +1314,9 @@
 
 	/* SMALL PORTRAIT IN COLUMN */
 	.portrait-small-card {
-		border: 2px solid #000000;
+		border: 2px solid var(--paper-ink-black);
 		border-radius: 4px;
-		background: #ffffff;
+		background: var(--paper-surface-card);
 		margin-bottom: 1rem;
 		overflow: hidden;
 		cursor: pointer;
@@ -1358,7 +1361,7 @@
 			display: flex;
 			flex-direction: column;
 			position: relative;
-			background: #f8fafc;
+			background: var(--paper-surface-elevated);
 			border-radius: 2px;
 			overflow: hidden;
 
@@ -1379,7 +1382,7 @@
 					position: relative;
 					align-self: stretch;
 					padding: 0.45rem 0.6rem;
-					background: color-mix(in oklab, var(--bg-surface-card, #ffffff) 48%, transparent);
+					background: color-mix(in oklab, var(--bg-surface-card, var(--paper-surface-card)) 48%, transparent);
 				}
 
 				& > .image-set-caption {
@@ -1412,22 +1415,22 @@
 			justify-content: center;
 			gap: 0.5rem;
 			padding: 2rem 1rem;
-			color: #64748b;
+			color: var(--paper-text-muted);
 			font-size: var(--text-meta);
 
 			i {
 				font-size: 2rem;
-				color: #94a3b8;
+				color: var(--paper-ink-subtle);
 			}
 		}
 
 		.image-set-caption {
 			padding: 0.25rem 0.5rem;
 			font-size: var(--text-meta);
-			color: #334155;
+			color: var(--paper-text-secondary);
 			font-style: italic;
-			background: #ffffff;
-			border-top: 1px solid #e2e8f0;
+			background: var(--paper-surface-card);
+			border-top: 1px solid var(--paper-surface-hover);
 		}
 	}
 
@@ -1440,14 +1443,14 @@
 		li {
 			font-size: var(--text-body);
 			line-height: 1.3;
-			color: #1e293b;
+			color: var(--paper-die-outline);
 			margin-bottom: 0.25rem;
 
 			.trait-sfx-name {
 				font-weight: 800;
 				text-transform: uppercase;
-				background: #000;
-				color: #fff;
+				background: var(--paper-ink-black);
+				color: var(--paper-surface-card);
 				padding: 0.05rem 0.25rem;
 				border-radius: 2px;
 				font-size: var(--text-meta);
@@ -1465,10 +1468,10 @@
 		}
 
 		.trait-title {
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 			border-radius: 2px;
 			padding: 0.25rem 0.5rem;
-			background: #ffffff;
+			background: var(--paper-surface-card);
 			box-sizing: border-box;
 			min-height: 1.45rem;
 			align-items: center;
@@ -1477,7 +1480,7 @@
 				font-weight: 800;
 				font-size: var(--text-trait-title);
 				letter-spacing: 0.05em;
-				color: #000000;
+				color: var(--paper-ink-black);
 			}
 		}
 	}
@@ -1503,14 +1506,14 @@
 		}
 
 		.paired-slot-name-box {
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 			border-radius: 2px;
 			padding: 0.2rem 0.45rem;
 			font-size: var(--text-trait-title);
 			font-weight: 800;
 			text-transform: uppercase;
-			color: #0f172a;
-			background: #ffffff;
+			color: var(--paper-text-main);
+			background: var(--paper-surface-card);
 			flex: 0 0 38%;
 			max-width: 38%;
 			min-height: 1.15rem;
@@ -1519,24 +1522,24 @@
 			box-sizing: border-box;
 
 			.paired-slot-placeholder-hint {
-				color: #94a3b8;
+				color: var(--paper-ink-subtle);
 				font-style: italic;
 			}
 
 			.paired-slot-blank-line {
 				width: 100%;
-				border-bottom: 1px solid #000000;
+				border-bottom: 1px solid var(--paper-ink-black);
 				height: 0.65rem;
 			}
 		}
 
 		.paired-slot-pip-box {
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 			border-radius: 2px;
 			padding: 0.2rem 0.45rem;
 			font-size: var(--text-body);
-			color: #1e293b;
-			background: #ffffff;
+			color: var(--paper-die-outline);
+			background: var(--paper-surface-card);
 			flex: 1 1 auto;
 			min-width: 0;
 			min-height: 1.15rem;
@@ -1553,13 +1556,13 @@
 			}
 
 			.paired-slot-placeholder-hint {
-				color: #94a3b8;
+				color: var(--paper-ink-subtle);
 				font-style: italic;
 			}
 
 			.paired-slot-blank-line {
 				width: 100%;
-				border-bottom: 1px solid #000000;
+				border-bottom: 1px solid var(--paper-ink-black);
 				height: 0.65rem;
 			}
 		}
@@ -1595,7 +1598,7 @@
 			font-size: var(--text-meta);
 			font-weight: 800;
 			letter-spacing: 0.03em;
-			color: #000000;
+			color: var(--paper-ink-black);
 			width: 100%;
 			min-width: 0;
 		}
@@ -1634,22 +1637,22 @@
 
 	/* BADGES / CHECKLIST TABLE (CAMP BEWILDERWOOD) */
 	.trait-die-rows {
-		border: 1.5px solid #000000;
+		border: 1.5px solid var(--paper-ink-black);
 		border-radius: 2px;
-		background: #ffffff;
+		background: var(--paper-surface-card);
 
 		.die-rows-head {
 			display: flex;
 			justify-content: space-between;
 			align-items: baseline;
 			padding: 0.25rem 0.5rem;
-			border-bottom: 1.5px solid #000000;
+			border-bottom: 1.5px solid var(--paper-ink-black);
 			font-family: var(--font-secondary);
 			font-weight: 900;
 			font-size: var(--text-meta);
 			letter-spacing: 0.1em;
 			text-transform: uppercase;
-			color: #000000;
+			color: var(--paper-ink-black);
 		}
 
 		.die-row {
@@ -1658,7 +1661,7 @@
 			justify-content: space-between;
 			gap: 0.4rem;
 			padding: 0.15rem 0.4rem;
-			border-bottom: 1px solid #e2e8f0;
+			border-bottom: 1px solid var(--paper-surface-hover);
 
 			&:last-child {
 				border-bottom: none;
@@ -1669,19 +1672,19 @@
 			flex: 1 1 auto;
 			font-size: var(--text-trait-title);
 			font-weight: 700;
-			color: #0f172a;
+			color: var(--paper-text-main);
 			min-width: 0;
 
 			&.die-row-blank .trait-blank-line {
 				width: 100%;
-				border-bottom: 1px solid #000000;
+				border-bottom: 1px solid var(--paper-ink-black);
 				height: 0.65rem;
 				display: block;
 			}
 		}
 
 		.die-row-counter {
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 			border-radius: 2px;
 			min-width: 1.5rem;
 			height: 1.15rem;
@@ -1690,8 +1693,8 @@
 			justify-content: center;
 			font-weight: 800;
 			font-size: var(--text-meta);
-			color: #000000;
-			background: #ffffff;
+			color: var(--paper-ink-black);
+			background: var(--paper-surface-card);
 			box-sizing: border-box;
 			margin-left: 0.35rem;
 			flex-shrink: 0;
@@ -1705,7 +1708,7 @@
 		text-align: center;
 
 		.attached-stress-divider {
-			border-top: 1px solid #000000;
+			border-top: 1px solid var(--paper-ink-black);
 			margin: 0.35rem 0;
 		}
 
@@ -1719,7 +1722,7 @@
 			font-weight: 800;
 			text-transform: uppercase;
 			letter-spacing: 0.08em;
-			color: #000000;
+			color: var(--paper-ink-black);
 		}
 
 		.attached-stress-track {
@@ -1747,8 +1750,8 @@
 				font-weight: 800;
 				padding: 0.15rem 0.35rem;
 				border-radius: 3px;
-				background: #fee2e2;
-				color: #b91c1c;
+				background: color-mix(in oklab, var(--paper-status-danger) 12%, var(--paper-surface-card));
+				color: var(--paper-status-danger);
 				cursor: pointer;
 				display: inline-flex;
 				align-items: center;
@@ -1759,8 +1762,8 @@
 				flex-shrink: 0;
 
 				&.active {
-					background: #dc2626;
-					color: #ffffff;
+					background: var(--paper-status-danger);
+					color: var(--paper-surface-card);
 				}
 			}
 		}
@@ -1826,7 +1829,7 @@
 			text-align: center;
 			margin: 0.35rem 0;
 			font-size: var(--text-body);
-			color: #1e293b;
+			color: var(--paper-die-outline);
 		}
 	}
 
@@ -1856,12 +1859,12 @@
 				width: 15px;
 				height: 15px;
 				border-radius: 50%;
-				border: 1.5px solid #000000;
-				background: #ffffff;
+				border: 1.5px solid var(--paper-ink-black);
+				background: var(--paper-surface-card);
 				box-sizing: border-box;
 
 				&.filled {
-					background: #000000;
+					background: var(--paper-ink-black);
 				}
 			}
 
@@ -1872,7 +1875,7 @@
 				letter-spacing: 0.04em;
 				min-width: 0;
 				overflow-wrap: break-word;
-				border-bottom: 1px solid #000000;
+				border-bottom: 1px solid var(--paper-ink-black);
 				flex: 1 1 auto;
 			}
 
@@ -1885,7 +1888,7 @@
 				color: inherit;
 				background: transparent;
 				border: none;
-				border-bottom: 1px solid #000000;
+				border-bottom: 1px solid var(--paper-ink-black);
 				border-radius: 0;
 				padding: 0 0 1px 0;
 				margin: 0;
@@ -1924,7 +1927,7 @@
 					bottom: 8px;
 					left: 50%;
 					width: 1px;
-					background: #000000;
+					background: var(--paper-ink-black);
 					transform: translateX(-50%);
 					z-index: 0;
 					/* small local stacking literal */
@@ -1951,7 +1954,7 @@
 				left: 9.5px;
 				right: 9.5px;
 				height: 1px;
-				background: #000000;
+				background: var(--paper-ink-black);
 				top: 50%;
 				transform: translateY(-50%);
 				z-index: 0;
@@ -1977,15 +1980,15 @@
 			width: 15px;
 			height: 15px;
 			border-radius: 50%;
-			border: 1.5px solid #000000;
-			background: #ffffff;
+			border: 1.5px solid var(--paper-ink-black);
+			background: var(--paper-surface-card);
 			box-sizing: border-box;
 			transition:
 				transform 0.1s ease,
 				background-color 0.15s ease;
 
 			&.filled {
-				background: #000000;
+				background: var(--paper-ink-black);
 			}
 		}
 	}
@@ -2002,19 +2005,19 @@
 		width: 0.75rem;
 		height: 0.75rem;
 		border-radius: 50%;
-		border: 1.5px solid #000000;
-		background: #ffffff;
+		border: 1.5px solid var(--paper-ink-black);
+		background: var(--paper-surface-card);
 		box-sizing: border-box;
 		flex-shrink: 0;
 
 		&:not(.filled) {
-			background: #ffffff;
-			border-color: #000000;
+			background: var(--paper-surface-card);
+			border-color: var(--paper-ink-black);
 		}
 
 		&.filled {
-			background: #000000;
-			border-color: #000000;
+			background: var(--paper-ink-black);
+			border-color: var(--paper-ink-black);
 		}
 	}
 
@@ -2023,12 +2026,12 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		border-top: 1px solid #111;
+		border-top: 1px solid var(--paper-text-main);
 		padding-top: 0.35rem;
 		margin-top: 1rem;
 		font-size: var(--text-meta);
 		font-weight: 700;
-		color: #334155;
+		color: var(--paper-text-secondary);
 		letter-spacing: 0.02em;
 
 		.pencil-note {
@@ -2044,7 +2047,7 @@
 	&.print-blank-mode {
 		.trait-pips-body {
 			.pip-bubble {
-				background: #ffffff;
+				background: var(--paper-surface-card);
 			}
 
 			.pip-bubble-wrap:hover .pip-bubble {
@@ -2054,14 +2057,14 @@
 
 		.pip-value .pip-bubble,
 		.pip-value .pip-bubble.filled {
-			background: #ffffff;
-			border-color: #000000;
+			background: var(--paper-surface-card);
+			border-color: var(--paper-ink-black);
 		}
 
 		.blank-line,
 		.trait-blank-line {
 			display: inline-block;
-			border-bottom: 1.5px solid #000000;
+			border-bottom: 1.5px solid var(--paper-ink-black);
 			flex: 1 1 auto;
 			min-width: 30px;
 			width: auto;
@@ -2074,7 +2077,7 @@
 
 		.subtrait-blank-line {
 			display: inline-block;
-			border-bottom: 1.5px solid #000000;
+			border-bottom: 1.5px solid var(--paper-ink-black);
 			flex: 1 1 auto;
 			min-width: 25px;
 			width: auto;
@@ -2099,7 +2102,7 @@
 
 			.desc-blank-line {
 				width: 100%;
-				border-bottom: 1px dashed #94a3b8;
+				border-bottom: 1px dashed var(--paper-ink-subtle);
 				height: 0.75rem;
 				box-sizing: border-box;
 			}
@@ -2107,7 +2110,7 @@
 
 		.character-notes-body {
 			min-height: 80px;
-			border: 1px dashed #cbd5e1;
+			border: 1px dashed var(--paper-border-muted);
 			border-radius: 4px;
 		}
 	}
@@ -2145,7 +2148,7 @@
 
 	body,
 	html {
-		background: #ffffff;
+		background: var(--paper-surface-card);
 		margin: 0;
 		padding: 0;
 		width: 100%;
@@ -2167,7 +2170,7 @@
 	.character-sheet {
 		padding: 0;
 		margin: 0;
-		background: #ffffff;
+		background: var(--paper-surface-card);
 		width: 100%;
 		min-height: 0;
 		height: auto;
@@ -2183,12 +2186,12 @@
 			}
 
 			&:not(.has-image) {
-				border: 1.5px solid #000000;
-				background: #ffffff;
+				border: 1.5px solid var(--paper-ink-black);
+				background: var(--paper-surface-card);
 
 				.portrait-small-placeholder {
-					background: #ffffff;
-					color: #000000;
+					background: var(--paper-surface-card);
+					color: var(--paper-ink-black);
 				}
 			}
 
@@ -2327,7 +2330,7 @@
 	width: 100%;
 	min-width: 0;
 	border-right: none;
-	border-bottom: 2px solid #111;
+	border-bottom: 2px solid var(--paper-text-main);
 	border-radius: 2px 2px 0 0;
 	padding: 0.35rem 0.5rem;
 	display: flex;
@@ -2338,7 +2341,7 @@
 
 .character-sheet .trait-set.trait-set-header-bottom > .trait-set-header {
 	border-bottom: none;
-	border-top: 2px solid #111;
+	border-top: 2px solid var(--paper-text-main);
 	border-radius: 0 0 2px 2px;
 	order: 2;
 }
@@ -2361,16 +2364,18 @@
 .print-sheet .trait-set.trait-set-header-top .trait-set-header-inner,
 .print-sheet .trait-set.trait-set-header-bottom .trait-set-header-inner {
 	writing-mode: horizontal-tb;
-	transform: translateY(1px);
+	transform: none;
 	display: inline-flex;
 	align-items: center;
 	flex: 1 1 auto;
 	min-width: 0;
 	width: auto;
 	line-height: 1;
+	text-box-trim: trim-both;
+	text-box-edge: cap alphabetic;
 	letter-spacing: 0.08em;
 	font-size: var(--text-header);
-	color: var(--color-primary, #0f172a);
+	color: var(--color-primary, var(--paper-text-main));
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
 }
@@ -2496,14 +2501,14 @@
 	--branch-row-pad: 0.09rem;
 	--branch-slot-gap: 0.14rem;
 	--branch-box-h: 1.18rem;
-	--branch-conn-color: #000000;
+	--branch-conn-color: var(--paper-ink-black);
 	--branch-divider-color: transparent;
-	--branch-ink-color: #000000;
-	--branch-head-color: #000000;
-	--branch-scale-mask: #ffffff;
-	--branch-box-bg: #ffffff;
-	--branch-box-border: #000000;
-	--branch-unrated-color: #000000;
+	--branch-ink-color: var(--paper-ink-black);
+	--branch-head-color: var(--paper-ink-black);
+	--branch-scale-mask: var(--paper-surface-card);
+	--branch-box-bg: var(--paper-surface-card);
+	--branch-box-border: var(--paper-ink-black);
+	--branch-unrated-color: var(--paper-ink-black);
 
 	.branch-head {
 		margin-bottom: 0.16rem;
@@ -2533,14 +2538,14 @@
 		--branch-row-pad: 0.09rem;
 		--branch-slot-gap: 0.14rem;
 		--branch-box-h: 1.18rem;
-		--branch-conn-color: #000000;
+		--branch-conn-color: var(--paper-ink-black);
 		--branch-divider-color: transparent;
-		--branch-ink-color: #000000;
-		--branch-head-color: #000000;
-		--branch-scale-mask: #ffffff;
-		--branch-box-bg: #ffffff;
-		--branch-box-border: #000000;
-		--branch-unrated-color: #000000;
+		--branch-ink-color: var(--paper-ink-black);
+		--branch-head-color: var(--paper-ink-black);
+		--branch-scale-mask: var(--paper-surface-card);
+		--branch-box-bg: var(--paper-surface-card);
+		--branch-box-border: var(--paper-ink-black);
+		--branch-unrated-color: var(--paper-ink-black);
 
 		.trait {
 			padding-bottom: 0;
@@ -2658,7 +2663,7 @@
 
 	/* Header description: match the name/pronoun ruling (solid, not light gray). */
 	.desc-blank-area .desc-blank-line {
-		border-bottom-color: #000000;
+		border-bottom-color: var(--paper-ink-black);
 	}
 }
 
@@ -2771,11 +2776,11 @@ body:has(.character-sheet.submode-print) {
 .character-sheet {
 	/* Restore table row dividers stripped by .trait reset */
 	.trait-set-style-die-rows .die-row:not(:last-child) {
-		border-bottom: 1px solid #000000;
+		border-bottom: 1px solid var(--paper-ink-black);
 	}
 
 	.trait-set-style-three-column-table .three-col-row {
-		border-top: 1px solid #000000;
+		border-top: 1px solid var(--paper-ink-black);
 	}
 
 	/* Center-align stacked trait titles (e.g. Eidolon Alpha Roles & Attributes) */
@@ -2801,7 +2806,7 @@ body:has(.character-sheet.submode-print) {
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.4rem;
-		border: 1.5px solid #000000;
+		border: 1.5px solid var(--paper-ink-black);
 		border-top: none;
 		border-radius: 0 0 2px 2px;
 		padding: 0.15rem 0.4rem;
@@ -2819,16 +2824,16 @@ body:has(.character-sheet.submode-print) {
 	.trait-set-style-dice-count {
 		.dice-count-rating-label,
 		.dice-count-count-label {
-			color: #000000;
+			color: var(--paper-ink-black);
 		}
 
 		.dice-count-pip {
-			border-color: #000000;
-			color: #000000;
+			border-color: var(--paper-ink-black);
+			color: var(--paper-ink-black);
 
 			&.filled {
-				background: #000000;
-				color: #ffffff;
+				background: var(--paper-ink-black);
+				color: var(--paper-surface-card);
 			}
 		}
 	}
@@ -2838,11 +2843,11 @@ body:has(.character-sheet.submode-print) {
 		background: transparent;
 
 		&::before {
-			background: #000000;
+			background: var(--paper-ink-black);
 		}
 
 		.ladder-rung {
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 			padding: 0.2rem 0.6rem;
 		}
 
@@ -2854,11 +2859,11 @@ body:has(.character-sheet.submode-print) {
 
 	.trait-set-style-labeled-fields {
 		.field-block {
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 		}
 
 		.field-label {
-			color: #000000;
+			color: var(--paper-ink-black);
 		}
 	}
 
@@ -2868,17 +2873,17 @@ body:has(.character-sheet.submode-print) {
 			polygon,
 			rect {
 				fill: none;
-				stroke: #000000;
+				stroke: var(--paper-ink-black);
 			}
 
 			text {
-				fill: #000000;
+				fill: var(--paper-ink-black);
 			}
 		}
 
 		.dice-count-pip.filled {
-			background: #ffffff;
-			color: #000000;
+			background: var(--paper-surface-card);
+			color: var(--paper-ink-black);
 		}
 	}
 }
@@ -2902,11 +2907,11 @@ body:has(.character-sheet.submode-print) {
 .character-sheet {
 	/* 1. Restore table row dividers stripped by the shared .trait reset */
 	.trait-set-style-die-rows .die-row:not(:last-child) {
-		border-bottom: 1px solid #000000;
+		border-bottom: 1px solid var(--paper-ink-black);
 	}
 
 	.trait-set-style-three-column-table .three-col-row {
-		border-top: 1px solid #000000;
+		border-top: 1px solid var(--paper-ink-black);
 	}
 
 	/* 2. STACKED TRAITS (ratingPosition: 'below', no pip child): */
@@ -2990,11 +2995,11 @@ body:has(.character-sheet.submode-print) {
 			grid-column: 1;
 			grid-row: 1;
 			text-align: left;
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 			border-radius: 2px;
 			min-height: 1.25rem;
 			padding: 0.15rem 0.35rem;
-			background: #ffffff;
+			background: var(--paper-surface-card);
 			display: flex;
 			align-items: center;
 			box-sizing: border-box;
@@ -3083,11 +3088,11 @@ body:has(.character-sheet.submode-print) {
 .trait-set-has-feature-description
 	.trait-title:not(.trait-title-pip):not(.trait-title-stacked)
 	> .trait-name.trait-name-blank {
-	border: 1.5px solid #000000;
+	border: 1.5px solid var(--paper-ink-black);
 	border-radius: 2px;
 	min-height: 1.35rem;
 	padding: 0.15rem 0.4rem;
-	background: #ffffff;
+	background: var(--paper-surface-card);
 }
 
 .trait-set-has-feature-description .trait-name.trait-name-blank .trait-blank-line {
@@ -3129,7 +3134,7 @@ body:has(.character-sheet.submode-print) {
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.4rem;
-		border: 1.5px solid #000000;
+		border: 1.5px solid var(--paper-ink-black);
 		border-top: none;
 		border-radius: 0 0 2px 2px;
 		padding: 0.15rem 0.4rem;
@@ -3147,16 +3152,16 @@ body:has(.character-sheet.submode-print) {
 	.trait-set-style-dice-count {
 		.dice-count-rating-label,
 		.dice-count-count-label {
-			color: #000000;
+			color: var(--paper-ink-black);
 		}
 
 		.dice-count-pip {
-			border-color: #000000;
-			color: #000000;
+			border-color: var(--paper-ink-black);
+			color: var(--paper-ink-black);
 
 			&.filled {
-				background: #000000;
-				color: #ffffff;
+				background: var(--paper-ink-black);
+				color: var(--paper-surface-card);
 			}
 		}
 	}
@@ -3166,21 +3171,21 @@ body:has(.character-sheet.submode-print) {
 		background: transparent;
 
 		&::before {
-			background: #000000;
+			background: var(--paper-ink-black);
 		}
 
 		.ladder-rung {
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 		}
 	}
 
 	.trait-set-style-labeled-fields {
 		.field-block {
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 		}
 
 		.field-label {
-			color: #000000;
+			color: var(--paper-ink-black);
 		}
 	}
 
@@ -3190,17 +3195,17 @@ body:has(.character-sheet.submode-print) {
 			polygon,
 			rect {
 				fill: none;
-				stroke: #000000;
+				stroke: var(--paper-ink-black);
 			}
 
 			text {
-				fill: #000000;
+				fill: var(--paper-ink-black);
 			}
 		}
 
 		.dice-count-pip.filled {
-			background: #ffffff;
-			color: #000000;
+			background: var(--paper-surface-card);
+			color: var(--paper-ink-black);
 		}
 	}
 }
@@ -3215,7 +3220,7 @@ body:has(.character-sheet.submode-print) {
 	top: 100%;
 	width: 1px;
 	height: 0.55rem;
-	background: #000000;
+	background: var(--paper-ink-black);
 	transform: translateX(-50%);
 	z-index: 0;
 	/* small local stacking literal */
@@ -3244,12 +3249,12 @@ body:has(.character-sheet.submode-print) {
 .trait-title.trait-title-pip:not(.trait-title-stacked):has(> .trait-name-blank) {
 	& > .trait-name.trait-name-blank {
 		flex: 1 1 45%;
-		border: 1.5px solid #000000;
+		border: 1.5px solid var(--paper-ink-black);
 		border-right: none;
 		border-radius: 2px 0 0 2px;
 		min-height: 1.35rem;
 		padding: 0.15rem 0.4rem;
-		background: #ffffff;
+		background: var(--paper-surface-card);
 
 		.trait-blank-line {
 			border-bottom: none;
@@ -3311,11 +3316,11 @@ body:has(.character-sheet.submode-print) {
 		align-items: stretch;
 
 		& > .trait-name.trait-name-blank {
-			border: 1.5px solid #000000;
+			border: 1.5px solid var(--paper-ink-black);
 			border-radius: 2px;
 			min-height: 1.45rem;
 			padding: 0.15rem 0.4rem;
-			background: #ffffff;
+			background: var(--paper-surface-card);
 			width: 100%;
 		}
 
@@ -3344,7 +3349,7 @@ body:has(.character-sheet.submode-print) {
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.4rem;
-	border: 1.5px solid #000000;
+	border: 1.5px solid var(--paper-ink-black);
 	border-top: none;
 	border-radius: 0 0 2px 2px;
 	padding: 0.15rem 0.4rem;
@@ -3402,7 +3407,7 @@ body:has(.character-sheet.submode-print) {
 			display: inline-block;
 			width: 100%;
 			min-height: 1rem;
-			border-bottom: 1px dotted #000000;
+			border-bottom: 1px dotted var(--paper-ink-black);
 		}
 	}
 
@@ -3465,7 +3470,7 @@ body:has(.character-sheet.submode-print) {
 	width: 100%;
 
 	.attached-stress-divider {
-		border-top: 1px solid #000000;
+		border-top: 1px solid var(--paper-ink-black);
 		margin: 0.25rem 0 0.2rem 0;
 		width: 100%;
 	}
@@ -3476,7 +3481,7 @@ body:has(.character-sheet.submode-print) {
 		font-weight: 800;
 		text-transform: uppercase;
 		letter-spacing: 0.08em;
-		color: #000000;
+		color: var(--paper-ink-black);
 		line-height: 1.1;
 	}
 }
@@ -3575,7 +3580,8 @@ body:has(.character-sheet.submode-print) {
 		justify-content: center;
 		vertical-align: middle;
 		line-height: 1;
-		transform: translateY(1px);
+		text-box-trim: trim-both;
+		text-box-edge: cap alphabetic;
 	}
 }
 
@@ -3590,10 +3596,11 @@ body:has(.character-sheet.submode-print) {
 		justify-content: center;
 		vertical-align: middle;
 		line-height: 1;
+		text-box-trim: trim-both;
+		text-box-edge: cap alphabetic;
 		height: var(--diecon-scale-size);
 		margin-left: 0.35rem;
 		font-size: 0.82rem;
-		transform: translateY(2px);
 		white-space: nowrap;
 
 		&:first-child {
