@@ -1514,7 +1514,7 @@ export function useTraitSet(props: TraitSetProps, emit: TraitSetEmit) {
 	}
 
 	function setTraitTrackLabel(sArg: number, t: number | null | undefined, rawName: string) {
-		if (props.submode !== 'play' || typeof t !== 'number') return;
+		if ((props.submode !== 'play' && props.submode !== 'edit') || typeof t !== 'number') return;
 		const set = props.character.traitSets[sArg];
 		const trait = set?.traits?.[t];
 		if (!trait) return;
