@@ -450,7 +450,7 @@ const {
 									selectElement(['trait', s, item.originalIndex]);
 								"
 							>
-								<i class="fas fa-sliders" aria-hidden="true"></i> More
+								<i class="fas fa-cog" aria-hidden="true"></i> More
 							</button>
 						</div>
 					</div>

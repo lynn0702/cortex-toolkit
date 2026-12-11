@@ -106,7 +106,7 @@ export function useTraitSet(props: TraitSetProps, emit: TraitSetEmit) {
 		activeSet: { value: number | null };
 		activePartSet: { value: number | null };
 		activePartTrait?: { value: [number, number] | null };
-		setActiveTrait: (target: [number, number] | null) => void;
+		setActiveTrait: (target: [number, number] | null, opts?: { focusName?: boolean }) => void;
 		setActiveSet: (setIdx: number | null) => void;
 		setActivePartSet: (setIdx: number | null) => void;
 		setActivePartTrait?: (target: [number, number] | null, triggerEl?: HTMLElement | null) => void;
@@ -838,6 +838,25 @@ export function useTraitSet(props: TraitSetProps, emit: TraitSetEmit) {
 		return !isHiddenIn(trait, props.submode);
 	}
 
+	const NON_INLINE_BODY_STYLES = new Set([
+		'name',
+		'curiosity',
+		'image',
+		'pips',
+		'subtrait-columns',
+		'die-rows',
+		'dice-count',
+	]);
+
+	function canEditTraitInlineOnCanvas(set: TraitSet | null | undefined, trait: Trait | null | undefined): boolean {
+		if (!set || !trait) return false;
+		const bodyStyle = getView(set)?.style?.body;
+		if (bodyStyle && NON_INLINE_BODY_STYLES.has(bodyStyle)) return false;
+		if (getRatingPlacement(set) === 'above') return false;
+		if (getPipChild(trait)) return false;
+		return true;
+	}
+
 	// Open a trait row for editing; a blank placeholder becomes a real
 	// (still unnamed) trait first, so pencil rows fill in place.
 	function openTraitAt(sArg: number, item: RenderedTraitItem | null | undefined) {
@@ -851,8 +870,17 @@ export function useTraitSet(props: TraitSetProps, emit: TraitSetEmit) {
 		}
 		if (props.submode === 'play' && traitSet.value && isPlayMutableSet(traitSet.value)) {
 			if (typeof item.originalIndex === 'number') {
-				canvasInline.setActiveTrait([Number(sArg), item.originalIndex]);
+				canvasInline.setActiveTrait([Number(sArg), item.originalIndex], { focusName: true });
 			}
+			return;
+		}
+		if (
+			props.submode === 'edit' &&
+			!props.printBlank &&
+			typeof item.originalIndex === 'number' &&
+			canEditTraitInlineOnCanvas(traitSet.value, item.trait)
+		) {
+			canvasInline.setActiveTrait([Number(sArg), item.originalIndex], { focusName: true });
 			return;
 		}
 		selectElement(['trait', sArg, item.originalIndex]);
@@ -871,7 +899,9 @@ export function useTraitSet(props: TraitSetProps, emit: TraitSetEmit) {
 		updateCharacter(props.character);
 		const newIdx = set.traits.length - 1;
 		if (props.submode === 'play' && isPlayMutableSet(set)) {
-			canvasInline.setActiveTrait([Number(sArg), newIdx]);
+			canvasInline.setActiveTrait([Number(sArg), newIdx], { focusName: true });
+		} else if (props.submode === 'edit' && canEditTraitInlineOnCanvas(set, nextSlot)) {
+			canvasInline.setActiveTrait([Number(sArg), newIdx], { focusName: true });
 		} else {
 			selectElement(['trait', sArg, newIdx]);
 		}

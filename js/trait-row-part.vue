@@ -55,7 +55,9 @@ function startInlineTrackLabel(tIdx: number | null | undefined, ev: Event) {
 	nextTick(() => {
 		const input = parent?.querySelector<HTMLInputElement>('input.track-label-inline-input');
 		input?.focus();
-		input?.select();
+		if (typeof window === 'undefined' || !window.matchMedia?.('(pointer: coarse)').matches) {
+			input?.select();
+		}
 	});
 }
 

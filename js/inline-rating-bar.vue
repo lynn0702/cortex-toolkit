@@ -377,7 +377,7 @@ function getDieDisplayValue(size: number, filled: boolean): string {
 					aria-label="More options"
 					@click.stop="emit('openMore')"
 				>
-					<i class="fas fa-sliders" aria-hidden="true"></i>
+					<i class="fas fa-cog" aria-hidden="true"></i>
 				</button>
 				<button
 					v-if="showDelete"

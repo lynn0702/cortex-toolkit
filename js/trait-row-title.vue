@@ -56,6 +56,7 @@ function onTraitNameInlineInput(trait: Trait | null | undefined, event: Event) {
 function onTraitNameInlineEnter(event: KeyboardEvent) {
 	if (event.isComposing || event.keyCode === 229) return;
 	(event.target as HTMLElement | null)?.blur?.();
+	closeCanvasTrait();
 }
 
 function pipPlaceholder(trait: Trait): string {
@@ -246,7 +247,7 @@ function titleAriaLabel(item: RenderedTraitItem, assetFallback = false): string 
 					selectElement(['trait', s, item.originalIndex]);
 				"
 			>
-				<i class="fas fa-sliders" aria-hidden="true"></i>
+				<i class="fas fa-cog" aria-hidden="true"></i>
 			</button>
 		</div>
 		<button

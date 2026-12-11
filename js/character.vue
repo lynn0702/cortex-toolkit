@@ -108,7 +108,11 @@ function requestCanvasFocus(targetEl?: HTMLElement | null) {
 	});
 }
 
-function setCanvasInlineTrait(target: [number, number] | null) {
+function isCoarsePointer(): boolean {
+	return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+}
+
+function setCanvasInlineTrait(target: [number, number] | null, opts?: { focusName?: boolean }) {
 	canvasInlineTrait.value = target;
 	if (target) {
 		if (
@@ -122,9 +126,18 @@ function setCanvasInlineTrait(target: [number, number] | null) {
 		isAddingPillar.value = false;
 		if (props.submode === 'edit') {
 			nextTick(() => {
+				const input = rootEl.value?.querySelector<HTMLInputElement>(
+					`[data-set-index="${target[0]}"] input.trait-name-inline-input`,
+				);
+				if (opts?.focusName && input) {
+					input.focus();
+					if (!isCoarsePointer()) input.select();
+					requestCanvasFocus(input);
+					return;
+				}
 				const el =
 					rootEl.value?.querySelector<HTMLElement>(`[data-set-index="${target[0]}"] .inline-rating-bar`) ||
-					rootEl.value?.querySelector<HTMLElement>(`[data-set-index="${target[0]}"] input.trait-name-inline-input`) ||
+					input ||
 					null;
 				requestCanvasFocus(el);
 			});
@@ -134,7 +147,7 @@ function setCanvasInlineTrait(target: [number, number] | null) {
 					`[data-set-index="${target[0]}"] input.trait-name-inline-input`,
 				);
 				input?.focus();
-				input?.select();
+				if (!isCoarsePointer()) input?.select();
 			});
 		}
 	} else {
@@ -541,7 +554,7 @@ function addTraitSet(page = 1) {
 			`[data-set-index="${newTraitSetID}"] input.trait-set-name-inline-input`,
 		);
 		nameInput?.focus();
-		nameInput?.select();
+		if (!isCoarsePointer()) nameInput?.select();
 	});
 }
 
