@@ -64,6 +64,7 @@ export function TraitRowPart({ item, part, inPartsGrid = false }: TraitRowPartPr
 
 	const trackLabelHostRef = useRef<HTMLInputElement | null>(null);
 	const pendingTrackFocusRef = useRef(false);
+	const [trackLabelDraft, setTrackLabelDraft] = useState('');
 
 	const trackOpen = isInlineTrackLabelOpen(item.originalIndex);
 	const interactive = submode !== 'print' && !printBlank;
@@ -84,6 +85,7 @@ export function TraitRowPart({ item, part, inPartsGrid = false }: TraitRowPartPr
 	}, [trackOpen]);
 
 	function startInlineTrackLabel(tIdx: number | null | undefined) {
+		setTrackLabelDraft(getTraitTrackLabel(traitSet, item.trait));
 		pendingTrackFocusRef.current = true;
 		openInlineTrackLabel(tIdx);
 	}
@@ -184,11 +186,15 @@ export function TraitRowPart({ item, part, inPartsGrid = false }: TraitRowPartPr
 							ref={trackLabelHostRef}
 							type="text"
 							className="track-label-inline-input"
-							value={getTraitTrackLabel(traitSet, item.trait)}
+							value={trackLabelDraft}
 							placeholder={getTraitSetLabel(traitSet, 'track')}
 							aria-label={`Track label for ${item.trait.name || 'trait'}`}
 							onClick={(e) => e.stopPropagation()}
-							onChange={(e) => setTraitTrackLabel(s, item.originalIndex, e.target.value)}
+							onChange={(e) => {
+								const next = e.target.value;
+								setTrackLabelDraft(next);
+								setTraitTrackLabel(s, item.originalIndex, next);
+							}}
 							onKeyDown={(e) => {
 								if (e.key === 'Escape') {
 									e.preventDefault();

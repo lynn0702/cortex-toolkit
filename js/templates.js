@@ -3684,9 +3684,9 @@ const characterCurioLibraryTemplates = [
 					description: 'Rescue craft airframes, systems, and handling',
 					view: {
 						features: {
-							description: true,
+							description: false,
 							sfx: false,
-							subtraits: true,
+							subtraits: false,
 						},
 						page: 1,
 						style: {
@@ -3694,7 +3694,6 @@ const characterCurioLibraryTemplates = [
 							body: 'default',
 						},
 						ratingLadder: [8, 10],
-						subtraitRatingLadder: [8, 10],
 						multiDie: false,
 						notes: '',
 						reservedSlots: 3,
@@ -3711,103 +3710,16 @@ const characterCurioLibraryTemplates = [
 					plural: 'Hammerhead Attributes',
 					traits: [
 						{
-							name: 'Hammerhead One',
-							description: 'More agile, possesses more precise sensors and instruments.',
-							traits: [
-								{
-									name: 'Systems',
-									rating: {
-										type: 'Die',
-										value: [10],
-										range: [4, 6, 8, 10, 12],
-									},
-									traits: [],
-								},
-								{
-									name: 'Engines',
-									rating: {
-										type: 'Die',
-										value: [8],
-										range: [4, 6, 8, 10, 12],
-									},
-									traits: [],
-								},
-								{
-									name: 'Frame',
-									rating: {
-										type: 'Die',
-										value: [8],
-										range: [4, 6, 8, 10, 12],
-									},
-									traits: [],
-								},
-							],
+							name: 'Systems',
+							traits: [],
 						},
 						{
-							name: 'Hammerhead Two',
-							description: 'Faster, more power and range.',
-							traits: [
-								{
-									name: 'Systems',
-									rating: {
-										type: 'Die',
-										value: [8],
-										range: [4, 6, 8, 10, 12],
-									},
-									traits: [],
-								},
-								{
-									name: 'Engines',
-									rating: {
-										type: 'Die',
-										value: [10],
-										range: [4, 6, 8, 10, 12],
-									},
-									traits: [],
-								},
-								{
-									name: 'Frame',
-									rating: {
-										type: 'Die',
-										value: [8],
-										range: [4, 6, 8, 10, 12],
-									},
-									traits: [],
-								},
-							],
+							name: 'Engines',
+							traits: [],
 						},
 						{
-							name: 'Hammerhead Three',
-							description: 'Bigger, tougher, and more rugged.',
-							traits: [
-								{
-									name: 'Systems',
-									rating: {
-										type: 'Die',
-										value: [8],
-										range: [4, 6, 8, 10, 12],
-									},
-									traits: [],
-								},
-								{
-									name: 'Engines',
-									rating: {
-										type: 'Die',
-										value: [8],
-										range: [4, 6, 8, 10, 12],
-									},
-									traits: [],
-								},
-								{
-									name: 'Frame',
-									rating: {
-										type: 'Die',
-										value: [10],
-										range: [4, 6, 8, 10, 12],
-									},
-									traits: [],
-								},
-							],
+							name: 'Frame',
+							traits: [],
 						},
 					],
 				},
@@ -3919,55 +3831,30 @@ const characterCurioLibraryTemplates = [
 						},
 						{
 							name: 'Tactical Support',
-							rating: {
-								type: 'Dice',
-								value: [6, 6, 6, 6],
-								range: [4, 6, 8, 10, 12],
-							},
 							spendable: true,
 							hitches: 0,
 							traits: [],
 						},
 						{
 							name: 'Medical Supplies',
-							rating: {
-								type: 'Dice',
-								value: [6, 6, 6, 6],
-								range: [4, 6, 8, 10, 12],
-							},
 							spendable: true,
 							hitches: 0,
 							traits: [],
 						},
 						{
 							name: 'IT/Network Support',
-							rating: {
-								type: 'Dice',
-								value: [6, 6, 6, 6],
-								range: [4, 6, 8, 10, 12],
-							},
 							spendable: true,
 							hitches: 0,
 							traits: [],
 						},
 						{
 							name: 'Food/Shelter',
-							rating: {
-								type: 'Dice',
-								value: [6, 6, 6, 6],
-								range: [4, 6, 8, 10, 12],
-							},
 							spendable: true,
 							hitches: 0,
 							traits: [],
 						},
 						{
 							name: 'Land/Sea/Air Support',
-							rating: {
-								type: 'Dice',
-								value: [6, 6, 6, 6],
-								range: [4, 6, 8, 10, 12],
-							},
 							spendable: true,
 							hitches: 0,
 							traits: [],

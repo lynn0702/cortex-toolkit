@@ -213,7 +213,7 @@ export function SessionNav({
 						</button>
 					)}
 
-					{submode === 'play' && (
+					{(submode === 'play' || submode === 'edit') && (
 						<button
 							type="button"
 							className={cn(

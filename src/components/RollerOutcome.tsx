@@ -1,4 +1,4 @@
-import { AlertTriangle, Copy, ExternalLink, Sparkles, Undo2, X, Zap } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Copy, Sparkles, Undo2, X, Zap } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PoolEvaluation, RollResult, SeparateGroup } from '@engine/dice-pool.ts';
 import { characterCurioFunctions } from '@engine/functions.ts';
@@ -17,12 +17,14 @@ export interface RollerOutcomeProps {
 	plotPoints: number;
 	poolPlotPoints?: Record<string, number | null>;
 	isModal: boolean;
+	showBackButton?: boolean;
+	initialTab?: 'roller' | 'log';
 	dicePoolOutput: string;
 	onCycleRole?: (targetId: string, dieId: string) => void;
 	onApplyPreset?: (targetId: string, preset: 'total' | 'effect') => void;
 	onActivateHitch?: (targetId: string, dieId: string) => void;
 	onReroll?: () => void;
-	onExpandDialog?: () => void;
+	onBackToPool?: () => void;
 	onCloseDialog?: () => void;
 }
 
@@ -65,17 +67,23 @@ export function RollerOutcome({
 	plotPoints,
 	poolPlotPoints,
 	isModal,
+	showBackButton = false,
+	initialTab = 'roller',
 	dicePoolOutput,
 	onCycleRole,
 	onApplyPreset,
 	onActivateHitch,
 	onReroll,
-	onExpandDialog,
+	onBackToPool,
 	onCloseDialog,
 }: RollerOutcomeProps) {
-	const [viewTab, setViewTab] = useState<'roller' | 'log'>('roller');
+	const [viewTab, setViewTab] = useState<'roller' | 'log'>(initialTab);
 	const [copiedNotice, setCopiedNotice] = useState(false);
 	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(() => {
+		setViewTab(initialTab);
+	}, [initialTab]);
 
 	useEffect(() => {
 		return () => {
@@ -181,6 +189,17 @@ export function RollerOutcome({
 		<div className={cn('outcome-shell font-ui text-card-foreground', isModal && 'is-modal')}>
 			<div className="roller-results-header border-b border-border/80">
 				<div className="outcome-title-group">
+					{showBackButton && (
+						<button
+							type="button"
+							className={cn('outcome-back-btn rounded-md transition-colors hover:bg-accent', FOCUS_RING)}
+							aria-label="Back to dice pool"
+							onClick={() => onBackToPool?.()}
+						>
+							<ArrowLeft className="size-[1em]" aria-hidden="true" />
+							<span>Pool</span>
+						</button>
+					)}
 					{isModal ? (
 						<h2 id="rollDialogTitle" className="outcome-heading">
 							{isContest ? 'Contest Outcome' : 'Roll Outcome'}
@@ -215,18 +234,6 @@ export function RollerOutcome({
 							Log
 						</button>
 					</div>
-
-					{!isModal && (
-						<button
-							type="button"
-							className={cn('outcome-icon-btn rounded-md transition-colors hover:bg-accent', FOCUS_RING)}
-							aria-label="Open outcome dialog"
-							title="Open dialog"
-							onClick={() => onExpandDialog?.()}
-						>
-							<ExternalLink className="size-[1em]" aria-hidden="true" />
-						</button>
-					)}
 
 					{isModal && (
 						<button

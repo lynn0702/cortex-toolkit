@@ -14,6 +14,7 @@ export function TraitSetDiceCount() {
 		addTrait,
 		getRenderedTraits,
 		getTraitClasses,
+		getTraitDice,
 		getTraitSetRatings,
 		getTraitSetLabel,
 		renderDieValueForPrint,
@@ -41,7 +42,12 @@ export function TraitSetDiceCount() {
 		<div className="trait-dice-count">
 			{getRenderedTraits(traitSet, s).map((item, t) => {
 				const traitDie = firstDie(item.trait);
+				const ratedDice = item.isPlaceholder ? [] : getTraitDice(item.trait);
+				const isUnrated = !item.isPlaceholder && ratedDice.length === 0;
+				const isFilled = !item.isPlaceholder && !isUnrated;
 				const rowInteractive = interactive && (!item.isPlaceholder || canFillPlaceholder);
+				const dieInteractive = interactive && (isFilled || canFillPlaceholder);
+				const displayDice = !isFilled ? [setRatings[0] || 6] : getDiceCountPool(item.trait, traitSet);
 				return (
 					<div
 						key={item.trait._lid || `t${t}`}
@@ -99,81 +105,87 @@ export function TraitSetDiceCount() {
 
 							{submode !== 'print' ? (
 								<div className="trait-value multidie-value">
-									{(item.isPlaceholder ? [setRatings[0] || 6] : getDiceCountPool(item.trait, traitSet)).map(
-										(dieSize, dIdx) => {
-											const spent = !item.isPlaceholder && isDieSpent(item.trait, dIdx);
-											const activateDie = () => {
-												if (item.isPlaceholder) {
-													if (canFillPlaceholder) fillPlaceholder(s, { initialDie: dieSize, openZone: 'rating' });
-													return;
-												}
-												handleDieClick(item.trait, dieSize, dIdx, traitSet, s, item.originalIndex);
-											};
-											return (
-												<div key={dIdx} className={cn('multidie-badge-wrap', spent && 'spent')}>
-													<span
-														className={cn(!item.isPlaceholder && 'active')}
-														role={rowInteractive ? 'button' : undefined}
-														tabIndex={rowInteractive ? 0 : undefined}
-														aria-label={
-															rowInteractive
-																? item.isPlaceholder
-																	? `Add ${(traitSet.noun || 'trait').toLowerCase()} at d${dieSize}`
+									{displayDice.map((dieSize, dIdx) => {
+										const spent = isFilled && isDieSpent(item.trait, dIdx);
+										const activateDie = () => {
+											if (item.isPlaceholder) {
+												if (canFillPlaceholder) fillPlaceholder(s, { initialDie: dieSize, openZone: 'rating' });
+												return;
+											}
+											if (!isFilled) {
+												if (canFillPlaceholder) openTraitAt(s, item);
+												return;
+											}
+											handleDieClick(item.trait, dieSize, dIdx, traitSet, s, item.originalIndex);
+										};
+										return (
+											<div key={dIdx} className={cn('multidie-badge-wrap', spent && 'spent')}>
+												<span
+													className={cn(isFilled && 'active')}
+													role={dieInteractive ? 'button' : undefined}
+													tabIndex={dieInteractive ? 0 : undefined}
+													aria-label={
+														dieInteractive
+															? item.isPlaceholder
+																? `Add ${(traitSet.noun || 'trait').toLowerCase()} at d${dieSize}`
+																: !isFilled
+																	? `Rate ${item.trait.name || 'trait'} at d${dieSize}`
 																	: `Stage d${dieSize} from ${item.trait.name || 'trait'}`
-																: undefined
-														}
-														aria-pressed={
-															rowInteractive && !item.isPlaceholder
-																? !isDieSpent(item.trait, dIdx)
-																	? 'true'
-																	: 'false'
-																: undefined
-														}
-														onClick={(e) => {
-															e.stopPropagation();
-															activateDie();
-														}}
-														onKeyDown={(e) => {
-															if (e.key === 'Enter' || e.key === ' ') {
-																e.preventDefault();
-																activateDie();
-															}
-														}}
-														title={
-															submode === 'play' && !item.isPlaceholder ? `Click to add d${dieSize} to roller pool` : ''
-														}
-														dangerouslySetInnerHTML={{
-															__html: renderDieValueForPrint(dieSize, !item.isPlaceholder),
-														}}
-													/>
-													{submode === 'play' && !item.isPlaceholder && isSpendable(item.trait, traitSet) && (
-														<div className="die-play-controls">
-															<button
-																type="button"
-																className="btn-play-spend"
-																onClick={(e) => {
+															: undefined
+													}
+													aria-pressed={
+														dieInteractive && isFilled ? (!isDieSpent(item.trait, dIdx) ? 'true' : 'false') : undefined
+													}
+													onClick={
+														dieInteractive
+															? (e) => {
 																	e.stopPropagation();
-																	toggleDieSpentInPlay(s, item.originalIndex, dIdx);
-																}}
-																title={spent ? 'Restore die' : 'Spend die'}
-																aria-label={
-																	spent
-																		? `Restore d${dieSize} on ${item.trait.name || 'trait'}`
-																		: `Spend d${dieSize} on ${item.trait.name || 'trait'}`
+																	activateDie();
 																}
-															>
-																{spent ? (
-																	<Undo2 className="size-[1em]" aria-hidden="true" />
-																) : (
-																	<X className="size-[1em]" aria-hidden="true" />
-																)}
-															</button>
-														</div>
-													)}
-												</div>
-											);
-										},
-									)}
+															: undefined
+													}
+													onKeyDown={
+														dieInteractive
+															? (e) => {
+																	if (e.key === 'Enter' || e.key === ' ') {
+																		e.preventDefault();
+																		activateDie();
+																	}
+																}
+															: undefined
+													}
+													title={submode === 'play' && isFilled ? `Click to add d${dieSize} to roller pool` : ''}
+													dangerouslySetInnerHTML={{
+														__html: renderDieValueForPrint(dieSize, isFilled),
+													}}
+												/>
+												{submode === 'play' && isFilled && isSpendable(item.trait, traitSet) && (
+													<div className="die-play-controls">
+														<button
+															type="button"
+															className="btn-play-spend"
+															onClick={(e) => {
+																e.stopPropagation();
+																toggleDieSpentInPlay(s, item.originalIndex, dIdx);
+															}}
+															title={spent ? 'Restore die' : 'Spend die'}
+															aria-label={
+																spent
+																	? `Restore d${dieSize} on ${item.trait.name || 'trait'}`
+																	: `Spend d${dieSize} on ${item.trait.name || 'trait'}`
+															}
+														>
+															{spent ? (
+																<Undo2 className="size-[1em]" aria-hidden="true" />
+															) : (
+																<X className="size-[1em]" aria-hidden="true" />
+															)}
+														</button>
+													</div>
+												)}
+											</div>
+										);
+									})}
 								</div>
 							) : (
 								<>

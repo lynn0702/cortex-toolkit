@@ -107,6 +107,7 @@ export interface StudioPanelProps {
 	onRemoveNamedPool?: (poolId: string) => void;
 	onTogglePoolPP?: (poolId: string) => void;
 	onPoolMutate?: () => void;
+	onRequestOpenRoller?: () => void;
 	onOutcomeChange?: (snapshot: RollerOutcomeSnapshot) => void;
 }
 
@@ -160,6 +161,7 @@ export const StudioPanel = forwardRef<StudioPanelHandle, StudioPanelProps>(funct
 		onRemoveNamedPool,
 		onTogglePoolPP,
 		onPoolMutate,
+		onRequestOpenRoller,
 		onOutcomeChange,
 	},
 	forwardedRef,
@@ -818,6 +820,7 @@ export const StudioPanel = forwardRef<StudioPanelHandle, StudioPanelProps>(funct
 						onRemoveNamedPool={onRemoveNamedPool}
 						onTogglePoolPP={onTogglePoolPP}
 						onPoolMutate={onPoolMutate}
+						onRequestOpenRoller={onRequestOpenRoller}
 						onOutcomeChange={onOutcomeChange}
 					/>
 				</div>

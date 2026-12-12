@@ -1,4 +1,4 @@
-import { BookOpen, Copy, Dices, Lightbulb, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Copy, Dices, Lightbulb, Sparkles, Trash2, Undo2, X } from 'lucide-react';
 import {
 	forwardRef,
 	useCallback,
@@ -9,7 +9,6 @@ import {
 	useRef,
 	useState,
 	type KeyboardEvent,
-	type PointerEvent,
 	type TouchEventHandler,
 } from 'react';
 import {
@@ -128,6 +127,7 @@ export interface DiceRollerProps {
 	onRemoveNamedPool?: (poolId: string) => void;
 	onTogglePoolPP?: (poolId: string) => void;
 	onPoolMutate?: () => void;
+	onRequestOpenRoller?: () => void;
 	onOutcomeChange?: (snapshot: RollerOutcomeSnapshot) => void;
 }
 
@@ -149,31 +149,6 @@ function isMobileViewport(): boolean {
 	return Boolean(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 48rem)').matches);
 }
 
-let cachedCanTransitionDisplay: boolean | undefined;
-function canTransitionDisplay(): boolean {
-	if (cachedCanTransitionDisplay !== undefined) return cachedCanTransitionDisplay;
-	if (
-		typeof window === 'undefined' ||
-		!window.CSS?.supports?.('transition-behavior', 'allow-discrete') ||
-		!document.body
-	) {
-		cachedCanTransitionDisplay = false;
-		return false;
-	}
-	const probe = document.createElement('div');
-	probe.style.cssText = 'transition: display 1s allow-discrete; display: block;';
-	document.body.appendChild(probe);
-	getComputedStyle(probe).display;
-	probe.style.display = 'none';
-	cachedCanTransitionDisplay = getComputedStyle(probe).display === 'block';
-	probe.remove();
-	return cachedCanTransitionDisplay;
-}
-
-function supportsTopLayerExit(): boolean {
-	return Boolean(typeof window !== 'undefined' && window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay());
-}
-
 export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function DiceRoller(
 	{
 		open,
@@ -192,6 +167,7 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 		onRemoveNamedPool,
 		onTogglePoolPP,
 		onPoolMutate,
+		onRequestOpenRoller,
 		onOutcomeChange,
 	},
 	forwardedRef,
@@ -212,6 +188,7 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const localWordsByPoolRef = useRef<Record<string, WordBankItem[]>>({});
 	const poolTablistRef = useRef<HTMLDivElement | null>(null);
+	const rollerBodyRef = useRef<HTMLDivElement | null>(null);
 	const inlineOutcomeRef = useRef<HTMLDivElement | null>(null);
 
 	const bumpPoolTick = useCallback(() => {
@@ -564,9 +541,10 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 	}, []);
 
 	const [dicePoolOutput, setDicePoolOutput] = useState('');
-	const rollDialogRef = useRef<HTMLDialogElement | null>(null);
-	const [isDialogOpen, setIsDialogOpen] = useState(false);
-	const pendingPostRollActionRef = useRef<'dialog' | 'scroll' | null>(null);
+	const [rollerView, setRollerView] = useState<'pool' | 'outcome'>('pool');
+	const [outcomeTab, setOutcomeTab] = useState<'roller' | 'log'>('roller');
+	const [rollTargetMode, setRollTargetMode] = useState<'solo' | 'all' | string>('all');
+	const pendingPostRollActionRef = useRef<'outcome' | 'scroll' | null>(null);
 
 	const orderedEvaluations = useMemo<PoolEvaluation[]>(
 		() => rolledPoolOrder.map((id) => evaluationsByPool[id]).filter((ev): ev is PoolEvaluation => Boolean(ev)),
@@ -1316,44 +1294,10 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 	}
 
 	const openOutcomeDialog = useCallback(() => {
-		const dialog = rollDialogRef.current;
-		if (!dialog) return;
-		dialog.removeAttribute('data-closing');
-		if (!dialog.open) {
-			if (typeof dialog.showModal === 'function') {
-				dialog.showModal();
-			} else {
-				dialog.setAttribute('open', '');
-			}
-		}
-		setIsDialogOpen(true);
-	}, []);
-
-	const closeOutcomeDialog = useCallback(async () => {
-		const dialog = rollDialogRef.current;
-		if (!dialog || !dialog.open) {
-			setIsDialogOpen(false);
-			return;
-		}
-		if (!supportsTopLayerExit() && typeof dialog.getAnimations === 'function') {
-			dialog.setAttribute('data-closing', '');
-			const animations = dialog.getAnimations({ subtree: true });
-			if (animations.length > 0) {
-				await Promise.race([
-					Promise.allSettled(animations.map((a) => a.finished)),
-					new Promise((r) => setTimeout(r, 350)),
-				]);
-			}
-			if (!dialog.hasAttribute('data-closing')) return;
-			dialog.removeAttribute('data-closing');
-		}
-		if (typeof dialog.close === 'function') {
-			dialog.close();
-		} else {
-			dialog.removeAttribute('open');
-		}
-		setIsDialogOpen(false);
-	}, []);
+		setOutcomeTab('roller');
+		setRollerView('outcome');
+		onRequestOpenRoller?.();
+	}, [onRequestOpenRoller]);
 
 	const clearPool = useCallback(() => {
 		for (const entry of effectivePools) {
@@ -1376,26 +1320,27 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 		setIsRolled(false);
 		setIsContestRoll(false);
 		setDicePoolOutput('');
+		setRollerView('pool');
 		bumpPoolTick();
-		void closeOutcomeDialog();
-	}, [
-		effectivePools,
-		setEvaluationsByPool,
-		setRolledPoolOrder,
-		setIsRolled,
-		setIsContestRoll,
-		bumpPoolTick,
-		closeOutcomeDialog,
-	]);
+	}, [effectivePools, setEvaluationsByPool, setRolledPoolOrder, setIsRolled, setIsContestRoll, bumpPoolTick]);
 
-	function removeActivePool() {
+	function removePoolById(poolId: string) {
 		if (!isMultiPoolMode || effectivePools.length <= 1) return;
-		const id = activePoolEntry.id;
 		const nextEvals = { ...evaluationsByPoolRef.current };
-		delete nextEvals[id];
+		delete nextEvals[poolId];
 		setEvaluationsByPool(nextEvals);
-		setRolledPoolOrder(rolledPoolOrderRef.current.filter((pid) => pid !== id));
-		onRemoveNamedPool?.(id);
+		const nextOrder = rolledPoolOrderRef.current.filter((pid) => pid !== poolId);
+		setRolledPoolOrder(nextOrder);
+		if (localActivePoolId === poolId) {
+			setLocalActivePoolId('');
+		}
+		setRollTargetMode((prev) => (prev === poolId ? 'all' : prev));
+		if (nextOrder.length === 0) {
+			setIsRolled(false);
+			setDicePoolOutput('');
+			setRollerView('pool');
+		}
+		onRemoveNamedPool?.(poolId);
 	}
 
 	// Pre-Roll PP Spend Bar
@@ -1465,27 +1410,56 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 		return effectivePools.filter((entry) => itemsForPool(entry.pool).length > 0);
 	}, [effectivePools, poolVersion, localPoolTick]);
 
-	const rollButtonLabel = useMemo(() => {
-		const count = nonEmptyPools.length;
-		if (count >= 2) return 'ROLL CONTEST';
-		if (count === 1 && nonEmptyPools[0].id === 'opposition') return 'ROLL OPPOSITION';
-		return 'ROLL POOL';
-	}, [nonEmptyPools]);
+	const otherNonEmptyPools = useMemo<NamedPool[]>(
+		() => nonEmptyPools.filter((entry) => entry.id !== currentPoolId),
+		[nonEmptyPools, currentPoolId],
+	);
 
-	const hasAnyDiceToRoll = nonEmptyPools.length > 0;
+	const effectiveRollTarget = useMemo<'solo' | 'all' | string>(() => {
+		if (otherNonEmptyPools.length === 0) return 'solo';
+		if (rollTargetMode === 'solo') return 'solo';
+		if (rollTargetMode === 'all') {
+			return otherNonEmptyPools.length === 1 ? otherNonEmptyPools[0].id : 'all';
+		}
+		if (otherNonEmptyPools.some((entry) => entry.id === rollTargetMode)) {
+			return rollTargetMode;
+		}
+		return otherNonEmptyPools.length === 1 ? otherNonEmptyPools[0].id : 'all';
+	}, [otherNonEmptyPools, rollTargetMode]);
 
 	const orderedParticipatingPools = useCallback((): NamedPool[] => {
-		const list = [...effectivePools.filter((entry) => itemsForPool(entry.pool).length > 0)];
-		if (!isMultiPoolMode || list.length <= 1) return list;
-		if (activePoolEntry && activePoolEntry.id !== 'opposition') {
-			const idx = list.findIndex((p) => p.id === activePoolEntry.id);
-			if (idx > 0) {
-				const [picked] = list.splice(idx, 1);
-				list.unshift(picked);
-			}
+		const activeHasDice = Boolean(activePoolEntry && itemsForPool(activePoolEntry.pool).length > 0);
+		if (effectiveRollTarget === 'solo') {
+			return activeHasDice && activePoolEntry ? [activePoolEntry] : [];
 		}
-		return list;
-	}, [effectivePools, isMultiPoolMode, activePoolEntry]);
+		if (effectiveRollTarget === 'all') {
+			return activeHasDice && activePoolEntry ? [activePoolEntry, ...otherNonEmptyPools] : [...otherNonEmptyPools];
+		}
+		const opp = otherNonEmptyPools.find((entry) => entry.id === effectiveRollTarget);
+		if (activeHasDice && activePoolEntry && opp) return [activePoolEntry, opp];
+		if (opp) return [opp];
+		return activeHasDice && activePoolEntry ? [activePoolEntry] : [];
+	}, [activePoolEntry, effectiveRollTarget, otherNonEmptyPools]);
+
+	const participatingPoolsPreview = useMemo<NamedPool[]>(
+		() => orderedParticipatingPools(),
+		[orderedParticipatingPools],
+	);
+
+	const hasAnyDiceToRoll = participatingPoolsPreview.length > 0;
+
+	const rollButtonLabel = useMemo(() => {
+		if (participatingPoolsPreview.length >= 2) return 'ROLL CONTEST';
+		if (effectiveRollTarget === 'solo') {
+			if (activePoolEntry?.id === 'opposition') return 'ROLL OPPOSITION';
+			if (isMultiPoolMode && activePoolEntry) return `ROLL ${resolveEntryName(activePoolEntry).toUpperCase()}`;
+			return 'ROLL POOL';
+		}
+		if (participatingPoolsPreview.length === 1 && participatingPoolsPreview[0].id === 'opposition') {
+			return 'ROLL OPPOSITION';
+		}
+		return 'ROLL POOL';
+	}, [participatingPoolsPreview, effectiveRollTarget, activePoolEntry, isMultiPoolMode, resolveEntryName]);
 
 	const roll = useCallback(
 		(opts?: { forceDialog?: boolean }) => {
@@ -1545,7 +1519,7 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 			recordRollLogEntry(nextOrdered, contest, combinedLog);
 
 			if (opts?.forceDialog || isMobileViewport()) {
-				pendingPostRollActionRef.current = 'dialog';
+				pendingPostRollActionRef.current = 'outcome';
 			} else {
 				pendingPostRollActionRef.current = 'scroll';
 			}
@@ -1571,12 +1545,16 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 	);
 
 	useEffect(() => {
-		if (!isRolled || orderedEvaluations.length === 0) return;
+		if (!isRolled || orderedEvaluations.length === 0) {
+			setRollerView('pool');
+			return;
+		}
 		const action = pendingPostRollActionRef.current;
 		if (!action) return;
 		pendingPostRollActionRef.current = null;
-		if (action === 'dialog') {
+		if (action === 'outcome') {
 			openOutcomeDialog();
+			rollerBodyRef.current?.scrollTo?.({ top: 0, behavior: 'auto' });
 		} else if (action === 'scroll') {
 			inlineOutcomeRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
 		}
@@ -1750,32 +1728,23 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 		return spender ? getPoolPP(spender) : 0;
 	}, [findPrimaryPPSpender, getPoolPP]);
 
-	// Backdrop dismiss fallback for browsers without native closedby="any"
-	const dialogPressedOutsideRef = useRef(false);
-	function isOutsideDialogRect(e: PointerEvent<HTMLDialogElement>, dialog: HTMLDialogElement): boolean {
-		const r = dialog.getBoundingClientRect();
-		return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-	}
-	function onDialogPointerDown(e: PointerEvent<HTMLDialogElement>) {
-		const dialog = rollDialogRef.current;
-		if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
-		dialogPressedOutsideRef.current = isOutsideDialogRect(e, dialog);
-	}
-	function onDialogPointerUp(e: PointerEvent<HTMLDialogElement>) {
-		const dialog = rollDialogRef.current;
-		if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
-		if (dialogPressedOutsideRef.current && isOutsideDialogRect(e, dialog)) {
-			void closeOutcomeDialog();
-		}
-		dialogPressedOutsideRef.current = false;
-	}
+	useEffect(() => {
+		if (rollerView !== 'outcome') return;
+		const onKeyDown = (e: globalThis.KeyboardEvent) => {
+			if (e.key !== 'Escape') return;
+			if (document.querySelector('dialog[open], .command-palette, [role="dialog"]')) return;
+			e.preventDefault();
+			e.stopPropagation();
+			e.stopImmediatePropagation();
+			setRollerView('pool');
+		};
+		window.addEventListener('keydown', onKeyDown, true);
+		return () => window.removeEventListener('keydown', onKeyDown, true);
+	}, [rollerView]);
 
 	useEffect(() => {
-		const dialog = rollDialogRef.current;
-		if (dialog && !dialog.hasAttribute('closedby')) {
-			dialog.setAttribute('closedby', 'any');
-		}
-	}, []);
+		if (!open) setRollerView('pool');
+	}, [open]);
 
 	useEffect(() => {
 		if (typeof document !== 'undefined') {
@@ -1808,9 +1777,6 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 	useEffect(() => {
 		return () => {
 			if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
-			if (rollDialogRef.current?.open) {
-				rollDialogRef.current.close();
-			}
 		};
 	}, []);
 
@@ -1852,566 +1818,698 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 				'dice-roller-sidebar dice-roller-sheet font-ui',
 				open && 'open',
 				isActiveChallengerTone && 'is-opposition',
+				rollerView === 'outcome' && 'is-outcome-view',
 			)}
 		>
-			<div className="roller-body">
-				<div className="roller-top-bar">
-					<div className="pool-tabs-row">
-						<div
-							ref={poolTablistRef}
-							className="pool-tabs rounded-lg border border-border bg-muted p-0.5"
-							role="tablist"
-							aria-label="Dice pools"
-							onKeyDown={onPoolTabKeydown}
-						>
-							{effectivePools.map((entry, pIdx) => {
-								const isOpp = entry.id === 'opposition' || (!entry.ownerId && pIdx > 0);
-								const selected = currentPoolId === entry.id;
-								return (
-									<button
-										key={entry.id}
-										id={tabDomId(entry)}
-										type="button"
-										role="tab"
-										className={cn(
-											'pool-tab-btn rounded-md transition-colors',
-											FOCUS_RING,
-											isOpp ? 'pool-tab-opp' : 'pool-tab-player',
-										)}
-										aria-selected={selected}
-										tabIndex={selected ? 0 : -1}
-										onClick={() => selectPoolById(entry.id)}
-									>
-										<span className="pool-tab-label">{resolveEntryName(entry)}</span>
-										<span className="pool-tab-count tabular-nums">{itemsForPool(entry.pool).length}</span>
-									</button>
-								);
-							})}
+			<div className="roller-results-announcement sr-only" aria-live="polite" role="status">
+				{isRolled && isContestRoll && contestSummary
+					? `Contest rolled. ${contestSummary.playerLabel} Total ${contestSummary.playerTotal}, Effect ${contestSummary.playerEffect}. ${contestSummary.oppLabel} Total ${contestSummary.oppTotal}, Effect ${contestSummary.oppEffect}.`
+					: isRolled && !isBotch && lastRollResults.length > 0
+						? `Rolled pool. Total: ${manualTotal}. Effect die: ${manualEffectDie}. Hitches: ${totalHitches}.`
+						: isRolled && isBotch
+							? 'Botch! All dice rolled hitches.'
+							: null}
+			</div>
+			<output className="sr-only" aria-live="polite" aria-atomic="true">
+				{dicePoolOutput}
+			</output>
+
+			<div ref={rollerBodyRef} className="roller-body">
+				<div className={cn('roller-pane roller-pool-pane', rollerView === 'outcome' && 'hidden')}>
+					<div className="roller-top-bar">
+						<div className="pool-tabs-row">
+							<div
+								ref={poolTablistRef}
+								className="pool-tabs rounded-lg border border-border bg-muted p-0.5"
+								role="tablist"
+								aria-label="Dice pools"
+								onKeyDown={onPoolTabKeydown}
+							>
+								{effectivePools.map((entry, pIdx) => {
+									const isOpp = entry.id === 'opposition' || (!entry.ownerId && pIdx > 0);
+									const selected = currentPoolId === entry.id;
+									return (
+										<button
+											key={entry.id}
+											id={tabDomId(entry)}
+											type="button"
+											role="tab"
+											className={cn(
+												'pool-tab-btn rounded-md transition-colors',
+												FOCUS_RING,
+												isOpp ? 'pool-tab-opp' : 'pool-tab-player',
+											)}
+											aria-selected={selected}
+											tabIndex={selected ? 0 : -1}
+											onClick={() => selectPoolById(entry.id)}
+										>
+											<span className="pool-tab-label">{resolveEntryName(entry)}</span>
+											<span className="pool-tab-count tabular-nums">{itemsForPool(entry.pool).length}</span>
+										</button>
+									);
+								})}
+							</div>
+
+							{isMultiPoolMode && effectivePools.length > 1 && (
+								<button
+									type="button"
+									className={cn('btn-remove-pool rounded-md shadow-2xs transition-colors', FOCUS_RING)}
+									aria-label={`Remove ${resolveEntryName(activePoolEntry)} pool`}
+									title={`Remove ${resolveEntryName(activePoolEntry)} pool`}
+									onClick={() => removePoolById(activePoolEntry.id)}
+								>
+									− Pool
+								</button>
+							)}
+
+							{isMultiPoolMode && (
+								<button
+									type="button"
+									className={cn('btn-add-pool rounded-md shadow-2xs transition-colors', FOCUS_RING)}
+									aria-expanded={isAddPoolOpen}
+									aria-label="Add dice pool"
+									onClick={toggleAddPool}
+								>
+									+ Pool
+								</button>
+							)}
 						</div>
 
-						{isMultiPoolMode && (
-							<button
-								type="button"
-								className={cn('btn-add-pool rounded-md shadow-2xs transition-colors', FOCUS_RING)}
-								aria-expanded={isAddPoolOpen}
-								aria-label="Add dice pool"
-								onClick={toggleAddPool}
-							>
-								+ Pool
-							</button>
+						{isAddPoolOpen && isMultiPoolMode && (
+							<div className="add-pool-bar rounded-lg border border-border bg-muted/40 p-2 shadow-2xs">
+								{unpooledCuriosities.length > 0 && (
+									<div className="add-pool-curiosity-chips">
+										{unpooledCuriosities.map((cur) => (
+											<button
+												key={`add-cur-pool-${cur.id}`}
+												type="button"
+												className={cn('add-pool-curiosity-chip rounded-full transition-colors', FOCUS_RING)}
+												onClick={() => quickAddCuriosityPool(cur)}
+											>
+												<Lightbulb className="size-[1em]" aria-hidden="true" />
+												<span>+ {cur.name || 'Unnamed'}</span>
+											</button>
+										))}
+									</div>
+								)}
+								<div className="add-pool-custom-row">
+									<Label htmlFor={newPoolInputId} className="sr-only">
+										Pool owner name
+									</Label>
+									<Input
+										id={newPoolInputId}
+										ref={newPoolInputRef}
+										value={newPoolName}
+										onChange={(e) => setNewPoolName(e.target.value)}
+										type="text"
+										className="add-pool-input h-8 bg-card"
+										placeholder="Owner name"
+										onKeyDown={onNewPoolKeydown}
+									/>
+									<button
+										type="button"
+										className={cn(
+											'add-pool-pp-chip rounded-md transition-colors',
+											FOCUS_RING,
+											newPoolWithPP && 'active',
+										)}
+										aria-pressed={newPoolWithPP}
+										onClick={() => setNewPoolWithPP((prev) => !prev)}
+									>
+										<Sparkles className="size-[1em]" aria-hidden="true" />
+										<span>+ PP</span>
+									</button>
+									<button
+										type="button"
+										className={cn('trait-submit-btn rounded-md transition-colors', FOCUS_RING)}
+										disabled={!newPoolName.trim()}
+										onClick={submitNewPool}
+									>
+										Add
+									</button>
+								</div>
+							</div>
+						)}
+
+						{(ppBearingPools.length > 0 || (isMultiPoolMode && !activePoolTracksPP)) && (
+							<div className="roller-owners-pp-bar">
+								{ppBearingPools.map((ppEntry) => {
+									const ppVal = getPoolPP(ppEntry);
+									const pending = pendingPPForPool(ppEntry);
+									const entryName = resolveEntryName(ppEntry);
+									return (
+										<div
+											key={`pp-${ppEntry.id}`}
+											className={cn(
+												'pp-tracker rounded-full border border-border bg-card shadow-2xs transition-colors',
+												ppEntry.id === currentPoolId && 'is-active-owner',
+											)}
+											role="group"
+											aria-label={
+												isMultiPoolMode || ppBearingPools.length > 1 ? `${entryName} Plot Points` : 'Plot Points'
+											}
+										>
+											<span className="pp-tracker-label">{isMultiPoolMode ? `${entryName} PP` : 'PP'}</span>
+											<button
+												type="button"
+												className={cn('pp-adj-btn rounded-full transition-colors', FOCUS_RING)}
+												disabled={ppVal <= 0}
+												aria-label={
+													isMultiPoolMode && ppBearingPools.length > 1
+														? `Spend Plot Point for ${entryName}`
+														: 'Spend Plot Point'
+												}
+												onClick={() => adjustPoolPP(ppEntry.id, -1)}
+											>
+												−
+											</button>
+											<span
+												id={ppEntry.id === currentPoolId ? 'ppCountDisplay' : undefined}
+												className="pp-count-val tabular-nums"
+											>
+												{ppVal}
+												{pending > 0 && <small className="pp-pending-tag">+{pending}</small>}
+											</span>
+											<button
+												type="button"
+												className={cn('pp-adj-btn rounded-full transition-colors', FOCUS_RING)}
+												aria-label={
+													isMultiPoolMode && ppBearingPools.length > 1
+														? `Gain Plot Point for ${entryName}`
+														: 'Gain Plot Point'
+												}
+												onClick={() => adjustPoolPP(ppEntry.id, 1)}
+											>
+												+
+											</button>
+										</div>
+									);
+								})}
+
+								{isMultiPoolMode && !activePoolTracksPP && (
+									<button
+										type="button"
+										className={cn('roller-enable-pp-chip rounded-full transition-colors', FOCUS_RING)}
+										aria-label={`Enable Plot Points for ${resolveEntryName(activePoolEntry)}`}
+										onClick={() => onTogglePoolPP?.(activePoolEntry.id)}
+									>
+										<Sparkles className="size-[1em]" aria-hidden="true" />
+										<span>+ {resolveEntryName(activePoolEntry)} PP</span>
+									</button>
+								)}
+							</div>
 						)}
 					</div>
 
-					{isAddPoolOpen && isMultiPoolMode && (
-						<div className="add-pool-bar rounded-lg border border-border bg-muted/40 p-2 shadow-2xs">
-							{unpooledCuriosities.length > 0 && (
-								<div className="add-pool-curiosity-chips">
-									{unpooledCuriosities.map((cur) => (
-										<button
-											key={`add-cur-pool-${cur.id}`}
-											type="button"
-											className={cn('add-pool-curiosity-chip rounded-full transition-colors', FOCUS_RING)}
-											onClick={() => quickAddCuriosityPool(cur)}
-										>
-											<Lightbulb className="size-[1em]" aria-hidden="true" />
-											<span>+ {cur.name || 'Unnamed'}</span>
-										</button>
-									))}
-								</div>
-							)}
-							<div className="add-pool-custom-row">
-								<Label htmlFor={newPoolInputId} className="sr-only">
-									Pool owner name
-								</Label>
-								<Input
-									id={newPoolInputId}
-									ref={newPoolInputRef}
-									value={newPoolName}
-									onChange={(e) => setNewPoolName(e.target.value)}
-									type="text"
-									className="add-pool-input h-8 bg-card"
-									placeholder="Owner name"
-									onKeyDown={onNewPoolKeydown}
-								/>
+					<section
+						className={cn(
+							'roller-section word-bank-section',
+							activeWordBank.length === 0 && !isTraitInputOpen && 'is-empty',
+						)}
+						aria-label="Word Bank"
+					>
+						<div className="roller-section-header">
+							<span className="roller-label">WORD BANK</span>
+							<div className="wb-header-actions">
 								<button
 									type="button"
-									className={cn('add-pool-pp-chip rounded-md transition-colors', FOCUS_RING, newPoolWithPP && 'active')}
-									aria-pressed={newPoolWithPP}
-									onClick={() => setNewPoolWithPP((prev) => !prev)}
+									className={cn('wb-action-btn wb-scale-btn rounded-md transition-colors', FOCUS_RING)}
+									onClick={addScalePill}
 								>
-									<Sparkles className="size-[1em]" aria-hidden="true" />
-									<span>+ PP</span>
+									+ Scale
 								</button>
 								<button
 									type="button"
+									className={cn('wb-action-btn wb-trait-btn rounded-md transition-colors', FOCUS_RING)}
+									aria-expanded={isTraitInputOpen}
+									aria-controls="traitInputContainer"
+									onClick={toggleTraitInput}
+								>
+									+ Trait
+								</button>
+							</div>
+						</div>
+
+						{isTraitInputOpen && (
+							<div id="traitInputContainer" ref={traitInputBarRef} className="trait-input-bar">
+								<input
+									ref={traitInputRef}
+									value={traitQuery}
+									type="search"
+									role="combobox"
+									autoComplete="off"
+									className={cn('trait-shorthand-input rounded-md transition-colors', FOCUS_RING)}
+									aria-label="Add trait or die shorthand"
+									aria-expanded={isPresearchOpen}
+									aria-controls="traitPresearchDropdown"
+									placeholder="Trait or Strength d6"
+									onFocus={onTraitInputFocus}
+									onClick={() => openPresearchWithList(filteredSuggestions.length)}
+									onChange={(e) => handleTraitQueryChange(e.target.value)}
+									onKeyDown={onTraitInputKeydown}
+								/>
+								{parsedShorthand.dice && (
+									<span className="shorthand-preview" aria-hidden="true">
+										{parsedShorthand.dice.count > 1 && (
+											<span className="shorthand-qty">{parsedShorthand.dice.count}×</span>
+										)}
+										<span dangerouslySetInnerHTML={{ __html: getDieDisplayValue(parsedShorthand.dice.size) }} />
+									</span>
+								)}
+								<button
+									type="button"
 									className={cn('trait-submit-btn rounded-md transition-colors', FOCUS_RING)}
-									disabled={!newPoolName.trim()}
-									onClick={submitNewPool}
+									onClick={submitTraitInput}
 								>
 									Add
 								</button>
 							</div>
-						</div>
-					)}
-
-					{(ppBearingPools.length > 0 || (isMultiPoolMode && !activePoolTracksPP)) && (
-						<div className="roller-owners-pp-bar">
-							{ppBearingPools.map((ppEntry) => {
-								const ppVal = getPoolPP(ppEntry);
-								const pending = pendingPPForPool(ppEntry);
-								const entryName = resolveEntryName(ppEntry);
-								return (
-									<div
-										key={`pp-${ppEntry.id}`}
-										className={cn(
-											'pp-tracker rounded-full border border-border bg-card shadow-2xs transition-colors',
-											ppEntry.id === currentPoolId && 'is-active-owner',
-										)}
-										role="group"
-										aria-label={
-											isMultiPoolMode || ppBearingPools.length > 1 ? `${entryName} Plot Points` : 'Plot Points'
-										}
-									>
-										<span className="pp-tracker-label">{isMultiPoolMode ? `${entryName} PP` : 'PP'}</span>
-										<button
-											type="button"
-											className={cn('pp-adj-btn rounded-full transition-colors', FOCUS_RING)}
-											disabled={ppVal <= 0}
-											aria-label={
-												isMultiPoolMode && ppBearingPools.length > 1
-													? `Spend Plot Point for ${entryName}`
-													: 'Spend Plot Point'
-											}
-											onClick={() => adjustPoolPP(ppEntry.id, -1)}
-										>
-											−
-										</button>
-										<span
-											id={ppEntry.id === currentPoolId ? 'ppCountDisplay' : undefined}
-											className="pp-count-val tabular-nums"
-										>
-											{ppVal}
-											{pending > 0 && <small className="pp-pending-tag">+{pending}</small>}
-										</span>
-										<button
-											type="button"
-											className={cn('pp-adj-btn rounded-full transition-colors', FOCUS_RING)}
-											aria-label={
-												isMultiPoolMode && ppBearingPools.length > 1
-													? `Gain Plot Point for ${entryName}`
-													: 'Gain Plot Point'
-											}
-											onClick={() => adjustPoolPP(ppEntry.id, 1)}
-										>
-											+
-										</button>
-									</div>
-								);
-							})}
-
-							{isMultiPoolMode && !activePoolTracksPP && (
-								<button
-									type="button"
-									className={cn('roller-enable-pp-chip rounded-full transition-colors', FOCUS_RING)}
-									aria-label={`Enable Plot Points for ${resolveEntryName(activePoolEntry)}`}
-									onClick={() => onTogglePoolPP?.(activePoolEntry.id)}
-								>
-									<Sparkles className="size-[1em]" aria-hidden="true" />
-									<span>+ {resolveEntryName(activePoolEntry)} PP</span>
-								</button>
-							)}
-						</div>
-					)}
-				</div>
-
-				<section
-					className={cn(
-						'roller-section word-bank-section',
-						activeWordBank.length === 0 && !isTraitInputOpen && 'is-empty',
-					)}
-					aria-label="Word Bank"
-				>
-					<div className="roller-section-header">
-						<span className="roller-label">WORD BANK</span>
-						<div className="wb-header-actions">
-							<button
-								type="button"
-								className={cn('wb-action-btn wb-scale-btn rounded-md transition-colors', FOCUS_RING)}
-								onClick={addScalePill}
-							>
-								+ Scale
-							</button>
-							<button
-								type="button"
-								className={cn('wb-action-btn wb-trait-btn rounded-md transition-colors', FOCUS_RING)}
-								aria-expanded={isTraitInputOpen}
-								aria-controls="traitInputContainer"
-								onClick={toggleTraitInput}
-							>
-								+ Trait
-							</button>
-						</div>
-					</div>
-
-					{isTraitInputOpen && (
-						<div id="traitInputContainer" ref={traitInputBarRef} className="trait-input-bar">
-							<input
-								ref={traitInputRef}
-								value={traitQuery}
-								type="search"
-								role="combobox"
-								autoComplete="off"
-								className={cn('trait-shorthand-input rounded-md transition-colors', FOCUS_RING)}
-								aria-label="Add trait or die shorthand"
-								aria-expanded={isPresearchOpen}
-								aria-controls="traitPresearchDropdown"
-								placeholder="Trait or Strength d6"
-								onFocus={onTraitInputFocus}
-								onClick={() => openPresearchWithList(filteredSuggestions.length)}
-								onChange={(e) => handleTraitQueryChange(e.target.value)}
-								onKeyDown={onTraitInputKeydown}
-							/>
-							{parsedShorthand.dice && (
-								<span className="shorthand-preview" aria-hidden="true">
-									{parsedShorthand.dice.count > 1 && (
-										<span className="shorthand-qty">{parsedShorthand.dice.count}×</span>
-									)}
-									<span dangerouslySetInnerHTML={{ __html: getDieDisplayValue(parsedShorthand.dice.size) }} />
-								</span>
-							)}
-							<button
-								type="button"
-								className={cn('trait-submit-btn rounded-md transition-colors', FOCUS_RING)}
-								onClick={submitTraitInput}
-							>
-								Add
-							</button>
-						</div>
-					)}
-
-					<div
-						id="traitPresearchDropdown"
-						ref={presearchPopoverRef}
-						popover="manual"
-						className={cn(
-							'trait-presearch-popover rounded-lg border border-border bg-popover text-popover-foreground shadow-xl',
-							isPresearchOpen && 'is-fallback-open',
 						)}
-						aria-label="Curiosity trait suggestions"
-					>
-						{filteredSuggestions.length > 0 && (
-							<ul className="presearch-list">
-								{filteredSuggestions.map((sug, sIdx) => (
-									<li key={sug.key} className={cn('presearch-row', sIdx === highlightedIdx && 'is-highlighted')}>
-										<button
-											type="button"
-											className={cn('presearch-item-btn rounded-md transition-colors', FOCUS_RING)}
-											onClick={() => selectSuggestion(sug)}
-										>
-											<span className="presearch-main">
-												<span className="presearch-name">{sug.name}</span>
-												{(sug.noun || sug.description) && (
-													<span className="presearch-meta">
-														{sug.noun}
-														{sug.noun && sug.description ? ' • ' : ''}
-														{sug.description}
-													</span>
-												)}
-											</span>
-											<span className="presearch-dice">
-												{sug.dice.length > 1 && <span className="presearch-qty">{sug.dice.length}×</span>}
-												<span
-													className="presearch-die-glyph"
-													aria-hidden="true"
-													dangerouslySetInnerHTML={{ __html: getDieDisplayValue(sug.dice[0]) }}
-												/>
-												<span className="presearch-notation">{sug.notation}</span>
-											</span>
-										</button>
-										{sug.canHinder && (
+
+						<div
+							id="traitPresearchDropdown"
+							ref={presearchPopoverRef}
+							popover="manual"
+							className={cn(
+								'trait-presearch-popover rounded-lg border border-border bg-popover text-popover-foreground shadow-xl',
+								isPresearchOpen && 'is-fallback-open',
+							)}
+							aria-label="Curiosity trait suggestions"
+						>
+							{filteredSuggestions.length > 0 && (
+								<ul className="presearch-list">
+									{filteredSuggestions.map((sug, sIdx) => (
+										<li key={sug.key} className={cn('presearch-row', sIdx === highlightedIdx && 'is-highlighted')}>
 											<button
 												type="button"
-												className={cn('presearch-hinder-btn rounded-md transition-colors', FOCUS_RING)}
-												aria-label={`${sug.altRoll?.label || 'Alt'} ${sug.name} as d${sug.altRoll?.die || 4} for ${sug.altRoll ? (sug.altRoll.ppDelta > 0 ? `+${sug.altRoll.ppDelta}` : sug.altRoll.ppDelta) : '+1'} PP`}
-												onClick={(e) => {
-													e.stopPropagation();
-													hinderSuggestion(sug);
-												}}
+												className={cn('presearch-item-btn rounded-md transition-colors', FOCUS_RING)}
+												onClick={() => selectSuggestion(sug)}
 											>
-												{sug.altRoll
-													? `d${sug.altRoll.die} ${sug.altRoll.ppDelta > 0 ? `+${sug.altRoll.ppDelta}` : sug.altRoll.ppDelta} PP`
-													: 'd4 +1 PP'}
+												<span className="presearch-main">
+													<span className="presearch-name">{sug.name}</span>
+													{(sug.noun || sug.description) && (
+														<span className="presearch-meta">
+															{sug.noun}
+															{sug.noun && sug.description ? ' • ' : ''}
+															{sug.description}
+														</span>
+													)}
+												</span>
+												<span className="presearch-dice">
+													{sug.dice.length > 1 && <span className="presearch-qty">{sug.dice.length}×</span>}
+													<span
+														className="presearch-die-glyph"
+														aria-hidden="true"
+														dangerouslySetInnerHTML={{ __html: getDieDisplayValue(sug.dice[0]) }}
+													/>
+													<span className="presearch-notation">{sug.notation}</span>
+												</span>
 											</button>
-										)}
-									</li>
-								))}
-							</ul>
-						)}
-					</div>
-
-					{activeWordBank.length > 0 && (
-						<div className="word-bank-list">
-							{activeWordBank.map((word) => (
-								<span key={word.id} className={cn('trait-chip rounded-full shadow-2xs', `kind-${word.kind}`)}>
-									<span className="trait-chip-label">{word.label}</span>
-									<button
-										type="button"
-										className={cn('trait-chip-remove rounded-full transition-colors', FOCUS_RING)}
-										aria-label={`Remove ${word.label}`}
-										onClick={() => removeWordPill(word.id)}
-									>
-										×
-									</button>
-								</span>
-							))}
-						</div>
-					)}
-				</section>
-
-				<section className="roller-section quick-add-section" aria-label="Quick Add Dice">
-					<div className="roller-section-header">
-						<span className="roller-label">QUICK ADD</span>
-						<button
-							type="button"
-							className={cn(
-								'sep-mode-toggle rounded-md transition-colors',
-								FOCUS_RING,
-								isSeparateAddMode && 'is-active',
+											{sug.canHinder && (
+												<button
+													type="button"
+													className={cn('presearch-hinder-btn rounded-md transition-colors', FOCUS_RING)}
+													aria-label={`${sug.altRoll?.label || 'Alt'} ${sug.name} as d${sug.altRoll?.die || 4} for ${sug.altRoll ? (sug.altRoll.ppDelta > 0 ? `+${sug.altRoll.ppDelta}` : sug.altRoll.ppDelta) : '+1'} PP`}
+													onClick={(e) => {
+														e.stopPropagation();
+														hinderSuggestion(sug);
+													}}
+												>
+													{sug.altRoll
+														? `d${sug.altRoll.die} ${sug.altRoll.ppDelta > 0 ? `+${sug.altRoll.ppDelta}` : sug.altRoll.ppDelta} PP`
+														: 'd4 +1 PP'}
+												</button>
+											)}
+										</li>
+									))}
+								</ul>
 							)}
-							aria-pressed={isSeparateAddMode}
-							onClick={() => setIsSeparateAddMode((prev) => !prev)}
-						>
-							SEP Mode
-						</button>
-					</div>
-					<div className="roller-adhoc-grid">
-						{DIE_SIZES.map((size) => (
+						</div>
+
+						{activeWordBank.length > 0 && (
+							<div className="word-bank-list">
+								{activeWordBank.map((word) => (
+									<span key={word.id} className={cn('trait-chip rounded-full shadow-2xs', `kind-${word.kind}`)}>
+										<span className="trait-chip-label">{word.label}</span>
+										<button
+											type="button"
+											className={cn('trait-chip-remove rounded-full transition-colors', FOCUS_RING)}
+											aria-label={`Remove ${word.label}`}
+											onClick={() => removeWordPill(word.id)}
+										>
+											×
+										</button>
+									</span>
+								))}
+							</div>
+						)}
+					</section>
+
+					<section className="roller-section quick-add-section" aria-label="Quick Add Dice">
+						<div className="roller-section-header">
+							<span className="roller-label">QUICK ADD</span>
 							<button
-								key={`adhoc-d${size}`}
 								type="button"
 								className={cn(
-									'die-btn roller-adhoc-btn rounded-lg shadow-2xs transition-all',
+									'sep-mode-toggle rounded-md transition-colors',
 									FOCUS_RING,
-									isSeparateAddMode && 'is-sep-mode',
+									isSeparateAddMode && 'is-active',
 								)}
-								aria-label={`${isSeparateAddMode ? 'Add Separate d' : 'Add d'}${size}`}
-								onClick={() => addQuickDie(size)}
+								aria-pressed={isSeparateAddMode}
+								onClick={() => setIsSeparateAddMode((prev) => !prev)}
 							>
-								<span aria-hidden="true" dangerouslySetInnerHTML={{ __html: getDieDisplayValue(size) }} />
+								SEP Mode
 							</button>
-						))}
-					</div>
-				</section>
-
-				<section className="roller-section dice-pool-section" aria-label="Dice Pool">
-					<div className="roller-section-header">
-						<span className="roller-label">
-							{isMultiPoolMode ? `${resolveEntryName(activePoolEntry)} POOL` : 'DICE POOL'}
-							<span className="pool-count-badge tabular-nums">{stagedDice.length}</span>
-						</span>
-						<div className="roller-pool-header-actions">
-							{(stagedDice.length > 0 || activeWordBank.length > 0) && (
-								<button
-									type="button"
-									className={cn('roller-clear-link rounded transition-colors', FOCUS_RING)}
-									onClick={clearActivePool}
-								>
-									Clear
-								</button>
-							)}
-							{isMultiPoolMode && effectivePools.length > 1 && (
-								<button
-									type="button"
-									className={cn('roller-remove-pool-link rounded transition-colors', FOCUS_RING)}
-									aria-label={`Remove ${resolveEntryName(activePoolEntry)} pool`}
-									onClick={removeActivePool}
-								>
-									Remove
-								</button>
-							)}
 						</div>
-					</div>
-
-					{stagedDice.length > 0 ? (
-						<div className="roller-pool-grid">
-							{stagedDice.map((item) => (
+						<div className="roller-adhoc-grid">
+							{DIE_SIZES.map((size) => (
 								<button
-									key={item.id}
+									key={`adhoc-d${size}`}
 									type="button"
 									className={cn(
-										'pool-die roller-chip rounded-lg shadow-2xs transition-all',
+										'die-btn roller-adhoc-btn rounded-lg shadow-2xs transition-all',
 										FOCUS_RING,
-										selectedDieId === item.id && 'is-selected',
-										isExempt(item) && 'chip-resource',
-										item.isScale && 'chip-scale',
+										isSeparateAddMode && 'is-sep-mode',
 									)}
-									aria-pressed={selectedDieId === item.id}
-									aria-label={`d${item.size}${isExempt(item) ? ' separate die' : ' die'}`}
-									data-die-size={item.size}
-									data-die-source={item.source || 'ad-hoc'}
-									data-die-exempt={isExempt(item) ? 'true' : 'false'}
-									onClick={() => toggleSelectDie(item.id)}
+									aria-label={`${isSeparateAddMode ? 'Add Separate d' : 'Add d'}${size}`}
+									onClick={() => addQuickDie(size)}
 								>
-									<span aria-hidden="true" dangerouslySetInnerHTML={{ __html: getDieDisplayValue(item.size) }} />
-									{isExempt(item) && (
-										<span className="die-sep-badge" aria-hidden="true">
-											SEP
-										</span>
-									)}
+									<span aria-hidden="true" dangerouslySetInnerHTML={{ __html: getDieDisplayValue(size) }} />
 								</button>
 							))}
 						</div>
-					) : (
-						<div className="roller-empty-pool rounded-lg border border-dashed border-border">
-							<p>Tap traits on any sheet or quick add above</p>
-						</div>
-					)}
+					</section>
 
-					{selectedDie && (
-						<div
-							className="pool-action-bar rounded-lg border border-border bg-muted/50 p-1.5"
-							role="group"
-							aria-label="Selected die actions"
-						>
-							<button
-								type="button"
-								className={cn('action-btn pool-act-step-down rounded-md transition-colors', FOCUS_RING)}
-								disabled={selectedDie.size <= 4}
-								aria-label="Step down die"
-								onClick={stepDownSelected}
-							>
-								▼ Step
-							</button>
-							<button
-								type="button"
-								className={cn('action-btn pool-act-step-up rounded-md transition-colors', FOCUS_RING)}
-								disabled={selectedDie.size >= 12}
-								aria-label="Step up die"
-								onClick={stepUpSelected}
-							>
-								▲ Step
-							</button>
-							<button
-								type="button"
-								className={cn('action-btn pool-act-dup rounded-md transition-colors', FOCUS_RING)}
-								aria-label="Duplicate die"
-								onClick={duplicateSelected}
-							>
-								×2
-							</button>
-							<button
-								type="button"
-								className={cn('action-btn pool-act-remove rounded-md transition-colors', FOCUS_RING)}
-								aria-label="Remove die"
-								onClick={removeSelected}
-							>
-								✕ Remove
-							</button>
-						</div>
-					)}
-				</section>
-
-				<section className="roller-controls" aria-label="Roll Controls">
-					{(!isMultiPoolMode || activePoolTracksPP) && (
-						<div className="pp-spend-bar">
-							<button
-								type="button"
-								className={cn('action-btn pp-spend-btn rounded-md shadow-2xs transition-colors', FOCUS_RING)}
-								disabled={effectivePlotPoints < 1}
-								onClick={spendPPForKeep}
-							>
-								1 PP: +1 Keep
-							</button>
-							<button
-								type="button"
-								className={cn('action-btn pp-spend-btn rounded-md shadow-2xs transition-colors', FOCUS_RING)}
-								disabled={effectivePlotPoints < 1}
-								onClick={spendPPForD6}
-							>
-								1 PP: +d6
-							</button>
-						</div>
-					)}
-
-					{hasSeparateDice && (
-						<div className="roller-toggle-row">
-							<div className="roller-toggle-label">
-								<Switch
-									id="roller-combine-separate"
-									checked={combineSeparate}
-									onCheckedChange={(checked) => handleToggleCombineSeparate(Boolean(checked))}
-								/>
-								<Label htmlFor="roller-combine-separate" className="toggle-text cursor-pointer mb-0">
-									Pool SEP Dice
-								</Label>
-							</div>
-							<Badge variant="secondary" className="toggle-hint">
-								{combineSeparate ? `+${separateKeepBonus} Keep` : 'Separate'}
-							</Badge>
-						</div>
-					)}
-
-					<div className="roller-modifiers-row">
-						<div className="roller-option keep-stepper-group">
-							<span className="option-label">Keep</span>
-							<button
-								type="button"
-								className={cn('step-btn rounded-md transition-colors', FOCUS_RING)}
-								disabled={activeKeep <= 1}
-								aria-label="Decrease keep"
-								onClick={() => adjustKeep(-1)}
-							>
-								−
-							</button>
-							<span id="keepValue" className="keep-val tabular-nums">
-								{activeKeep}
+					<section className="roller-section dice-pool-section" aria-label="Dice Pool">
+						<div className="roller-section-header">
+							<span className="roller-label">
+								{isMultiPoolMode ? `${resolveEntryName(activePoolEntry)} POOL` : 'DICE POOL'}
+								<span className="pool-count-badge tabular-nums">{stagedDice.length}</span>
 							</span>
-							<button
-								type="button"
-								className={cn('step-btn rounded-md transition-colors', FOCUS_RING)}
-								disabled={activeKeep >= 12}
-								aria-label="Increase keep"
-								onClick={() => adjustKeep(1)}
+							<div className="roller-pool-header-actions">
+								{(stagedDice.length > 0 || activeWordBank.length > 0) && (
+									<button
+										type="button"
+										className={cn('roller-clear-link rounded transition-colors', FOCUS_RING)}
+										onClick={clearActivePool}
+									>
+										Clear
+									</button>
+								)}
+								{isMultiPoolMode && effectivePools.length > 1 && (
+									<button
+										type="button"
+										className={cn('roller-remove-pool-link rounded transition-colors', FOCUS_RING)}
+										aria-label={`Remove ${resolveEntryName(activePoolEntry)} pool`}
+										onClick={() => removePoolById(activePoolEntry.id)}
+									>
+										Remove Pool
+									</button>
+								)}
+							</div>
+						</div>
+
+						{stagedDice.length > 0 ? (
+							<div className="roller-pool-grid">
+								{stagedDice.map((item) => (
+									<button
+										key={item.id}
+										type="button"
+										className={cn(
+											'pool-die roller-chip rounded-lg shadow-2xs transition-all',
+											FOCUS_RING,
+											selectedDieId === item.id && 'is-selected',
+											isExempt(item) && 'chip-resource',
+											item.isScale && 'chip-scale',
+										)}
+										aria-pressed={selectedDieId === item.id}
+										aria-label={`d${item.size}${isExempt(item) ? ' separate die' : ' die'}`}
+										data-die-size={item.size}
+										data-die-source={item.source || 'ad-hoc'}
+										data-die-exempt={isExempt(item) ? 'true' : 'false'}
+										onClick={() => toggleSelectDie(item.id)}
+									>
+										<span aria-hidden="true" dangerouslySetInnerHTML={{ __html: getDieDisplayValue(item.size) }} />
+										{isExempt(item) && (
+											<span className="die-sep-badge" aria-hidden="true">
+												SEP
+											</span>
+										)}
+									</button>
+								))}
+							</div>
+						) : (
+							<div className="roller-empty-pool rounded-lg border border-dashed border-border">
+								<p>Tap traits on any sheet or quick add above</p>
+							</div>
+						)}
+
+						{selectedDie && (
+							<div
+								className="pool-action-bar rounded-lg border border-border bg-muted/50 p-1.5"
+								role="group"
+								aria-label="Selected die actions"
 							>
-								+
-							</button>
-						</div>
+								<button
+									type="button"
+									className={cn('action-btn pool-act-step-down rounded-md transition-colors', FOCUS_RING)}
+									disabled={selectedDie.size <= 4}
+									aria-label="Step down die"
+									onClick={stepDownSelected}
+								>
+									▼ Step
+								</button>
+								<button
+									type="button"
+									className={cn('action-btn pool-act-step-up rounded-md transition-colors', FOCUS_RING)}
+									disabled={selectedDie.size >= 12}
+									aria-label="Step up die"
+									onClick={stepUpSelected}
+								>
+									▲ Step
+								</button>
+								<button
+									type="button"
+									className={cn('action-btn pool-act-dup rounded-md transition-colors', FOCUS_RING)}
+									aria-label="Duplicate die"
+									onClick={duplicateSelected}
+								>
+									×2
+								</button>
+								<button
+									type="button"
+									className={cn('action-btn pool-act-remove rounded-md transition-colors', FOCUS_RING)}
+									aria-label="Remove die"
+									onClick={removeSelected}
+								>
+									✕ Remove
+								</button>
+							</div>
+						)}
+					</section>
 
-						<div className="roller-option">
-							<span className="option-label">Hitches</span>
-							<span className="roller-hitch-readout tabular-nums">{hitchLabel}</span>
-						</div>
-					</div>
-				</section>
+					<section className="roller-controls" aria-label="Roll Controls">
+						{(!isMultiPoolMode || activePoolTracksPP) && (
+							<div className="pp-spend-bar">
+								<button
+									type="button"
+									className={cn('action-btn pp-spend-btn rounded-md shadow-2xs transition-colors', FOCUS_RING)}
+									disabled={effectivePlotPoints < 1}
+									onClick={spendPPForKeep}
+								>
+									1 PP: +1 Keep
+								</button>
+								<button
+									type="button"
+									className={cn('action-btn pp-spend-btn rounded-md shadow-2xs transition-colors', FOCUS_RING)}
+									disabled={effectivePlotPoints < 1}
+									onClick={spendPPForD6}
+								>
+									1 PP: +d6
+								</button>
+							</div>
+						)}
 
-				<div className="roller-results-announcement sr-only" aria-live="polite" role="status">
-					{isRolled && isContestRoll && contestSummary
-						? `Contest rolled. ${contestSummary.playerLabel} Total ${contestSummary.playerTotal}, Effect ${contestSummary.playerEffect}. ${contestSummary.oppLabel} Total ${contestSummary.oppTotal}, Effect ${contestSummary.oppEffect}.`
-						: isRolled && !isBotch && lastRollResults.length > 0
-							? `Rolled pool. Total: ${manualTotal}. Effect die: ${manualEffectDie}. Hitches: ${totalHitches}.`
-							: isRolled && isBotch
-								? 'Botch! All dice rolled hitches.'
-								: null}
+						{hasSeparateDice && (
+							<div className="roller-toggle-row">
+								<div className="roller-toggle-label">
+									<Switch
+										id="roller-combine-separate"
+										checked={combineSeparate}
+										onCheckedChange={(checked) => handleToggleCombineSeparate(Boolean(checked))}
+									/>
+									<Label htmlFor="roller-combine-separate" className="toggle-text cursor-pointer mb-0">
+										Pool SEP Dice
+									</Label>
+								</div>
+								<Badge variant="secondary" className="toggle-hint">
+									{combineSeparate ? `+${separateKeepBonus} Keep` : 'Separate'}
+								</Badge>
+							</div>
+						)}
+
+						<div className="roller-modifiers-row">
+							<div className="roller-option keep-stepper-group">
+								<span className="option-label">Keep</span>
+								<button
+									type="button"
+									className={cn('step-btn rounded-md transition-colors', FOCUS_RING)}
+									disabled={activeKeep <= 1}
+									aria-label="Decrease keep"
+									onClick={() => adjustKeep(-1)}
+								>
+									−
+								</button>
+								<span id="keepValue" className="keep-val tabular-nums">
+									{activeKeep}
+								</span>
+								<button
+									type="button"
+									className={cn('step-btn rounded-md transition-colors', FOCUS_RING)}
+									disabled={activeKeep >= 12}
+									aria-label="Increase keep"
+									onClick={() => adjustKeep(1)}
+								>
+									+
+								</button>
+							</div>
+
+							<div className="roller-option">
+								<span className="option-label">Hitches</span>
+								<span className="roller-hitch-readout tabular-nums">{hitchLabel}</span>
+							</div>
+						</div>
+					</section>
+
+					{isRolled && (
+						<button type="button" className="mobile-outcome-trigger" onClick={openOutcomeDialog}>
+							<span>
+								{isContestRoll && contestSummary
+									? `Contest: ${contestSummary.playerTotal} vs ${contestSummary.oppTotal}`
+									: isBotch
+										? 'Last Roll: Botch'
+										: `Last Roll: ${manualTotal} • ${manualEffectDie}`}
+							</span>
+							<span className="mobile-outcome-open-label">View Outcome</span>
+						</button>
+					)}
+
+					{isRolled && orderedEvaluations.length > 0 && (
+						<div ref={inlineOutcomeRef} className="roller-results roller-inline-outcome">
+							<RollerOutcome
+								isContest={isContestRoll}
+								playerEval={playerEvaluation}
+								oppositionEval={oppEvaluation}
+								evaluations={orderedEvaluations}
+								activeSide={currentSide}
+								activePoolId={currentPoolId}
+								plotPoints={hitchSpenderPlotPoints}
+								poolPlotPoints={poolPlotPointsMap}
+								isModal={false}
+								dicePoolOutput={dicePoolOutput}
+								onCycleRole={handleCycleRole}
+								onApplyPreset={handleApplyPreset}
+								onActivateHitch={handleActivateHitch}
+								onReroll={() => roll()}
+							/>
+						</div>
+					)}
+
+					{rollLog.length > 0 && (
+						<details className="roller-section roller-log-section">
+							<summary className="roller-log-summary">
+								<BookOpen className="size-[1em]" aria-hidden="true" />
+								<span>Roll Log ({rollLog.length})</span>
+							</summary>
+							<div className="roller-log-toolbar">
+								<button
+									type="button"
+									className="roller-log-btn"
+									aria-label="Copy all roll log entries"
+									onClick={copyAllLogEntries}
+								>
+									<Copy className="size-[1em]" aria-hidden="true" />
+									<span>{copiedEntryId === '__all__' ? 'Copied' : 'Copy All'}</span>
+								</button>
+								<button type="button" className="roller-log-btn" aria-label="Clear roll log" onClick={clearRollLog}>
+									<Trash2 className="size-[1em]" aria-hidden="true" />
+									<span>Clear Log</span>
+								</button>
+							</div>
+							<ul className="roller-log-list">
+								{rollLog.map((entry) => {
+									const singleSide = entry.player || entry.opposition;
+									const multiHitches = entry.pools ? entry.pools.reduce((s, p) => s + p.hitches, 0) : 0;
+									return (
+										<li key={entry.id} className="roller-log-entry">
+											<div className="roller-log-meta">
+												<span>
+													{entry.characterName} · {formatLogTime(entry.timestamp)}
+												</span>
+												<button
+													type="button"
+													className="roller-log-btn"
+													aria-label={`Copy roll log entry for ${entry.characterName}`}
+													onClick={() => copyLogEntry(entry)}
+												>
+													<Copy className="size-[1em]" aria-hidden="true" />
+													<span>{copiedEntryId === entry.id ? 'Copied' : 'Copy'}</span>
+												</button>
+											</div>
+											{entry.contest && entry.pools && entry.pools.length >= 2 ? (
+												<div className="roller-log-outcome">
+													<span>
+														{entry.pools
+															.map((p) => `${p.label} ${p.isBotch ? 'Botch' : p.total} (${p.effectDie})`)
+															.join(' vs ')}
+													</span>
+													{multiHitches > 0 && <span className="roller-log-hitch-badge">{multiHitches} Hitch</span>}
+												</div>
+											) : entry.contest && entry.player && entry.opposition ? (
+												<div className="roller-log-outcome">
+													<span>
+														Player {entry.player.isBotch ? 'Botch' : entry.player.total} ({entry.player.effectDie}) vs
+														Opp {entry.opposition.isBotch ? 'Botch' : entry.opposition.total} (
+														{entry.opposition.effectDie})
+													</span>
+													{entry.player.hitches + entry.opposition.hitches > 0 && (
+														<span className="roller-log-hitch-badge">
+															{entry.player.hitches + entry.opposition.hitches} Hitch
+														</span>
+													)}
+												</div>
+											) : singleSide ? (
+												<div className="roller-log-outcome">
+													<span>
+														{singleSide.isBotch ? 'Botch' : `Total ${singleSide.total}`} · Effect {singleSide.effectDie}
+													</span>
+													{singleSide.hitches > 0 && (
+														<span className="roller-log-hitch-badge">{singleSide.hitches} Hitch</span>
+													)}
+												</div>
+											) : null}
+											{entry.pools && entry.pools.length > 0 ? (
+												<div className="roller-log-dice">
+													{entry.pools
+														.map((p) => p.diceSummary)
+														.filter(Boolean)
+														.join(' | ')}
+												</div>
+											) : entry.player?.diceSummary || entry.opposition?.diceSummary ? (
+												<div className="roller-log-dice">
+													{[entry.player?.diceSummary, entry.opposition?.diceSummary].filter(Boolean).join(' | ')}
+												</div>
+											) : null}
+										</li>
+									);
+								})}
+							</ul>
+						</details>
+					)}
 				</div>
-				<output className="sr-only" aria-live="polite" aria-atomic="true">
-					{dicePoolOutput}
-				</output>
 
-				{isRolled && (
-					<button type="button" className="mobile-outcome-trigger" onClick={openOutcomeDialog}>
-						<span>
-							{isContestRoll && contestSummary
-								? `Contest: ${contestSummary.playerTotal} vs ${contestSummary.oppTotal}`
-								: isBotch
-									? 'Last Roll: Botch'
-									: `Last Roll: ${manualTotal} • ${manualEffectDie}`}
-						</span>
-						<span className="mobile-outcome-open-label">View Outcome</span>
-					</button>
-				)}
-
-				{isRolled && orderedEvaluations.length > 0 && (
-					<div ref={inlineOutcomeRef} className="roller-results roller-inline-outcome">
+				{rollerView === 'outcome' && isRolled && orderedEvaluations.length > 0 && (
+					<div className="roller-pane roller-outcome-pane">
 						<RollerOutcome
 							isContest={isContestRoll}
 							playerEval={playerEvaluation}
@@ -2422,155 +2520,101 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 							plotPoints={hitchSpenderPlotPoints}
 							poolPlotPoints={poolPlotPointsMap}
 							isModal={false}
+							showBackButton
+							initialTab={outcomeTab}
 							dicePoolOutput={dicePoolOutput}
 							onCycleRole={handleCycleRole}
 							onApplyPreset={handleApplyPreset}
 							onActivateHitch={handleActivateHitch}
-							onReroll={() => roll()}
-							onExpandDialog={openOutcomeDialog}
+							onReroll={() => roll({ forceDialog: true })}
+							onBackToPool={() => setRollerView('pool')}
 						/>
 					</div>
-				)}
-
-				{rollLog.length > 0 && (
-					<details className="roller-section roller-log-section">
-						<summary className="roller-log-summary">
-							<BookOpen className="size-[1em]" aria-hidden="true" />
-							<span>Roll Log ({rollLog.length})</span>
-						</summary>
-						<div className="roller-log-toolbar">
-							<button
-								type="button"
-								className="roller-log-btn"
-								aria-label="Copy all roll log entries"
-								onClick={copyAllLogEntries}
-							>
-								<Copy className="size-[1em]" aria-hidden="true" />
-								<span>{copiedEntryId === '__all__' ? 'Copied' : 'Copy All'}</span>
-							</button>
-							<button type="button" className="roller-log-btn" aria-label="Clear roll log" onClick={clearRollLog}>
-								<Trash2 className="size-[1em]" aria-hidden="true" />
-								<span>Clear Log</span>
-							</button>
-						</div>
-						<ul className="roller-log-list">
-							{rollLog.map((entry) => {
-								const singleSide = entry.player || entry.opposition;
-								const multiHitches = entry.pools ? entry.pools.reduce((s, p) => s + p.hitches, 0) : 0;
-								return (
-									<li key={entry.id} className="roller-log-entry">
-										<div className="roller-log-meta">
-											<span>
-												{entry.characterName} · {formatLogTime(entry.timestamp)}
-											</span>
-											<button
-												type="button"
-												className="roller-log-btn"
-												aria-label={`Copy roll log entry for ${entry.characterName}`}
-												onClick={() => copyLogEntry(entry)}
-											>
-												<Copy className="size-[1em]" aria-hidden="true" />
-												<span>{copiedEntryId === entry.id ? 'Copied' : 'Copy'}</span>
-											</button>
-										</div>
-										{entry.contest && entry.pools && entry.pools.length >= 2 ? (
-											<div className="roller-log-outcome">
-												<span>
-													{entry.pools
-														.map((p) => `${p.label} ${p.isBotch ? 'Botch' : p.total} (${p.effectDie})`)
-														.join(' vs ')}
-												</span>
-												{multiHitches > 0 && <span className="roller-log-hitch-badge">{multiHitches} Hitch</span>}
-											</div>
-										) : entry.contest && entry.player && entry.opposition ? (
-											<div className="roller-log-outcome">
-												<span>
-													Player {entry.player.isBotch ? 'Botch' : entry.player.total} ({entry.player.effectDie}) vs Opp{' '}
-													{entry.opposition.isBotch ? 'Botch' : entry.opposition.total} ({entry.opposition.effectDie})
-												</span>
-												{entry.player.hitches + entry.opposition.hitches > 0 && (
-													<span className="roller-log-hitch-badge">
-														{entry.player.hitches + entry.opposition.hitches} Hitch
-													</span>
-												)}
-											</div>
-										) : singleSide ? (
-											<div className="roller-log-outcome">
-												<span>
-													{singleSide.isBotch ? 'Botch' : `Total ${singleSide.total}`} · Effect {singleSide.effectDie}
-												</span>
-												{singleSide.hitches > 0 && (
-													<span className="roller-log-hitch-badge">{singleSide.hitches} Hitch</span>
-												)}
-											</div>
-										) : null}
-										{entry.pools && entry.pools.length > 0 ? (
-											<div className="roller-log-dice">
-												{entry.pools
-													.map((p) => p.diceSummary)
-													.filter(Boolean)
-													.join(' | ')}
-											</div>
-										) : entry.player?.diceSummary || entry.opposition?.diceSummary ? (
-											<div className="roller-log-dice">
-												{[entry.player?.diceSummary, entry.opposition?.diceSummary].filter(Boolean).join(' | ')}
-											</div>
-										) : null}
-									</li>
-								);
-							})}
-						</ul>
-					</details>
 				)}
 			</div>
 
 			<div className="roller-action-bar border-t border-border bg-card">
-				<button
-					type="button"
-					className={cn('roller-roll-btn rounded-lg shadow-sm transition-all', FOCUS_RING)}
-					disabled={!hasAnyDiceToRoll}
-					onClick={() => roll()}
-				>
-					<Dices className="size-[1em]" aria-hidden="true" /> {rollButtonLabel}
-				</button>
+				{rollerView === 'outcome' && isRolled && orderedEvaluations.length > 0 ? (
+					<div className="roller-outcome-actions">
+						<button
+							type="button"
+							className={cn('action-btn outcome-reroll-btn rounded-md shadow-2xs transition-colors', FOCUS_RING)}
+							onClick={() => roll({ forceDialog: true })}
+						>
+							<Undo2 className="size-[1em]" aria-hidden="true" /> Reroll
+						</button>
+						<button
+							type="button"
+							className={cn('action-btn outcome-done-btn rounded-md shadow-xs transition-colors', FOCUS_RING)}
+							onClick={() => setRollerView('pool')}
+						>
+							<ArrowLeft className="size-[1em]" aria-hidden="true" /> Back to Pool
+						</button>
+					</div>
+				) : (
+					<>
+						{otherNonEmptyPools.length > 0 && (
+							<div className="roller-target-bar" role="radiogroup" aria-label="Roll target">
+								<button
+									type="button"
+									role="radio"
+									aria-checked={effectiveRollTarget === 'solo'}
+									className={cn(
+										'roller-target-chip rounded-full transition-colors',
+										FOCUS_RING,
+										effectiveRollTarget === 'solo' && 'is-selected',
+									)}
+									onClick={() => setRollTargetMode('solo')}
+								>
+									Solo
+								</button>
+								{otherNonEmptyPools.map((opp) => {
+									const isChosen = effectiveRollTarget === opp.id;
+									return (
+										<button
+											key={`target-${opp.id}`}
+											type="button"
+											role="radio"
+											aria-checked={isChosen}
+											className={cn(
+												'roller-target-chip rounded-full transition-colors',
+												FOCUS_RING,
+												isChosen && 'is-selected',
+											)}
+											onClick={() => setRollTargetMode(opp.id)}
+										>
+											vs {resolveEntryName(opp)}
+										</button>
+									);
+								})}
+								{otherNonEmptyPools.length >= 2 && (
+									<button
+										type="button"
+										role="radio"
+										aria-checked={effectiveRollTarget === 'all'}
+										className={cn(
+											'roller-target-chip rounded-full transition-colors',
+											FOCUS_RING,
+											effectiveRollTarget === 'all' && 'is-selected',
+										)}
+										onClick={() => setRollTargetMode('all')}
+									>
+										vs All
+									</button>
+								)}
+							</div>
+						)}
+						<button
+							type="button"
+							className={cn('roller-roll-btn rounded-lg shadow-sm transition-all', FOCUS_RING)}
+							disabled={!hasAnyDiceToRoll}
+							onClick={() => roll()}
+						>
+							<Dices className="size-[1em]" aria-hidden="true" /> {rollButtonLabel}
+						</button>
+					</>
+				)}
 			</div>
-
-			<dialog
-				id="rollDialog"
-				ref={rollDialogRef}
-				className={cn(
-					'roll-outcome-dialog rounded-xl border border-border bg-card text-card-foreground shadow-2xl',
-					isContestRoll && 'is-contest',
-				)}
-				aria-labelledby="rollDialogTitle"
-				onClose={() => setIsDialogOpen(false)}
-				onCancel={(e) => {
-					e.preventDefault();
-					void closeOutcomeDialog();
-				}}
-				onPointerDown={onDialogPointerDown}
-				onPointerUp={onDialogPointerUp}
-			>
-				{isRolled && orderedEvaluations.length > 0 && (isDialogOpen || true) && (
-					<RollerOutcome
-						isContest={isContestRoll}
-						playerEval={playerEvaluation}
-						oppositionEval={oppEvaluation}
-						evaluations={orderedEvaluations}
-						activeSide={currentSide}
-						activePoolId={currentPoolId}
-						plotPoints={hitchSpenderPlotPoints}
-						poolPlotPoints={poolPlotPointsMap}
-						isModal
-						dicePoolOutput={dicePoolOutput}
-						onCycleRole={handleCycleRole}
-						onApplyPreset={handleApplyPreset}
-						onActivateHitch={handleActivateHitch}
-						onReroll={() => roll({ forceDialog: true })}
-						onCloseDialog={() => void closeOutcomeDialog()}
-					/>
-				)}
-			</dialog>
 		</aside>
 	);
 });

@@ -209,7 +209,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 	const scrollToSetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const effectiveDesktopPillars = isDesktopPillars !== undefined ? isDesktopPillars : internalDesktopPillars;
-	const isPillarPlay = submode === 'play' && (isMobileViewport || effectiveDesktopPillars);
+	const isPillarPlay = (submode === 'play' || submode === 'edit') && (isMobileViewport || effectiveDesktopPillars);
 
 	const selectElement = useCallback((selector: EditingPath) => {
 		const mode = submodeRef.current;
@@ -714,13 +714,13 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 	}
 
 	const mobilePillarColumns = useMemo<MobilePillarColumn[]>(() => {
-		if (submode !== 'play' || !character) return [];
+		if ((submode !== 'play' && submode !== 'edit') || !character) return [];
 		const allSets = Array.isArray(character.traitSets) ? character.traitSets : [];
 
 		if (!sheetUsesPillars) {
 			const sheetSets: MobilePillarSetItem[] = [];
 			allSets.forEach((ts, idx) => {
-				if (isHiddenIn(ts, 'play')) return;
+				if (submode === 'play' && isHiddenIn(ts, 'play')) return;
 				sheetSets.push({
 					traitSet: ts,
 					index: idx,
@@ -760,7 +760,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		}
 
 		allSets.forEach((ts, idx) => {
-			if (isHiddenIn(ts, 'play')) return;
+			if (submode === 'play' && isHiddenIn(ts, 'play')) return;
 			const pKey = resolveSetPillar(ts);
 			const bucket = ensureBucket(pKey);
 			bucket.push({
@@ -891,6 +891,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		setCanvasInlinePartSetState(null);
 		setCanvasInlinePartTraitState(null);
 		setShowInlineAddSet(false);
+		setTargetPlayPillar(null);
 		setIsAddingPillar(false);
 		setNewPillarName('');
 		return true;
@@ -929,13 +930,15 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		return subscribeLocalInlineOpen((sourceId) => {
 			if (sourceId !== sheetInlineIdRef.current) {
 				setShowInlineAddSet(false);
+				setTargetPlayPillar(null);
 				setIsAddingPillar(false);
 			}
 		});
 	}, []);
 
-	function toggleInlineAdd(page = 1, triggerEl?: HTMLElement | null) {
-		const wasOpenHere = showInlineAddSet && inlineAddPage === page;
+	function toggleInlineAdd(page = 1, triggerEl?: HTMLElement | null, pillarKey?: string) {
+		const normalizedPillar = typeof pillarKey === 'string' && pillarKey.trim().length > 0 ? pillarKey.trim() : null;
+		const wasOpenHere = showInlineAddSet && inlineAddPage === page && targetPlayPillar === normalizedPillar;
 		setInlineAddPage(page);
 		setInlineCustomPresets(characterCurioFunctions.getCustomSetPresets());
 		if (!wasOpenHere) {
@@ -946,6 +949,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		setCanvasInlinePartSetState(null);
 		setCanvasInlinePartTraitState(null);
 		setIsAddingPillar(false);
+		setTargetPlayPillar(wasOpenHere ? null : normalizedPillar);
 		setShowInlineAddSet(!wasOpenHere);
 		if (!wasOpenHere && submode === 'edit') {
 			pendingInlineAddFocusRef.current = { triggerEl: triggerEl || null };
@@ -1002,7 +1006,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		setEditingCustomPreset(null);
 	}
 
-	function addTraitSet(page = 1) {
+	function addTraitSet(page = 1, targetPillar?: string) {
 		const ch = characterRef.current;
 		if (!ch) return;
 
@@ -1018,16 +1022,29 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		if ((page ?? 1) > 1) {
 			ensureView(traitSet).page = page;
 		}
+		const normalizedPillar =
+			typeof targetPillar === 'string' && targetPillar.trim().length > 0 ? targetPillar.trim() : '';
+		if (sheetUsesPillars && normalizedPillar && normalizedPillar !== 'sheet') {
+			ensureView(traitSet).pillar = normalizedPillar;
+		}
 		characterCurioFunctions.ensureTraitSetIds({ traitSets: [...(nextChar.traitSets || []), traitSet] });
 		if (!Array.isArray(nextChar.traitSets)) nextChar.traitSets = [];
 		nextChar.traitSets.push(traitSet);
 		const newTraitSetID = nextChar.traitSets.length - 1;
 		updateCharacter(nextChar);
 		setShowInlineAddSet(false);
+		setTargetPlayPillar(null);
 		setIsAddingPillar(false);
 
 		pendingSetFocusRef.current = { setIdx: newTraitSetID, focusNameInput: true };
 		setActiveSet(newTraitSetID);
+		if (isPillarPlay) {
+			pendingScrollRef.current = {
+				pillarKey: normalizedPillar || activeMobilePillarKey || 'sheet',
+				targetSetIndex: newTraitSetID,
+			};
+			setScrollTick((n) => n + 1);
+		}
 	}
 
 	function removeTraitSet(traitSetID: number) {
@@ -1062,12 +1079,20 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		if (!ch || !preset) return;
 		const nextChar = structuredClone(ch);
 		const traitSet: TraitSet = characterCurioFunctions.instantiateSetPreset(preset, nextChar, page ?? 1);
+		let resolvedScrollPillar = 'sheet';
 		if (submode === 'play') {
 			stampPlaySetOptions(traitSet);
-		} else if (submode === 'edit' && Boolean(characterCurioSetPresets[preset.id])) {
+			resolvedScrollPillar = sheetUsesPillars ? resolveSetPillar(traitSet) : 'sheet';
+		} else if (submode === 'edit') {
 			const v = ensureView(traitSet) as Record<string, unknown>;
-			if (v.visibility === 'play-only') delete v.visibility;
-			if (v.pillar === 'play') delete v.pillar;
+			if (Boolean(characterCurioSetPresets[preset.id])) {
+				if (v.visibility === 'play-only') delete v.visibility;
+				if (v.pillar === 'play') delete v.pillar;
+			}
+			if (sheetUsesPillars && targetPlayPillar && targetPlayPillar !== 'sheet') {
+				v.pillar = targetPlayPillar;
+			}
+			resolvedScrollPillar = sheetUsesPillars ? targetPlayPillar || resolveSetPillar(traitSet) : 'sheet';
 		}
 		setTargetPlayPillar(null);
 		if (!Array.isArray(nextChar.traitSets)) nextChar.traitSets = [];
@@ -1078,9 +1103,12 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		setShowPlayPresetPicker(false);
 		if (submode === 'edit') {
 			selectElement(['traitSet', newTraitSetID]);
+			if (isPillarPlay) {
+				pendingScrollRef.current = { pillarKey: resolvedScrollPillar, targetSetIndex: newTraitSetID };
+				setScrollTick((n) => n + 1);
+			}
 		} else if (submode === 'play') {
-			const pKey = sheetUsesPillars ? resolveSetPillar(traitSet) : 'sheet';
-			pendingScrollRef.current = { pillarKey: pKey, targetSetIndex: newTraitSetID };
+			pendingScrollRef.current = { pillarKey: resolvedScrollPillar, targetSetIndex: newTraitSetID };
 			setScrollTick((n) => n + 1);
 		}
 	}
@@ -1096,10 +1124,18 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 				traitSet.name.trim(),
 			);
 		}
+		let resolvedScrollPillar = 'sheet';
 		if (miniOrigin === 'play') {
 			stampPlaySetOptions(traitSet);
-		} else if ((inlineAddPage ?? 1) > 1) {
-			ensureView(traitSet).page = inlineAddPage;
+			resolvedScrollPillar = sheetUsesPillars ? resolveSetPillar(traitSet) : 'sheet';
+		} else {
+			if ((inlineAddPage ?? 1) > 1) {
+				ensureView(traitSet).page = inlineAddPage;
+			}
+			if (sheetUsesPillars && targetPlayPillar && targetPlayPillar !== 'sheet') {
+				ensureView(traitSet).pillar = targetPlayPillar;
+			}
+			resolvedScrollPillar = sheetUsesPillars ? targetPlayPillar || resolveSetPillar(traitSet) : 'sheet';
 		}
 		setTargetPlayPillar(null);
 		characterCurioFunctions.ensureTraitSetIds({ traitSets: [...(nextChar.traitSets || []), traitSet] });
@@ -1110,9 +1146,12 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		setShowPlayMini(false);
 		if (submode === 'edit') {
 			selectElement(['traitSet', newTraitSetID]);
+			if (isPillarPlay) {
+				pendingScrollRef.current = { pillarKey: resolvedScrollPillar, targetSetIndex: newTraitSetID };
+				setScrollTick((n) => n + 1);
+			}
 		} else if (submode === 'play') {
-			const pKey = sheetUsesPillars ? resolveSetPillar(traitSet) : 'sheet';
-			pendingScrollRef.current = { pillarKey: pKey, targetSetIndex: newTraitSetID };
+			pendingScrollRef.current = { pillarKey: resolvedScrollPillar, targetSetIndex: newTraitSetID };
 			setScrollTick((n) => n + 1);
 		}
 	}
@@ -1135,7 +1174,11 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		pendingPillarFocusRef.current = null;
 		if (submode === 'edit') {
 			const formArea =
-				rootElRef.current?.querySelector<HTMLElement>('.inline-add-pillar-area') || pending?.triggerEl || null;
+				rootElRef.current?.querySelector<HTMLElement>(
+					'.inline-add-pillar-area, .mobile-set-jump-strip .pillar-inline-form',
+				) ||
+				pending?.triggerEl ||
+				null;
 			requestCanvasFocus(formArea);
 		}
 		pillarInputRef.current?.focus();
@@ -1423,6 +1466,65 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 				)
 			: null;
 
+	const renderInlinePresetArea = (targetPage: number) => (
+		<div className="inline-add-set-area">
+			<div className="inline-add-header">
+				<span className="inline-add-title">
+					<i className="fas fa-layer-group" aria-hidden="true" /> Presets
+				</span>
+				<div className="inline-add-quick-actions">
+					<button
+						type="button"
+						className="btn-inline-quick btn-inline-mini"
+						onClick={(e) => {
+							e.stopPropagation();
+							openMiniFromInline();
+						}}
+					>
+						<i className="fas fa-th-large" aria-hidden="true" /> Set Builder
+					</button>
+					<button
+						type="button"
+						className="btn-inline-close"
+						title="Close"
+						aria-label="Close"
+						onClick={(e) => {
+							e.stopPropagation();
+							setShowInlineAddSet(false);
+							setTargetPlayPillar(null);
+						}}
+					>
+						<i className="fas fa-times" aria-hidden="true" />
+					</button>
+				</div>
+			</div>
+			<div className="preset-gallery-grid">
+				{INLINE_BUILT_IN_PRESETS.map((preset) => (
+					<PresetGalleryCard
+						key={`builtin-${preset.id}`}
+						preset={preset}
+						diceConfig={getView(character)?.diceConfig}
+						onAdd={() => addPresetSet(preset, targetPage)}
+					/>
+				))}
+				{inlineCustomPresets.map((preset) => (
+					<PresetGalleryCard
+						key={`custom-${preset.id}`}
+						preset={preset}
+						diceConfig={getView(character)?.diceConfig}
+						editable
+						editLabel="Edit saved preset"
+						deletable
+						deleteLabel="Delete saved preset"
+						onAdd={() => addPresetSet(preset, targetPage)}
+						onEdit={() => editCustomPreset(preset, 'edit')}
+						onDelete={() => removeCustomPreset(preset.id)}
+					/>
+				))}
+			</div>
+		</div>
+	);
+
 	return (
 		<CanvasInlineContext.Provider value={canvasInlineValue}>
 			<PillarContext.Provider value={pillarContextValue}>
@@ -1510,7 +1612,11 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 														title="Add Set"
 														onClick={(e) => {
 															e.stopPropagation();
-															openPlayPresetPicker();
+															if (submode === 'edit') {
+																addTraitSet(1, mobilePillarColumns[0]?.key);
+															} else {
+																openPlayPresetPicker();
+															}
 														}}
 													>
 														<i className="fas fa-plus" aria-hidden="true" />{' '}
@@ -1586,7 +1692,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 													<span className="jump-pill-label">Pillar</span>
 												</button>
 											)}
-											{!isMobileViewport && submode === 'play' && (
+											{!isMobileViewport && (submode === 'play' || submode === 'edit') && (
 												<button
 													type="button"
 													className="jump-pill jump-pill-view-toggle"
@@ -1632,7 +1738,11 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 																aria-label={`Add set to ${col.label}`}
 																onClick={(e) => {
 																	e.stopPropagation();
-																	openPlayPresetPicker(col.key);
+																	if (submode === 'edit') {
+																		addTraitSet(1, col.key);
+																	} else {
+																		openPlayPresetPicker(col.key);
+																	}
 																}}
 															>
 																<i className="fas fa-plus" aria-hidden="true" /> Set
@@ -1659,16 +1769,48 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 															/>
 														))}
 
-													<button
-														type="button"
-														className="btn-mobile-add-play-card"
-														onClick={(e) => {
-															e.stopPropagation();
-															openPlayPresetPicker(col.key);
-														}}
-													>
-														<i className="fas fa-plus" aria-hidden="true" /> Add Set
-													</button>
+													{submode === 'edit' ? (
+														<div className="sheet-add-set-bar pillar-edit-add-bar">
+															<div className="add-set-slot slot-center sheet-organic-builder">
+																<button
+																	type="button"
+																	className="btn-sheet-add btn-sheet-add-primary"
+																	onClick={(e) => {
+																		e.stopPropagation();
+																		addTraitSet(1, col.key);
+																	}}
+																>
+																	<i className="fas fa-plus" aria-hidden="true" /> Set
+																</button>
+																<button
+																	type="button"
+																	className={cn(
+																		'btn-sheet-add btn-presets-toggle',
+																		showInlineAddSet && targetPlayPillar === col.key && 'active',
+																	)}
+																	aria-expanded={showInlineAddSet && targetPlayPillar === col.key}
+																	onClick={(e) => {
+																		e.stopPropagation();
+																		toggleInlineAdd(1, e.currentTarget, col.key);
+																	}}
+																>
+																	<i className="fas fa-layer-group" aria-hidden="true" /> Presets
+																</button>
+															</div>
+															{showInlineAddSet && targetPlayPillar === col.key && renderInlinePresetArea(1)}
+														</div>
+													) : (
+														<button
+															type="button"
+															className="btn-mobile-add-play-card"
+															onClick={(e) => {
+																e.stopPropagation();
+																openPlayPresetPicker(col.key);
+															}}
+														>
+															<i className="fas fa-plus" aria-hidden="true" /> Add Set
+														</button>
+													)}
 												</div>
 											))}
 										</div>
@@ -1823,63 +1965,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 																</div>
 															)}
 
-															{showInlineAddSet && inlineAddPage === pageIndex && (
-																<div className="inline-add-set-area">
-																	<div className="inline-add-header">
-																		<span className="inline-add-title">
-																			<i className="fas fa-layer-group" aria-hidden="true" /> Presets
-																		</span>
-																		<div className="inline-add-quick-actions">
-																			<button
-																				type="button"
-																				className="btn-inline-quick btn-inline-mini"
-																				onClick={(e) => {
-																					e.stopPropagation();
-																					openMiniFromInline();
-																				}}
-																			>
-																				<i className="fas fa-th-large" aria-hidden="true" /> Set Builder
-																			</button>
-																			<button
-																				type="button"
-																				className="btn-inline-close"
-																				title="Close"
-																				aria-label="Close"
-																				onClick={(e) => {
-																					e.stopPropagation();
-																					setShowInlineAddSet(false);
-																				}}
-																			>
-																				<i className="fas fa-times" aria-hidden="true" />
-																			</button>
-																		</div>
-																	</div>
-																	<div className="preset-gallery-grid">
-																		{INLINE_BUILT_IN_PRESETS.map((preset) => (
-																			<PresetGalleryCard
-																				key={`builtin-${preset.id}`}
-																				preset={preset}
-																				diceConfig={getView(character)?.diceConfig}
-																				onAdd={() => addPresetSet(preset, pageIndex)}
-																			/>
-																		))}
-																		{inlineCustomPresets.map((preset) => (
-																			<PresetGalleryCard
-																				key={`custom-${preset.id}`}
-																				preset={preset}
-																				diceConfig={getView(character)?.diceConfig}
-																				editable
-																				editLabel="Edit saved preset"
-																				deletable
-																				deleteLabel="Delete saved preset"
-																				onAdd={() => addPresetSet(preset, pageIndex)}
-																				onEdit={() => editCustomPreset(preset, 'edit')}
-																				onDelete={() => removeCustomPreset(preset.id)}
-																			/>
-																		))}
-																	</div>
-																</div>
-															)}
+															{showInlineAddSet && inlineAddPage === pageIndex && renderInlinePresetArea(pageIndex)}
 														</div>
 													) : (
 														submode === 'play' &&

@@ -2116,19 +2116,20 @@ export function useTraitSetState(props: TraitSetProps) {
 
 	const getDiceCount = useCallback(
 		(trait: Trait) => {
-			const dice = characterCurioFunctions.getTraitDice(trait);
+			const dice = getTraitDice(trait);
 			if (dice.length > 1) return dice.length;
 			const poolCount = getExplicitPoolCount(trait);
 			if (poolCount !== null) return poolCount;
 			return dice.length;
 		},
-		[getExplicitPoolCount],
+		[getExplicitPoolCount, getTraitDice],
 	);
 
 	const getDiceCountPool = useCallback(
 		(trait: Trait, traitSetArg?: TraitSet) => {
 			if (!trait) return [];
-			const dice = characterCurioFunctions.getTraitDice(trait);
+			const fallbackSet = traitSetArg || propsRef.current.character?.traitSets?.[propsRef.current.traitSetID ?? 0];
+			const dice = characterCurioFunctions.getTraitDice(trait, [fallbackSet]);
 			if (dice.length > 1) return dice;
 			const poolCount = getExplicitPoolCount(trait);
 			const val = dice[0] || (traitSetArg ? getTraitSetRatings(traitSetArg)[0] : 6) || 6;

@@ -183,7 +183,7 @@
 		}
 	}
 
-	.play-shell.panel-open:not(:has(.studio-panel.is-play)) .sheet-column {
+	.play-shell.panel-open:not(:has(.studio-panel.is-play)):not(:has(.pillar-deck-view)) .sheet-column {
 		padding-bottom: 50dvh;
 	}
 

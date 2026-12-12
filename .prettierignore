@@ -22,3 +22,4 @@ design/
 package-lock.json
 repo-context.txt
 index.html
+.codex/

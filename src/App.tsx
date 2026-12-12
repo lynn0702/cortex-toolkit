@@ -1708,12 +1708,16 @@ export function App() {
 
 	const triggerRollFromPill = useCallback(() => {
 		setStudioPanelTabSync('roller');
+		setPanelOpen(true);
+		if (isNarrowViewport()) {
+			setMobileDrawerState('full');
+		}
 		requestAnimationFrame(() => {
 			if (studioPanelRef.current && typeof studioPanelRef.current.roll === 'function') {
 				studioPanelRef.current.roll({ forceDialog: true });
 			}
 		});
-	}, [setStudioPanelTabSync]);
+	}, [isNarrowViewport, setMobileDrawerState, setPanelOpen, setStudioPanelTabSync]);
 
 	const triggerClearFromPill = useCallback(() => {
 		const poolSnapshots = namedPools.map((entry) => ({
@@ -2218,6 +2222,7 @@ export function App() {
 				const openDialog = document.querySelector('dialog[open], [role="dialog"]:not(.command-palette)');
 				if (openDialog) return;
 				if (document.querySelector('.font-picker-control.is-open')) return;
+				if (document.querySelector('.roller-outcome-pane')) return;
 
 				if (modeRef.current === 'character' && (submodeRef.current === 'edit' || submodeRef.current === 'play')) {
 					let dismissedInline = Boolean(characterRef.current?.dismissInlineBars?.());
@@ -2962,6 +2967,13 @@ export function App() {
 								onClearOppositionPool={clearOppositionPool}
 								onSettlePP={handleSettlePP}
 								onPoolMutate={bumpPoolVersion}
+								onRequestOpenRoller={() => {
+									setStudioPanelTabSync('roller');
+									setPanelOpen(true);
+									if (isNarrowViewport()) {
+										setMobileDrawerState('full');
+									}
+								}}
 								onOutcomeChange={setRollerOutcome}
 							/>
 						</Suspense>
@@ -3427,7 +3439,14 @@ export function App() {
 										className="mobile-roller-pill-left"
 										onClick={() => {
 											if (rollerOutcome.isRolled) {
-												studioPanelRef.current?.openOutcomeDialog();
+												setStudioPanelTabSync('roller');
+												setPanelOpen(true);
+												if (isNarrowViewport()) {
+													setMobileDrawerState('full');
+												}
+												requestAnimationFrame(() => {
+													studioPanelRef.current?.openOutcomeDialog();
+												});
 											} else {
 												toggleMobileRollerDrawer();
 											}

@@ -67,9 +67,9 @@
 				"description": "Rescue craft airframes, systems, and handling",
 				"view": {
 					"features": {
-						"description": true,
+						"description": false,
 						"sfx": false,
-						"subtraits": true
+						"subtraits": false
 					},
 					"page": 1,
 					"style": {
@@ -77,10 +77,6 @@
 						"body": "default"
 					},
 					"ratingLadder": [
-						8,
-						10
-					],
-					"subtraitRatingLadder": [
 						8,
 						10
 					],
@@ -99,93 +95,9 @@
 				"noun": "Hammerhead Attribute",
 				"plural": "Hammerhead Attributes",
 				"traits": {
-					"Hammerhead One": {
-						"description": "More agile, possesses more precise sensors and instruments.",
-						"traits": {
-							"Systems": {
-								"rating": {
-									"type": "Die",
-									"value": [
-										10
-									]
-								}
-							},
-							"Engines": {
-								"rating": {
-									"type": "Die",
-									"value": [
-										8
-									]
-								}
-							},
-							"Frame": {
-								"rating": {
-									"type": "Die",
-									"value": [
-										8
-									]
-								}
-							}
-						}
-					},
-					"Hammerhead Two": {
-						"description": "Faster, more power and range.",
-						"traits": {
-							"Systems": {
-								"rating": {
-									"type": "Die",
-									"value": [
-										8
-									]
-								}
-							},
-							"Engines": {
-								"rating": {
-									"type": "Die",
-									"value": [
-										10
-									]
-								}
-							},
-							"Frame": {
-								"rating": {
-									"type": "Die",
-									"value": [
-										8
-									]
-								}
-							}
-						}
-					},
-					"Hammerhead Three": {
-						"description": "Bigger, tougher, and more rugged.",
-						"traits": {
-							"Systems": {
-								"rating": {
-									"type": "Die",
-									"value": [
-										8
-									]
-								}
-							},
-							"Engines": {
-								"rating": {
-									"type": "Die",
-									"value": [
-										8
-									]
-								}
-							},
-							"Frame": {
-								"rating": {
-									"type": "Die",
-									"value": [
-										10
-									]
-								}
-							}
-						}
-					}
+					"Systems": {},
+					"Engines": {},
+					"Frame": {}
 				}
 			},
 			"Vehicle Distinctions": {
@@ -299,62 +211,22 @@
 						"hitches": 0
 					},
 					"Tactical Support": {
-						"rating": {
-							"value": [
-								6,
-								6,
-								6,
-								6
-							]
-						},
 						"spendable": true,
 						"hitches": 0
 					},
 					"Medical Supplies": {
-						"rating": {
-							"value": [
-								6,
-								6,
-								6,
-								6
-							]
-						},
 						"spendable": true,
 						"hitches": 0
 					},
 					"IT/Network Support": {
-						"rating": {
-							"value": [
-								6,
-								6,
-								6,
-								6
-							]
-						},
 						"spendable": true,
 						"hitches": 0
 					},
 					"Food/Shelter": {
-						"rating": {
-							"value": [
-								6,
-								6,
-								6,
-								6
-							]
-						},
 						"spendable": true,
 						"hitches": 0
 					},
 					"Land/Sea/Air Support": {
-						"rating": {
-							"value": [
-								6,
-								6,
-								6,
-								6
-							]
-						},
 						"spendable": true,
 						"hitches": 0
 					}
