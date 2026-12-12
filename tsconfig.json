@@ -3,19 +3,17 @@
 		"target": "ES2024",
 		"module": "ESNext",
 		"moduleResolution": "Bundler",
+		"jsx": "react-jsx",
 		"strict": true,
 		"skipLibCheck": true,
 		"noEmit": true,
 		"allowImportingTsExtensions": true,
 		"allowJs": true,
-		"types": [],
-		"plugins": [
-			{
-				"name": "@vue/typescript-plugin",
-				"location": "@vue/language-core",
-				"languages": ["vue"]
-			}
-		]
+		"baseUrl": ".",
+		"paths": {
+			"@/*": ["./src/*"],
+			"@engine/*": ["./js/*"]
+		}
 	},
-	"include": ["js/**/*.ts", "js/**/*.vue", "tests/**/*.ts"]
+	"include": ["src/**/*.ts", "src/**/*.tsx", "js/**/*.ts", "tests/**/*.ts", "tests/**/*.tsx"]
 }

@@ -1217,20 +1217,30 @@ export const characterCurioFunctions = {
 	// library ({ id (static), title, ..., character: {...} }).
 	isSheetTemplateFile: function (data: unknown): boolean {
 		const d = data as Record<string, unknown> | null;
+		const ch =
+			d && typeof d === 'object' && !Array.isArray(d) && d.character && typeof d.character === 'object'
+				? (d.character as Record<string, unknown>)
+				: null;
 		return Boolean(
 			d &&
-			typeof d === 'object' &&
-			!Array.isArray(d) &&
 			typeof d.id === 'string' &&
 			(d.id as string).length &&
-			d.character &&
-			typeof d.character === 'object' &&
-			Array.isArray((d.character as Record<string, unknown>).traitSets),
+			ch &&
+			(Array.isArray(ch.traitSets) || Boolean(ch.sets && typeof ch.sets === 'object' && !Array.isArray(ch.sets))),
 		);
 	},
 
 	findTemplateCharacter: function (templateEntry: SheetTemplate | null): Character | null {
-		return templateEntry && templateEntry.character ? templateEntry.character : null;
+		const raw = templateEntry && templateEntry.character ? templateEntry.character : null;
+		if (!raw || typeof raw !== 'object') return null;
+		if (Array.isArray(raw.traitSets) && raw.traitSets.length > 0) return raw;
+		const layeredSets = (raw as { sets?: unknown }).sets;
+		if (layeredSets && typeof layeredSets === 'object' && !Array.isArray(layeredSets)) {
+			const materialized = this.materializeCharacter(raw as unknown as Record<string, unknown>, null) as Character;
+			this.ensureTraitSetIds(materialized);
+			return materialized;
+		}
+		return raw;
 	},
 
 	// Preference export/import (brief D18): arrangement travels in the file

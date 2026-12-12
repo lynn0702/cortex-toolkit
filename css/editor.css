@@ -1,5 +1,19 @@
 .editor {
-	color-scheme: dark;
+	color-scheme: light;
+	--studio-bg: var(--card, #ffffff);
+	--studio-surface-input: var(--background, #ffffff);
+	--studio-header-bg: var(--muted, #f1f5f9);
+	--studio-text: var(--foreground, #0f172a);
+	--studio-text-secondary: #334155;
+	--studio-text-muted: #475569;
+	--studio-border: var(--border, rgba(15, 23, 42, 0.16));
+	--studio-border-strong: #64748b;
+	--studio-accent: #0369a1;
+	--studio-accent-strong: #0284c7;
+	--studio-accent-tint: #0369a1;
+	--studio-accent-text: #075985;
+	--studio-status-warn: #92400e;
+	--studio-status-danger: #b91c1c;
 	font-family: var(--font-ui);
 	font-size: 1rem;
 	color: var(--studio-text);
@@ -39,8 +53,8 @@
 		}
 		&.editor-delete-confirm {
 			background: var(--color-primary);
-			color: white;
-			font-size: 0.65rem;
+			color: var(--destructive-foreground, #ffffff);
+			font-size: 0.75rem;
 			font-weight: 700;
 			padding: 0.25rem 0.4rem;
 			border-radius: 0.25rem;
@@ -112,8 +126,8 @@
 	}
 
 	select option {
-		background: var(--color-input);
-		color: currentColor;
+		background: var(--popover, var(--studio-bg));
+		color: var(--popover-foreground, var(--studio-text));
 	}
 
 	input[type='checkbox'] {
@@ -264,7 +278,7 @@
 		flex: 0 0 auto;
 		padding: 0.24rem 0.55rem;
 		min-height: 1.65rem;
-		font-size: 0.72rem;
+		font-size: 0.75rem;
 		font-weight: 600;
 		border-radius: 0.375rem;
 		border: 1px solid color-mix(in oklab, currentColor 22%, transparent);
@@ -306,7 +320,7 @@
 
 .slider-val {
 	font-family: ui-monospace, monospace;
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	color: color-mix(in oklab, currentColor 74%, transparent);
 	white-space: nowrap;
@@ -355,7 +369,7 @@
 
 .editor-sub-label {
 	font-family: var(--font-ui);
-	font-size: 0.69rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	color: color-mix(in oklab, currentColor 62%, transparent);
 	display: block;
@@ -396,7 +410,7 @@
 
 	label {
 		font-family: var(--font-ui);
-		font-size: 0.74rem;
+		font-size: 0.75rem;
 		font-weight: 600;
 		color: color-mix(in oklab, currentColor 80%, transparent);
 		margin: 0;
@@ -419,7 +433,7 @@
 		margin-left: 1.25rem;
 
 		label {
-			font-size: 0.72rem;
+			font-size: 0.75rem;
 		}
 	}
 }
@@ -548,7 +562,7 @@
 	font-weight: bold;
 	min-width: 2.2rem;
 	text-align: center;
-	color: white;
+	color: var(--studio-text);
 }
 
 .text-sm {
@@ -661,12 +675,12 @@
 	}
 
 	&:hover {
-		border-bottom-color: var(--color-input);
+		border-bottom-color: var(--studio-border-strong);
 	}
 
 	&:focus {
 		border-bottom-color: var(--color-interactive);
-		background: var(--color-input);
+		background: var(--studio-surface-input);
 		border-radius: 0.25rem;
 		padding: 0 0.25rem;
 		color: var(--studio-text);
@@ -693,8 +707,8 @@
 		gap: 0.45rem;
 		cursor: pointer;
 		font-family: var(--font-ui);
-		color: color-mix(in oklab, currentColor 62%, transparent);
-		font-size: 0.7rem;
+		color: var(--studio-text-muted);
+		font-size: 0.75rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -703,17 +717,19 @@
 
 		@media (hover: hover) {
 			&:hover {
-				color: currentColor;
+				color: var(--studio-text);
 			}
 		}
 
 		&::before {
-			content: '\f054';
-			font-family: 'Font Awesome 6 Free';
-			font-weight: 900;
-			font-size: 0.6rem;
-			color: currentColor;
+			content: '';
+			inline-size: 0.4rem;
+			block-size: 0.4rem;
+			border-inline-end: 2px solid currentColor;
+			border-block-end: 2px solid currentColor;
+			transform: rotate(-45deg);
 			opacity: 0.75;
+			flex-shrink: 0;
 
 			@media (prefers-reduced-motion: no-preference) {
 				transition: transform 0.15s ease;
@@ -729,7 +745,7 @@
 		margin-bottom: 0.65rem;
 
 		&::before {
-			transform: rotate(90deg);
+			transform: rotate(45deg);
 		}
 	}
 
@@ -991,7 +1007,7 @@
 	}
 
 	.row-mini-norows {
-		font-size: 0.72rem;
+		font-size: 0.75rem;
 		color: var(--studio-text-muted);
 		padding: 0.45rem 0.55rem;
 		background: color-mix(in oklab, var(--studio-text) 4%, transparent);
@@ -1412,7 +1428,7 @@
 	border-radius: 999px;
 	padding: 0.2rem 0.55rem;
 	font-family: var(--font-ui);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	line-height: 1.2;
 	cursor: pointer;
@@ -1473,7 +1489,7 @@
 		width: 100%;
 		min-height: 16rem;
 		font-family: ui-monospace, monospace;
-		font-size: 0.72rem;
+		font-size: 0.75rem;
 		border-radius: 0.25rem;
 		border: 1px solid var(--studio-border-strong);
 		outline: none;
@@ -1586,7 +1602,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
-		background: var(--color-input);
+		background: var(--studio-header-bg);
 		border: 1px solid var(--studio-border);
 		border-radius: 4px;
 		padding: 0.25rem 0.6rem;
@@ -1680,7 +1696,7 @@
 			border-radius: 4px;
 			border: 1px solid color-mix(in oklab, var(--studio-text) 25%, transparent);
 			background: color-mix(in oklab, var(--studio-text) 8%, transparent);
-			font-size: 0.72rem;
+			font-size: 0.75rem;
 			font-weight: 800;
 			letter-spacing: 0.04em;
 			color: var(--studio-text-secondary);
@@ -1795,7 +1811,7 @@
 	}
 
 	.stepper-count {
-		font-size: 0.72rem;
+		font-size: 0.75rem;
 		font-weight: 700;
 		color: inherit;
 		min-width: 1.15rem;
@@ -1809,7 +1825,7 @@
 	row-gap: 0.3rem;
 
 	.sub-label {
-		font-size: 0.69rem;
+		font-size: 0.75rem;
 		font-weight: 600;
 		color: color-mix(in oklab, currentColor 62%, transparent);
 	}
@@ -1843,7 +1859,7 @@
 	}
 
 	.chip-text {
-		font-size: 0.68rem;
+		font-size: 0.75rem;
 		font-weight: 700;
 		color: inherit;
 	}
@@ -1856,7 +1872,7 @@
 		cursor: pointer;
 		padding: 0.08rem 0.18rem;
 		border-radius: 0.2rem;
-		font-size: 0.68rem;
+		font-size: 0.75rem;
 		font-weight: 600;
 		line-height: 1;
 
@@ -1894,7 +1910,7 @@
 		@media (hover: hover) {
 			&:hover:not(:disabled) {
 				background: var(--color-interactive);
-				color: white;
+				color: var(--die-active-text, #ffffff);
 			}
 		}
 
@@ -1967,7 +1983,7 @@
 	}
 
 	.pip-editor-count {
-		font-size: 0.68rem;
+		font-size: 0.75rem;
 		color: color-mix(in oklab, currentColor 65%, transparent);
 		font-style: italic;
 	}
@@ -1981,7 +1997,7 @@
 }
 
 .editor-button-container {
-	--button-font-size: 0.66rem;
+	--button-font-size: 0.75rem;
 	width: 100%;
 	display: flex;
 	justify-content: center;
@@ -2085,7 +2101,7 @@
 }
 
 .editor-subtrait-badge {
-	font-size: 0.68rem;
+	font-size: 0.75rem;
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 	color: var(--color-label);
@@ -2157,7 +2173,7 @@
 }
 
 .editor-subgroup {
-	border: 2px solid var(--color-input);
+	border: 2px solid var(--studio-border);
 	padding: 1em;
 	border-radius: 0.25rem;
 	&.v-enter-active,
@@ -2298,7 +2314,7 @@
 
 .editor-button-delete-confirm {
 	--button-color: var(--color-primary);
-	color: white;
+	color: var(--destructive-foreground, #ffffff);
 	font-weight: 700;
 }
 
@@ -2357,7 +2373,7 @@
 			min-height: 1.75rem;
 			padding: 0.25rem 0.35rem;
 			font-family: var(--font-ui);
-			font-size: 0.72rem;
+			font-size: 0.75rem;
 			font-weight: 600;
 			background: transparent;
 			border: none;
@@ -2475,7 +2491,7 @@
 			}
 
 			.chip-label {
-				font-size: 0.65rem;
+				font-size: 0.75rem;
 				font-weight: 600;
 				color: var(--studio-text-secondary);
 
@@ -2503,7 +2519,7 @@
 			}
 
 			.chip-out-label {
-				font-size: 0.68rem;
+				font-size: 0.75rem;
 				font-weight: 700;
 				letter-spacing: 0.04em;
 			}
@@ -2665,10 +2681,10 @@
 	padding: 0.25rem;
 	list-style: none;
 	border-radius: 0.375rem;
-	border: 1px solid color-mix(in oklab, currentColor 26%, transparent);
-	background: var(--color-input);
-	color: white;
-	box-shadow: 0 0.625rem 1.5rem color-mix(in oklab, black 55%, transparent);
+	border: 1px solid var(--studio-border-strong);
+	background: var(--popover, var(--studio-bg));
+	color: var(--popover-foreground, var(--studio-text));
+	box-shadow: 0 0.625rem 1.5rem color-mix(in oklab, var(--text-main) 25%, transparent);
 }
 
 .font-picker-listbox[hidden] {
@@ -2717,8 +2733,8 @@
 }
 
 .font-picker-opt-tag {
-	font-size: 0.6875rem;
-	opacity: 0.65;
+	font-size: 0.75rem;
+	opacity: 0.75;
 	flex-shrink: 0;
 }
 
@@ -2775,8 +2791,8 @@
 }
 
 .external-font-host {
-	font-size: 0.6875rem;
-	opacity: 0.65;
+	font-size: 0.75rem;
+	opacity: 0.75;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -2829,7 +2845,7 @@
 }
 
 .editor-upload-error {
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	color: var(--studio-status-danger);
 	margin-top: 0.35rem;
 	line-height: 1.35;
@@ -2844,9 +2860,23 @@ dialog.trait-set-mini-dialog {
 	max-width: min(72rem, calc(100dvw - 2rem));
 	max-height: 92dvh;
 	padding: 0;
+	color-scheme: light;
+	--studio-bg: var(--card, #ffffff);
+	--studio-surface-input: var(--background, #ffffff);
+	--studio-header-bg: var(--muted, #f1f5f9);
+	--studio-text: var(--foreground, #0f172a);
+	--studio-text-secondary: #334155;
+	--studio-text-muted: #475569;
+	--studio-border: var(--border, rgba(15, 23, 42, 0.16));
+	--studio-border-strong: #64748b;
+	--studio-accent: #0369a1;
+	--studio-accent-strong: #0284c7;
+	--studio-accent-tint: #0369a1;
+	--studio-accent-text: #075985;
+	--studio-status-warn: #92400e;
+	--studio-status-danger: #b91c1c;
 	background: var(--studio-bg);
 	color: var(--studio-text);
-	color-scheme: dark;
 	border: 1px solid var(--studio-border);
 	border-radius: 0.625rem;
 	box-shadow: 0 20px 45px color-mix(in oklab, black 55%, transparent);
@@ -2905,10 +2935,10 @@ dialog.trait-set-mini-dialog {
 		flex: 0 0 auto;
 		width: 1.75rem;
 		height: 1.75rem;
-		border: 1px solid color-mix(in oklab, var(--color-interactive) 70%, white);
+		border: 1px solid color-mix(in oklab, var(--studio-accent) 45%, var(--studio-border));
 		border-radius: 0.375rem;
-		background: color-mix(in oklab, var(--color-interactive) 20%, transparent);
-		color: color-mix(in oklab, var(--color-interactive) 70%, white);
+		background: color-mix(in oklab, var(--studio-accent) 14%, transparent);
+		color: var(--studio-accent);
 		font-size: 0.82rem;
 	}
 
@@ -3108,7 +3138,7 @@ dialog.trait-set-mini-dialog {
 	.preview-mode-title,
 	.mini-save-title {
 		margin: 0;
-		font-size: 0.72rem;
+		font-size: 0.75rem;
 		font-weight: 800;
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
@@ -3131,7 +3161,7 @@ dialog.trait-set-mini-dialog {
 		color: var(--studio-text-secondary);
 		border-radius: 0.375rem;
 		padding: 0.25rem 0.55rem;
-		font-size: 0.74rem;
+		font-size: 0.75rem;
 		font-weight: 600;
 		cursor: pointer;
 
@@ -3162,7 +3192,7 @@ dialog.trait-set-mini-dialog {
 		color: var(--studio-text);
 		border-radius: 0.375rem;
 		padding: 0.25rem 0.55rem;
-		font-size: 0.74rem;
+		font-size: 0.75rem;
 		font-weight: 600;
 		cursor: pointer;
 
@@ -3230,7 +3260,7 @@ dialog.trait-set-mini-dialog {
 		min-width: 0;
 
 		.mini-field-label {
-			font-size: 0.68rem;
+			font-size: 0.75rem;
 			font-weight: 700;
 			text-transform: uppercase;
 			letter-spacing: 0.04em;
@@ -3334,7 +3364,7 @@ dialog.trait-set-mini-dialog {
 		color: var(--studio-text-secondary);
 		border-radius: 0.25rem;
 		padding: 0.32rem 0.5rem;
-		font-size: 0.74rem;
+		font-size: 0.75rem;
 		font-weight: 600;
 		cursor: pointer;
 		display: inline-flex;
@@ -3382,7 +3412,7 @@ dialog.trait-set-mini-dialog {
 	color: var(--text-muted);
 	cursor: pointer;
 	padding: 0 0.1rem;
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	line-height: 1;
 
 	@media (hover: hover) {
@@ -3644,7 +3674,7 @@ dialog.trait-set-mini-dialog {
 	border-radius: 0.25rem;
 	background: transparent;
 	color: inherit;
-	font-size: 0.6875rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	cursor: pointer;
 	opacity: 0.78;
@@ -3656,7 +3686,7 @@ dialog.trait-set-mini-dialog {
 
 .editor-dice-mode-btn.active {
 	background: var(--color-interactive);
-	color: white;
+	color: var(--die-active-text, #ffffff);
 	opacity: 1;
 }
 
@@ -3736,7 +3766,7 @@ dialog.trait-set-mini-dialog {
 	border-radius: 0.35rem;
 	color: color-mix(in oklab, currentColor 72%, transparent);
 	font-family: var(--font-ui);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	padding: 0.2rem 0.45rem;
 	cursor: pointer;
@@ -3842,4 +3872,24 @@ dialog.trait-set-mini-dialog {
 	font-size: 0.82rem;
 	line-height: 1.4;
 	color: var(--text-main);
+}
+
+@media screen {
+	:is([data-theme='dark'], .theme-dark, .dark) :is(.editor, dialog.trait-set-mini-dialog) {
+		color-scheme: dark;
+		--studio-bg: var(--card, #0f172a);
+		--studio-surface-input: var(--background, #0f172a);
+		--studio-header-bg: var(--muted, #1e293b);
+		--studio-text: var(--foreground, #f8fafc);
+		--studio-text-secondary: var(--text-secondary, #cbd5e1);
+		--studio-text-muted: var(--muted-foreground, #94a3b8);
+		--studio-border: var(--border, rgba(255, 255, 255, 0.14));
+		--studio-border-strong: var(--border-strong, #475569);
+		--studio-accent: #38bdf8;
+		--studio-accent-strong: #0284c7;
+		--studio-accent-tint: #7dd3fc;
+		--studio-accent-text: #e0f2fe;
+		--studio-status-warn: #fbbf24;
+		--studio-status-danger: #f87171;
+	}
 }

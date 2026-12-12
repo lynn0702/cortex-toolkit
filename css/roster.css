@@ -1,6 +1,6 @@
 .roster {
 	margin-inline: auto;
-	max-inline-size: 46rem;
+	max-inline-size: 72rem;
 	inline-size: 100%;
 	border-radius: 1rem;
 	transition: outline-color 0.15s ease;
@@ -22,6 +22,9 @@
    ============================================================ */
 
 .roster-button-container {
+	max-inline-size: 56rem;
+	inline-size: 100%;
+	margin-inline: auto;
 	background: var(--bg-surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: 0.875rem;
@@ -161,7 +164,7 @@
 		font-family: var(--font-ui);
 		font-weight: 700;
 		text-transform: uppercase;
-		font-size: 0.72rem;
+		font-size: 0.75rem;
 		letter-spacing: 0.04em;
 		color: var(--text-muted);
 	}
@@ -227,7 +230,8 @@
 	inline-size: 100%;
 	max-inline-size: 28rem;
 
-	& > i {
+	& > i,
+	& > svg {
 		position: absolute;
 		inset-inline-start: 0.85rem;
 		inset-block-start: 50%;
@@ -482,7 +486,7 @@
 
 .roster-starter-genre {
 	align-self: flex-start;
-	font-size: 0.68rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	padding: 0.12rem 0.45rem;
 	border-radius: 0.35rem;
@@ -612,9 +616,18 @@
 	list-style: none;
 	margin: 0;
 	padding: 0;
-	display: flex;
-	flex-direction: column;
-	row-gap: 1rem;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1rem;
+	align-items: stretch;
+
+	@media screen and (min-width: 44rem) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	@media screen and (min-width: 68rem) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
 }
 
 .roster-item {
@@ -624,6 +637,7 @@
 	column-gap: 1.25rem;
 	row-gap: 0.65rem;
 	align-items: start;
+	align-content: start;
 	background: var(--bg-surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: 0.875rem;
@@ -766,7 +780,7 @@
 	gap: 0.3rem;
 	padding: 0.15rem 0.45rem;
 	border-radius: 0.3rem;
-	font-size: 0.65rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
@@ -790,7 +804,7 @@
 }
 
 .roster-date {
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	text-transform: uppercase;
 	letter-spacing: 0.03em;
 	color: var(--text-muted);
@@ -1027,7 +1041,7 @@
 }
 
 .modal-import-date-suffix {
-	color: var(--die-active-text);
+	color: var(--color-primary);
 	font-weight: bold;
 }
 

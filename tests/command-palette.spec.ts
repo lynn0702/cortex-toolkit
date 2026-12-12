@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { createElement } from 'react';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { fireEvent, render } from '@testing-library/react';
 import axe from 'axe-core';
-import CommandPalette from '../js/command-palette.vue';
+import CommandPalette from '../src/components/CommandPalette.tsx';
 import type { Character } from '../js/model.ts';
 
 beforeAll(() => {
@@ -82,7 +83,10 @@ function sampleCharacter(): Character {
 }
 
 async function runAxeAudit(container: HTMLElement) {
-	document.body.appendChild(container);
+	const needsAttach = !container.isConnected;
+	if (needsAttach) {
+		document.body.appendChild(container);
+	}
 	try {
 		const results = await axe.run(container, {
 			rules: {
@@ -104,17 +108,17 @@ async function runAxeAudit(container: HTMLElement) {
 			expect.fail(`Axe Accessibility Violations Found:\n\n${summary}`);
 		}
 	} finally {
-		if (container.parentNode === document.body) {
+		if (needsAttach && container.parentNode === document.body) {
 			document.body.removeChild(container);
 		}
 	}
 }
 
 describe('CommandPalette', () => {
-	it('indexes traits, searches SFX prose, and filters by #tag', async () => {
+	it('indexes traits, searches SFX prose, and filters by #tag', () => {
 		const ch = sampleCharacter();
-		const wrapper = mount(CommandPalette, {
-			props: {
+		const { container, unmount } = render(
+			createElement(CommandPalette, {
 				open: true,
 				character: ch,
 				characters: [ch],
@@ -124,31 +128,36 @@ describe('CommandPalette', () => {
 				playerPoolCount: 0,
 				oppositionPoolCount: 0,
 				isDarkMode: false,
-			},
-		});
+			}),
+		);
 
-		const input = wrapper.find('#command-palette-input');
-		expect(input.exists()).toBe(true);
+		const input = container.querySelector('#command-palette-input') as HTMLInputElement | null;
+		expect(input).not.toBeNull();
+		if (!input) return;
 
 		// SFX prose search ("drafting")
-		await input.setValue('drafting');
-		const optionsAfterProse = wrapper.findAll('[role="option"]');
+		fireEvent.change(input, { target: { value: 'drafting' } });
+		const optionsAfterProse = container.querySelectorAll('[role="option"]');
 		expect(optionsAfterProse.length).toBeGreaterThanOrEqual(1);
-		expect(optionsAfterProse[0].text()).toContain('Measure Twice');
+		expect(optionsAfterProse[0].textContent).toContain('Measure Twice');
 
 		// #tag filtering ("#truth")
-		await input.setValue('#truth');
-		const optionsAfterTag = wrapper.findAll('[role="option"]');
+		fireEvent.change(input, { target: { value: '#truth' } });
+		const optionsAfterTag = container.querySelectorAll('[role="option"]');
 		expect(optionsAfterTag.length).toBe(1);
-		expect(optionsAfterTag[0].text()).toContain('Data');
+		expect(optionsAfterTag[0].textContent).toContain('Data');
 
-		wrapper.unmount();
+		unmount();
 	});
 
-	it('stages dice in Play mode with Enter, Shift+Enter, Alt+P, and Hinder d4', async () => {
+	it('stages dice in Play mode with Enter, Shift+Enter, Alt+P, and Hinder d4', () => {
 		const ch = sampleCharacter();
-		const wrapper = mount(CommandPalette, {
-			props: {
+		const onAddDie = vi.fn();
+		const onClose = vi.fn();
+		const onTogglePoolSide = vi.fn();
+
+		const { container, unmount } = render(
+			createElement(CommandPalette, {
 				open: true,
 				character: ch,
 				characters: [ch],
@@ -158,64 +167,82 @@ describe('CommandPalette', () => {
 				playerPoolCount: 0,
 				oppositionPoolCount: 0,
 				isDarkMode: false,
-			},
-		});
+				onAddDie,
+				onClose,
+				onTogglePoolSide,
+			}),
+		);
 
-		const input = wrapper.find('#command-palette-input');
+		const input = container.querySelector('#command-palette-input') as HTMLInputElement;
 
 		// Shift+Enter stages without closing
-		await input.setValue('Data');
-		await input.trigger('keydown', { key: 'Enter', shiftKey: true });
-		expect(wrapper.emitted('addDie')?.[0]?.[0]).toMatchObject({ size: 8, source: 'Data' });
-		expect(wrapper.emitted('close')).toBeFalsy();
+		fireEvent.change(input, { target: { value: 'Data' } });
+		fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+		expect(onAddDie.mock.calls[0]?.[0]).toMatchObject({ size: 8, source: 'Data' });
+		expect(onClose).not.toHaveBeenCalled();
 
 		// Alt+P emits togglePoolSide
-		await input.trigger('keydown', { key: 'p', altKey: true });
-		expect(wrapper.emitted('togglePoolSide')?.length).toBe(1);
+		fireEvent.keyDown(input, { key: 'p', altKey: true });
+		expect(onTogglePoolSide).toHaveBeenCalledTimes(1);
 
 		// Hinder SFX Enter stages d4 with ppDelta: 1 and closes
-		await input.setValue('Hinder');
-		await input.trigger('keydown', { key: 'Enter' });
-		expect(wrapper.emitted('addDie')?.[1]?.[0]).toMatchObject({
+		fireEvent.change(input, { target: { value: 'Hinder' } });
+		fireEvent.keyDown(input, { key: 'Enter' });
+		expect(onAddDie.mock.calls[1]?.[0]).toMatchObject({
 			size: 4,
 			source: 'Function Before Form (Hinder)',
 			ppDelta: 1,
 			ppCommitted: false,
 		});
-		expect(wrapper.emitted('close')?.length).toBe(1);
+		expect(onClose).toHaveBeenCalledTimes(1);
 
-		wrapper.unmount();
+		unmount();
 	});
 
 	it('selects traits in Edit mode and passes axe-core WCAG 2.2 AA with 0 violations', async () => {
 		const ch = sampleCharacter();
-		const wrapper = mount(CommandPalette, {
-			props: {
-				open: true,
-				character: ch,
-				characters: [ch],
-				mode: 'character',
-				submode: 'edit',
-				activePoolSide: 'player',
-				playerPoolCount: 0,
-				oppositionPoolCount: 0,
-				isDarkMode: false,
-			},
+		const onSelectElement = vi.fn();
+		const onClose = vi.fn();
+		const onExportCharacter = vi.fn();
+		const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
+			cb(0);
+			return 0;
 		});
 
-		const input = wrapper.find('#command-palette-input');
-		await input.setValue('Function Before Form');
-		await input.trigger('keydown', { key: 'Enter' });
-		expect(wrapper.emitted('selectElement')?.[0]?.[0]).toEqual(['trait', 1, 0]);
-		expect(wrapper.emitted('close')?.length).toBe(1);
+		try {
+			const { container, unmount } = render(
+				createElement(CommandPalette, {
+					open: true,
+					character: ch,
+					characters: [ch],
+					mode: 'character',
+					submode: 'edit',
+					activePoolSide: 'player',
+					playerPoolCount: 0,
+					oppositionPoolCount: 0,
+					isDarkMode: false,
+					onSelectElement,
+					onClose,
+					onExportCharacter,
+				}),
+			);
 
-		await input.setValue('');
-		await runAxeAudit(wrapper.element as HTMLElement);
+			const input = container.querySelector('#command-palette-input') as HTMLInputElement;
+			fireEvent.change(input, { target: { value: 'Function Before Form' } });
+			fireEvent.keyDown(input, { key: 'Enter' });
+			expect(onSelectElement.mock.calls[0]?.[0]).toEqual(['trait', 1, 0]);
+			expect(onClose).toHaveBeenCalledTimes(1);
 
-		await input.setValue('Export Character JSON');
-		await input.trigger('keydown', { key: 'Enter' });
-		expect(wrapper.emitted('exportCharacter')?.[0]?.[0]).toBe('char-1');
+			fireEvent.change(input, { target: { value: '' } });
+			await runAxeAudit(container.firstElementChild as HTMLElement);
 
-		wrapper.unmount();
+			fireEvent.change(input, { target: { value: 'Export Character JSON' } });
+			fireEvent.keyDown(input, { key: 'Enter' });
+			expect(onExportCharacter.mock.calls[0]?.[0]).toBe('char-1');
+
+			unmount();
+		} finally {
+			rafSpy.mockRestore();
+		}
 	});
 });

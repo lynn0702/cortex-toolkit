@@ -3952,6 +3952,29 @@ body:has(.character-sheet.submode-print) {
 	line-height: 1.1;
 }
 
+.character-sheet:not(.submode-print):not(.print-sheet)
+	.trait-set:is(.trait-set-header-top, .trait-set-header-bottom)
+	> .trait-set-header {
+	container-type: inline-size;
+	flex-wrap: wrap;
+	row-gap: 0.25rem;
+}
+
+.character-sheet:not(.submode-print):not(.print-sheet)
+	.trait-set:is(.trait-set-header-top, .trait-set-header-bottom)
+	> .trait-set-header
+	> .trait-set-header-inner {
+	flex: 1 1 auto;
+	min-width: min-content;
+	max-width: 100%;
+	white-space: normal;
+	overflow-wrap: normal;
+	word-break: normal;
+	font-size: clamp(0.75rem, 6.2cqi, var(--text-header));
+	letter-spacing: clamp(0.01em, 0.3cqi, 0.08em);
+	line-height: 1.1;
+}
+
 .character-sheet:is(.submode-print, .print-sheet) .trait-set-notes {
 	list-style: disc inside;
 	margin: 0;
@@ -4159,12 +4182,14 @@ body:has(.character-sheet.submode-print) {
 		flex: 0 0 auto;
 	}
 
-	.character-sheet:not(.submode-print) .classic-grid-sections > .sheet-columns > .trait-set {
+	.character-sheet:not(.submode-print) .classic-grid-sections > .columns.sheet-columns > .trait-set,
+	.character-sheet:not(.submode-print) .classic-grid-sections > .columns.sheet-columns.sheet-grid > .trait-set {
 		flex: 0 0 auto;
 		width: 100%;
 		max-width: 100%;
 		min-width: 0;
 		margin: 0;
+		align-self: stretch;
 	}
 
 	.character-sheet:not(.submode-print) .page-header > .page-header-inner.sheet-header-card,
@@ -4181,6 +4206,55 @@ body:has(.character-sheet.submode-print) {
 	}
 
 	.character-sheet:not(.submode-print) .trait-set-style-notes.trait-set-cols-2 .trait-notes-body {
+		column-count: 1;
+	}
+}
+
+@container sheet-canvas (max-width: 44rem) {
+	.classic-grid-sections {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		width: 100%;
+	}
+
+	.classic-grid-sections > .columns.sheet-columns,
+	.classic-grid-sections > .columns.sheet-columns.sheet-grid {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		width: 100%;
+		margin-top: 0;
+	}
+
+	.columns > * {
+		flex: 0 0 auto;
+	}
+
+	.classic-grid-sections > .columns.sheet-columns > .trait-set,
+	.classic-grid-sections > .columns.sheet-columns.sheet-grid > .trait-set {
+		flex: 0 0 auto;
+		width: 100%;
+		max-width: 100%;
+		min-width: 0;
+		margin: 0;
+		align-self: stretch;
+	}
+
+	.character-sheet .page-header > .page-header-inner.sheet-header-card,
+	.character-sheet .page-header > .page-header-inner.sheet-header-card:not(.has-portrait) {
+		grid-template-columns: 1fr;
+	}
+
+	.trait-list-cols-3 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.trait-set-style-labeled-fields .trait-labeled-fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.trait-set-style-notes.trait-set-cols-2 .trait-notes-body {
 		column-count: 1;
 	}
 }

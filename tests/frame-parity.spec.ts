@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
-import TraitSetBlock from '../js/trait-set-block.vue';
-import TraitSetFrame from '../js/trait-set-frame.vue';
+import { createElement } from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render } from '@testing-library/react';
+import TraitSetBlock from '../src/components/TraitSetBlock.tsx';
+import TraitSetFrame from '../src/components/TraitSetFrame.tsx';
 import type { Character } from '../js/model.ts';
 import {
 	resolveBorder,
@@ -31,32 +32,38 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 				],
 			};
 
-			const wrapper = mount(TraitSetBlock, {
-				props: { character: character as unknown as Character, traitSetID: 0, submode: 'play', editing: [] },
-			});
+			const { container, unmount } = render(
+				createElement(TraitSetBlock, {
+					character: character as unknown as Character,
+					traitSetID: 0,
+					submode: 'play',
+					editing: [],
+				}),
+			);
+			const root = container.firstElementChild as HTMLElement;
 
 			// Check framed suppression classes (disables box CSS border)
-			expect(wrapper.classes()).toContain('trait-set-framed');
-			expect(wrapper.classes()).toContain('trait-set-frame-block');
+			expect(root.classList.contains('trait-set-framed')).toBe(true);
+			expect(root.classList.contains('trait-set-frame-block')).toBe(true);
 
 			// Check TraitSetFrame component rendered
-			const frameSvg = wrapper.findComponent(TraitSetFrame);
-			expect(frameSvg.exists()).toBe(true);
-			expect(frameSvg.classes()).toContain('frame-block-svg');
-			expect(frameSvg.classes()).toContain('frame-color-strong');
+			const frameSvg = container.querySelector('svg.trait-set-frame-svg');
+			expect(frameSvg).not.toBeNull();
+			expect(frameSvg!.classList.contains('frame-block-svg')).toBe(true);
+			expect(frameSvg!.classList.contains('frame-color-strong')).toBe(true);
 
 			// Check perimeter path exists
-			const perimeter = frameSvg.find('.frame-perimeter-path');
-			expect(perimeter.exists()).toBe(true);
-			expect(perimeter.attributes('d')).toMatch(/^M \d+/);
+			const perimeter = frameSvg!.querySelector('.frame-perimeter-path');
+			expect(perimeter).not.toBeNull();
+			expect(perimeter!.getAttribute('d')).toMatch(/^M \d+/);
 
 			// Check vertical spine line exists for sidebar header mode
-			const spine = frameSvg.find('.frame-spine-path');
-			expect(spine.exists()).toBe(true);
-			const spineD = spine.attributes('d') || '';
+			const spine = frameSvg!.querySelector('.frame-spine-path');
+			expect(spine).not.toBeNull();
+			const spineD = spine!.getAttribute('d') || '';
 			expect(spineD).toMatch(/^M [\d.]+,1 L [\d.]+,/);
 
-			wrapper.unmount();
+			unmount();
 		});
 
 		it('renders horizontal spine line for top header mode', () => {
@@ -75,20 +82,25 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 				],
 			};
 
-			const wrapper = mount(TraitSetBlock, {
-				props: { character: character as unknown as Character, traitSetID: 0, submode: 'play', editing: [] },
-			});
+			const { container, unmount } = render(
+				createElement(TraitSetBlock, {
+					character: character as unknown as Character,
+					traitSetID: 0,
+					submode: 'play',
+					editing: [],
+				}),
+			);
 
-			const frameSvg = wrapper.findComponent(TraitSetFrame);
-			expect(frameSvg.exists()).toBe(true);
+			const frameSvg = container.querySelector('svg.trait-set-frame-svg');
+			expect(frameSvg).not.toBeNull();
 
-			const spine = frameSvg.find('.frame-spine-path');
-			expect(spine.exists()).toBe(true);
-			const spineD = spine.attributes('d') || '';
+			const spine = frameSvg!.querySelector('.frame-spine-path');
+			expect(spine).not.toBeNull();
+			const spineD = spine!.getAttribute('d') || '';
 			// Top spine is horizontal: M 1,{hh} L {w-1},{hh}
 			expect(spineD).toMatch(/^M 1,[\d.]+ L \d+,[\d.]+/);
 
-			wrapper.unmount();
+			unmount();
 		});
 
 		it('suppresses spine line when set has no header (empty name)', () => {
@@ -107,20 +119,25 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 				],
 			};
 
-			const wrapper = mount(TraitSetBlock, {
-				props: { character: character as unknown as Character, traitSetID: 0, submode: 'play', editing: [] },
-			});
+			const { container, unmount } = render(
+				createElement(TraitSetBlock, {
+					character: character as unknown as Character,
+					traitSetID: 0,
+					submode: 'play',
+					editing: [],
+				}),
+			);
 
 			// No header rendered
-			expect(wrapper.find('.trait-set-header').exists()).toBe(false);
+			expect(container.querySelector('.trait-set-header')).toBeNull();
 
-			const frameSvg = wrapper.findComponent(TraitSetFrame);
-			expect(frameSvg.exists()).toBe(true);
+			const frameSvg = container.querySelector('svg.trait-set-frame-svg');
+			expect(frameSvg).not.toBeNull();
 
 			// No spine line drawn
-			expect(frameSvg.find('.frame-spine-path').exists()).toBe(false);
+			expect(frameSvg!.querySelector('.frame-spine-path')).toBeNull();
 
-			wrapper.unmount();
+			unmount();
 		});
 
 		it('preserves custom set background tint in perimeter path fill', () => {
@@ -139,15 +156,20 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 				],
 			};
 
-			const wrapper = mount(TraitSetBlock, {
-				props: { character: character as unknown as Character, traitSetID: 0, submode: 'play', editing: [] },
-			});
+			const { container, unmount } = render(
+				createElement(TraitSetBlock, {
+					character: character as unknown as Character,
+					traitSetID: 0,
+					submode: 'play',
+					editing: [],
+				}),
+			);
 
-			const frameSvg = wrapper.findComponent(TraitSetFrame);
-			const perimeter = frameSvg.find('.frame-perimeter-path');
-			expect(perimeter.attributes('style')).toMatch(/fill:\s*(#e0f2fe|rgb\(224,\s*242,\s*254\))/);
+			const frameSvg = container.querySelector('svg.trait-set-frame-svg');
+			const perimeter = frameSvg!.querySelector('.frame-perimeter-path');
+			expect(perimeter!.getAttribute('style')).toMatch(/fill:\s*(#e0f2fe|rgb\(224,\s*242,\s*254\))/);
 
-			wrapper.unmount();
+			unmount();
 		});
 
 		it('renders non-squashed corner radius with live pixel dimensions', () => {
@@ -158,22 +180,23 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 				},
 			};
 
-			const wrapper = mount(TraitSetFrame, {
-				props: {
+			const { container, unmount } = render(
+				createElement(TraitSetFrame, {
 					traitSet,
 					width: 400,
 					height: 200,
 					headerWidth: 30.4,
 					hasHeader: true,
-				},
-			});
+				}),
+			);
 
-			expect(wrapper.attributes('viewBox')).toBe('0 0 400 200');
-			const d = wrapper.find('.frame-perimeter-path').attributes('d') || '';
+			const svgEl = container.firstElementChild as SVGSVGElement;
+			expect(svgEl.getAttribute('viewBox')).toBe('0 0 400 200');
+			const d = svgEl.querySelector('.frame-perimeter-path')?.getAttribute('d') || '';
 			// Corner radius 4 in 400x200 box: M 5,1 L 395,1 Q 399,1 399,5 ...
 			expect(d).toContain('M 5,1 L 395,1 Q 399,1 399,5');
 
-			wrapper.unmount();
+			unmount();
 		});
 	});
 
@@ -352,44 +375,49 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 				],
 			};
 
-			const wrapper = mount(TraitSetBlock, {
-				props: { character: character as unknown as Character, traitSetID: 0, submode: 'play', editing: [] },
-			});
+			const { container, unmount } = render(
+				createElement(TraitSetBlock, {
+					character: character as unknown as Character,
+					traitSetID: 0,
+					submode: 'play',
+					editing: [],
+				}),
+			);
 
-			expect(wrapper.find('.frame-block-svg').exists()).toBe(true);
-			expect(wrapper.find('.portrait.portrait-shape-round').exists()).toBe(true);
-			const listEl = wrapper.find('.trait-list');
-			expect(listEl.exists()).toBe(true);
+			expect(container.querySelector('.frame-block-svg')).not.toBeNull();
+			expect(container.querySelector('.portrait.portrait-shape-round')).not.toBeNull();
+			const listEl = container.querySelector('.trait-list');
+			expect(listEl).not.toBeNull();
 
-			const traitInner = listEl.find('.trait .trait-inner.trait-parts');
-			expect(traitInner.exists()).toBe(true);
+			const traitInner = listEl!.querySelector('.trait .trait-inner.trait-parts');
+			expect(traitInner).not.toBeNull();
 
 			// Container style has 2-column grid tracks
-			const innerStyle = traitInner.attributes('style') || '';
+			const innerStyle = traitInner!.getAttribute('style') || '';
 			expect(innerStyle).toContain('grid-template-columns:');
 
 			// Rating cell: col 1 / span 1, row 1 / span 1
-			const ratingPart = traitInner.find('.trait-part-rating');
-			expect(ratingPart.exists()).toBe(true);
-			const ratingStyle = ratingPart.attributes('style') || '';
+			const ratingPart = traitInner!.querySelector('.trait-part-rating');
+			expect(ratingPart).not.toBeNull();
+			const ratingStyle = ratingPart!.getAttribute('style') || '';
 			expect(ratingStyle).toContain('grid-column: 1 / span 1');
 			expect(ratingStyle).toContain('grid-row: 1 / span 1');
 
 			// Name cell: col 2 / span 1, row 1 / span 1
-			const namePart = traitInner.find('.trait-part-name');
-			expect(namePart.exists()).toBe(true);
-			const nameStyle = namePart.attributes('style') || '';
+			const namePart = traitInner!.querySelector('.trait-part-name');
+			expect(namePart).not.toBeNull();
+			const nameStyle = namePart!.getAttribute('style') || '';
 			expect(nameStyle).toContain('grid-column: 2 / span 1');
 			expect(nameStyle).toContain('grid-row: 1 / span 1');
 
 			// Block cell: col 1 / span 2, row 2 / span 1
-			const blockPart = traitInner.find('.trait-part-block');
-			expect(blockPart.exists()).toBe(true);
-			const blockStyle = blockPart.attributes('style') || '';
+			const blockPart = traitInner!.querySelector('.trait-part-block');
+			expect(blockPart).not.toBeNull();
+			const blockStyle = blockPart!.getAttribute('style') || '';
 			expect(blockStyle).toContain('grid-column: 1 / span 2');
 			expect(blockStyle).toContain('grid-row: 2 / span 1');
 
-			wrapper.unmount();
+			unmount();
 		});
 
 		it('Item 3: spreads multi-die ring trait and set-level Dice across ring arc without duplicating list distinctions', async () => {
@@ -397,33 +425,33 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 			const character = structuredClone(raw) as unknown as Character;
 
 			// Set 0 (The Architect): set-level Dice [10, 10, 10] spreads into 3 ring die nodes without repeated Boss Die labels
-			const archWrapper = mount(TraitSetBlock, {
-				props: { character, traitSetID: 0, submode: 'edit', editing: [] },
-			});
-			const ringTraits = archWrapper.findAll('.ring-trait');
+			const archRender = render(
+				createElement(TraitSetBlock, { character, traitSetID: 0, submode: 'edit', editing: [] }),
+			);
+			const ringTraits = Array.from(archRender.container.querySelectorAll('.ring-trait'));
 			expect(ringTraits).toHaveLength(3);
-			expect(archWrapper.findAll('.ring-trait-name')).toHaveLength(0);
-			expect(archWrapper.findAll('.ring-trait-inner').map((el) => el.attributes('aria-label'))).toEqual([
-				'Stage d10 Boss Die',
-				'Stage d10 Boss Die',
-				'Stage d10 Boss Die',
-			]);
-			const ringAngles = ringTraits.map((t) => t.attributes('style') || '');
+			expect(archRender.container.querySelectorAll('.ring-trait-name')).toHaveLength(0);
+			expect(
+				Array.from(archRender.container.querySelectorAll('.ring-trait-inner')).map((el) =>
+					el.getAttribute('aria-label'),
+				),
+			).toEqual(['Stage d10 Boss Die', 'Stage d10 Boss Die', 'Stage d10 Boss Die']);
+			const ringAngles = ringTraits.map((t) => t.getAttribute('style') || '');
 			expect(new Set(ringAngles).size).toBe(3);
-			archWrapper.unmount();
+			archRender.unmount();
 
 			// Set 1 (Architect Distinctions): 3 list traits
-			const distWrapper = mount(TraitSetBlock, {
-				props: { character, traitSetID: 1, submode: 'edit', editing: [] },
-			});
-			const listEl = distWrapper.findComponent({ name: 'TraitSetList' });
-			expect(listEl.exists()).toBe(true);
-			const listTraits = listEl.findAll('.trait');
-			const listNames = listTraits.map((t) => t.find('.trait-name').text().trim());
+			const distRender = render(
+				createElement(TraitSetBlock, { character, traitSetID: 1, submode: 'edit', editing: [] }),
+			);
+			const listEl = distRender.container.querySelector('.trait-list');
+			expect(listEl).not.toBeNull();
+			const listTraits = Array.from(listEl!.querySelectorAll('.trait'));
+			const listNames = listTraits.map((t) => (t.querySelector('.trait-name')?.textContent || '').trim());
 			expect(listNames).toContain('Function Before Form');
 			expect(listNames).toContain('Less is More');
 			expect(listNames).toContain('All My Darlings are Dead');
-			distWrapper.unmount();
+			distRender.unmount();
 
 			// Multi-die TRAIT on a ring also spreads all of its dice across the arc without repeating labels
 			const multiDieTraitChar = structuredClone(raw) as unknown as Character;
@@ -438,48 +466,47 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 					view: { ring: true, noun: 'Boss Die' },
 				},
 			];
-			const traitRingWrapper = mount(TraitSetBlock, {
-				props: { character: multiDieTraitChar, traitSetID: 0, submode: 'edit', editing: [] },
-			});
-			const spreadTraits = traitRingWrapper.findAll('.ring-trait');
+			const onSelectElement = vi.fn();
+			const traitRingRender = render(
+				createElement(TraitSetBlock, {
+					character: multiDieTraitChar,
+					traitSetID: 0,
+					submode: 'edit',
+					editing: [],
+					onSelectElement,
+				}),
+			);
+			const spreadTraits = Array.from(traitRingRender.container.querySelectorAll('.ring-trait'));
 			expect(spreadTraits).toHaveLength(3);
-			expect(traitRingWrapper.findAll('.ring-trait-name')).toHaveLength(0);
-			expect(traitRingWrapper.findAll('.ring-trait-inner').map((el) => el.attributes('aria-label'))).toEqual([
-				'Stage d10 Boss Die',
-				'Stage d10 Boss Die',
-				'Stage d10 Boss Die',
-			]);
-			const spreadStyles = spreadTraits.map((t) => t.attributes('style') || '');
+			expect(traitRingRender.container.querySelectorAll('.ring-trait-name')).toHaveLength(0);
+			expect(
+				Array.from(traitRingRender.container.querySelectorAll('.ring-trait-inner')).map((el) =>
+					el.getAttribute('aria-label'),
+				),
+			).toEqual(['Stage d10 Boss Die', 'Stage d10 Boss Die', 'Stage d10 Boss Die']);
+			const spreadStyles = spreadTraits.map((t) => t.getAttribute('style') || '');
 			expect(new Set(spreadStyles).size).toBe(3);
 			// Clicking any spread die selects the underlying Boss Die trait (index 0)
-			await spreadTraits[1].find('.ring-trait-inner').trigger('click');
-			const emitted = traitRingWrapper.emitted('selectElement');
-			expect(emitted).toBeTruthy();
-			expect(emitted![0][0]).toEqual(['trait', 0, 0]);
-			traitRingWrapper.unmount();
+			fireEvent.click(spreadTraits[1].querySelector('.ring-trait-inner') as HTMLElement);
+			expect(onSelectElement).toHaveBeenCalled();
+			expect(onSelectElement.mock.calls[0][0]).toEqual(['trait', 0, 0]);
+			traitRingRender.unmount();
 
 			// Multi-trait ring still renders all individual trait names
 			const { VANGUARD_FRAME_SHOWCASE } = await import('../js/showcase-templates.ts');
 			const vanguardChar = structuredClone(VANGUARD_FRAME_SHOWCASE.character);
-			const vanguardWrapper = mount(TraitSetBlock, {
-				props: { character: vanguardChar, traitSetID: 0, submode: 'edit', editing: [] },
-			});
-			expect(vanguardWrapper.findAll('.ring-trait-name').map((n) => n.text())).toEqual([
-				'Agility',
-				'Awareness',
-				'Brawn',
-				'Coordination',
-				'Intellect',
-				'Will',
-			]);
-			vanguardWrapper.unmount();
+			const vanguardRender = render(
+				createElement(TraitSetBlock, { character: vanguardChar, traitSetID: 0, submode: 'edit', editing: [] }),
+			);
+			expect(
+				Array.from(vanguardRender.container.querySelectorAll('.ring-trait-name')).map((n) => n.textContent),
+			).toEqual(['Agility', 'Awareness', 'Brawn', 'Coordination', 'Intellect', 'Will']);
+			vanguardRender.unmount();
 
 			// Ring editor no longer exposes a manual Hide Ring Labels toggle
-			const { default: TraitSetEditor } = await import('../js/trait-set-editor.vue');
-			const ringEditor = mount(TraitSetEditor, {
-				props: { character, traitSetID: 0 },
-			});
-			expect(ringEditor.text()).not.toContain('Hide Ring Labels');
+			const { default: TraitSetEditor } = await import('../src/components/TraitSetEditor.tsx');
+			const ringEditor = render(createElement(TraitSetEditor, { character, traitSetID: 0 }));
+			expect(ringEditor.container.textContent).not.toContain('Hide Ring Labels');
 			ringEditor.unmount();
 		});
 
@@ -488,29 +515,29 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 			const character = structuredClone(raw) as unknown as Character;
 
 			// Architect: set 0 (has image + name) -> renders leader line
-			const archWrapper = mount(TraitSetBlock, {
-				props: { character, traitSetID: 0, submode: 'edit', editing: [] },
-			});
-			const archLeader = archWrapper.find('.portrait-leader-line');
-			expect(archLeader.exists()).toBe(false);
-			archWrapper.unmount();
+			const archRender = render(
+				createElement(TraitSetBlock, { character, traitSetID: 0, submode: 'edit', editing: [] }),
+			);
+			const archLeader = archRender.container.querySelector('.portrait-leader-line');
+			expect(archLeader).toBeNull();
+			archRender.unmount();
 
 			// Dreamer: set 3 (has image + name) -> renders leader line
-			const dreamerWrapper = mount(TraitSetBlock, {
-				props: { character, traitSetID: 3, submode: 'edit', editing: [] },
-			});
-			const dreamerLeader = dreamerWrapper.find('.portrait-leader-line');
-			expect(dreamerLeader.exists()).toBe(false);
-			dreamerWrapper.unmount();
+			const dreamerRender = render(
+				createElement(TraitSetBlock, { character, traitSetID: 3, submode: 'edit', editing: [] }),
+			);
+			const dreamerLeader = dreamerRender.container.querySelector('.portrait-leader-line');
+			expect(dreamerLeader).toBeNull();
+			dreamerRender.unmount();
 
 			// Vanguard: set 0 (no image) -> renders no leader line
 			const { VANGUARD_FRAME_SHOWCASE } = await import('../js/showcase-templates.ts');
 			const vanguardChar = structuredClone(VANGUARD_FRAME_SHOWCASE.character);
-			const vanguardWrapper = mount(TraitSetBlock, {
-				props: { character: vanguardChar, traitSetID: 0, submode: 'edit', editing: [] },
-			});
-			expect(vanguardWrapper.find('.portrait-leader-line').exists()).toBe(false);
-			vanguardWrapper.unmount();
+			const vanguardRender = render(
+				createElement(TraitSetBlock, { character: vanguardChar, traitSetID: 0, submode: 'edit', editing: [] }),
+			);
+			expect(vanguardRender.container.querySelector('.portrait-leader-line')).toBeNull();
+			vanguardRender.unmount();
 		});
 
 		it('Item 6: verifies The Dreamer & the Architect composition across all 4 sets', async () => {
@@ -518,65 +545,72 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 			const character = structuredClone(raw) as unknown as Character;
 
 			// 1. Architect (set 0)
-			const archWrapper = mount(TraitSetBlock, {
-				props: { character: character as unknown as Character, traitSetID: 0, submode: 'play', editing: [] },
-			});
-			expect(archWrapper.find('.portrait-circle').exists()).toBe(true);
-			expect(archWrapper.find('.portrait-leader-line').exists()).toBe(false);
-			const ringTraits = archWrapper.findAll('.ring-trait');
+			const archRender = render(
+				createElement(TraitSetBlock, {
+					character: character as unknown as Character,
+					traitSetID: 0,
+					submode: 'play',
+					editing: [],
+				}),
+			);
+			expect(archRender.container.querySelector('.portrait-circle')).not.toBeNull();
+			expect(archRender.container.querySelector('.portrait-leader-line')).toBeNull();
+			const ringTraits = archRender.container.querySelectorAll('.ring-trait');
 			expect(ringTraits).toHaveLength(3);
-			archWrapper.unmount();
+			archRender.unmount();
 
 			// 2. Architect Distinctions (set 1)
-			const archDistWrapper = mount(TraitSetBlock, {
-				props: { character, traitSetID: 1, submode: 'play', editing: [] },
-			});
-			const archList = archDistWrapper.findComponent({ name: 'TraitSetList' });
-			expect(archList.exists()).toBe(true);
-			const archItems = archList.findAll('.trait');
+			const archDistRender = render(
+				createElement(TraitSetBlock, { character, traitSetID: 1, submode: 'play', editing: [] }),
+			);
+			const archList = archDistRender.container.querySelector('.trait-list');
+			expect(archList).not.toBeNull();
+			const archItems = Array.from(archList!.querySelectorAll('.trait'));
 			expect(archItems).toHaveLength(3);
 			for (const item of archItems) {
-				expect(item.find('.pip').exists()).toBe(false);
+				expect(item.querySelector('.pip')).toBeNull();
 			}
-			archDistWrapper.unmount();
+			archDistRender.unmount();
 
 			// 3. Values (set 2)
-			const valuesWrapper = mount(TraitSetBlock, {
-				props: { character, traitSetID: 2, submode: 'play', editing: [] },
-			});
-			const valuesList = valuesWrapper.findComponent({ name: 'TraitSetList' });
-			expect(valuesList.exists()).toBe(true);
-			const valItems = valuesList.findAll('.trait');
+			const valuesRender = render(
+				createElement(TraitSetBlock, { character, traitSetID: 2, submode: 'play', editing: [] }),
+			);
+			const valuesList = valuesRender.container.querySelector('.trait-list');
+			expect(valuesList).not.toBeNull();
+			const valItems = Array.from(valuesList!.querySelectorAll('.trait'));
 			expect(valItems).toHaveLength(3);
-			const valNames = valItems.map((v) => v.find('.trait-name').text().trim());
+			const valNames = valItems.map((v) => (v.querySelector('.trait-name')?.textContent || '').trim());
 			expect(valNames).toEqual(['Data', 'Design', 'Service']);
-			expect(valItems[0].find('.trait-description').text()).toContain('belongs to the people, not the builders');
-			expect(valItems[0].find('.pip').exists()).toBe(false);
-			valuesWrapper.unmount();
+			expect(valItems[0].querySelector('.trait-description')?.textContent).toContain(
+				'belongs to the people, not the builders',
+			);
+			expect(valItems[0].querySelector('.pip')).toBeNull();
+			valuesRender.unmount();
 
 			// 4. Dreamer (set 3): distinctions on left, portrait on right
-			const dreamerWrapper = mount(TraitSetBlock, {
-				props: { character, traitSetID: 3, submode: 'play', editing: [] },
-			});
-			expect(dreamerWrapper.find('.trait-set').classes()).toContain('portrait-pos-right');
-			expect(dreamerWrapper.find('.portrait-circle').exists()).toBe(true);
-			expect(dreamerWrapper.find('.portrait-leader-line').exists()).toBe(false);
-			const dreamerList = dreamerWrapper.findComponent({ name: 'TraitSetList' });
-			expect(dreamerList.exists()).toBe(true);
-			const dreamerItems = dreamerList.findAll('.trait');
+			const dreamerRender = render(
+				createElement(TraitSetBlock, { character, traitSetID: 3, submode: 'play', editing: [] }),
+			);
+			expect(dreamerRender.container.querySelector('.trait-set')?.classList.contains('portrait-pos-right')).toBe(true);
+			expect(dreamerRender.container.querySelector('.portrait-circle')).not.toBeNull();
+			expect(dreamerRender.container.querySelector('.portrait-leader-line')).toBeNull();
+			const dreamerList = dreamerRender.container.querySelector('.trait-list');
+			expect(dreamerList).not.toBeNull();
+			const dreamerItems = Array.from(dreamerList!.querySelectorAll('.trait'));
 			expect(dreamerItems).toHaveLength(3);
-			const dreamerNames = dreamerItems.map((v) => v.find('.trait-name').text().trim());
+			const dreamerNames = dreamerItems.map((v) => (v.querySelector('.trait-name')?.textContent || '').trim());
 			expect(dreamerNames).toEqual(['Beauty is all around us', "I'll have another slice", "Darling, let's have tea"]);
-			expect(dreamerItems[0].find('.pip').exists()).toBe(false);
-			expect(dreamerItems[1].find('.pip').exists()).toBe(false);
-			expect(dreamerItems[2].find('.pip').exists()).toBe(false);
-			dreamerWrapper.unmount();
+			expect(dreamerItems[0].querySelector('.pip')).toBeNull();
+			expect(dreamerItems[1].querySelector('.pip')).toBeNull();
+			expect(dreamerItems[2].querySelector('.pip')).toBeNull();
+			dreamerRender.unmount();
 
 			// 5. Dreamer in edit mode does not duplicate "+ Distinction" in ring-actions
-			const dreamerEdit = mount(TraitSetBlock, {
-				props: { character, traitSetID: 3, submode: 'edit', editing: [] },
-			});
-			expect(dreamerEdit.find('.ring-actions').exists()).toBe(false);
+			const dreamerEdit = render(
+				createElement(TraitSetBlock, { character, traitSetID: 3, submode: 'edit', editing: [] }),
+			);
+			expect(dreamerEdit.container.querySelector('.ring-actions')).toBeNull();
 			dreamerEdit.unmount();
 		});
 
@@ -592,15 +626,15 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 			const raw = (await import('../data/templates/Dreamer_Architect.character.curio.json')).default;
 			const character = structuredClone(raw) as unknown as Character;
 			for (const traitSetID of [0, 3]) {
-				const wrapper = mount(TraitSetBlock, {
-					props: { character, traitSetID, submode: 'play', editing: [] },
-				});
-				const numerals = wrapper.findAll('svg.diecon .diecon-numeral');
+				const { container, unmount } = render(
+					createElement(TraitSetBlock, { character, traitSetID, submode: 'play', editing: [] }),
+				);
+				const numerals = Array.from(container.querySelectorAll('svg.diecon .diecon-numeral'));
 				expect(numerals.length).toBeGreaterThan(0);
 				for (const numEl of numerals) {
-					expect(numEl.attributes('stroke')).toBe('none');
+					expect(numEl.getAttribute('stroke')).toBe('none');
 				}
-				wrapper.unmount();
+				unmount();
 			}
 		});
 
@@ -648,32 +682,47 @@ describe('Step 1: Frame Chrome & Ring Parity Suite', () => {
 					},
 				],
 			};
-			const orthoWrap = mount(TraitSetBlock, {
-				props: { character: orthoChar as unknown as Character, traitSetID: 0, submode: 'play', editing: [] },
-			});
-			expect(orthoWrap.find('.frame-block-svg').exists()).toBe(true);
-			expect(orthoWrap.find('.portrait.portrait-shape-round').exists()).toBe(true);
-			expect(orthoWrap.find('.ring-grid').exists()).toBe(true);
-			expect(orthoWrap.findAll('.ring-trait')).toHaveLength(3);
-			expect(orthoWrap.find('.trait-set-header-dice').exists()).toBe(false);
-			orthoWrap.unmount();
+			const orthoRender = render(
+				createElement(TraitSetBlock, {
+					character: orthoChar as unknown as Character,
+					traitSetID: 0,
+					submode: 'play',
+					editing: [],
+				}),
+			);
+			expect(orthoRender.container.querySelector('.frame-block-svg')).not.toBeNull();
+			expect(orthoRender.container.querySelector('.portrait.portrait-shape-round')).not.toBeNull();
+			expect(orthoRender.container.querySelector('.ring-grid')).not.toBeNull();
+			expect(orthoRender.container.querySelectorAll('.ring-trait')).toHaveLength(3);
+			expect(orthoRender.container.querySelector('.trait-set-header-dice')).toBeNull();
+			orthoRender.unmount();
 
 			// 4. When Trait Array = none on a set-level Dice set, dice render in header (and body when header=none)
 			orthoChar.traitSets[0].view.frame.array = 'none';
-			const hdrDiceWrap = mount(TraitSetBlock, {
-				props: { character: orthoChar as unknown as Character, traitSetID: 0, submode: 'play', editing: [] },
-			});
-			expect(hdrDiceWrap.find('.portrait.portrait-shape-round').exists()).toBe(true);
-			expect(hdrDiceWrap.find('.ring-grid').exists()).toBe(false);
-			expect(hdrDiceWrap.findAll('.trait-set-header-dice .diecon-wrapper')).toHaveLength(3);
-			hdrDiceWrap.unmount();
+			const hdrDiceRender = render(
+				createElement(TraitSetBlock, {
+					character: orthoChar as unknown as Character,
+					traitSetID: 0,
+					submode: 'play',
+					editing: [],
+				}),
+			);
+			expect(hdrDiceRender.container.querySelector('.portrait.portrait-shape-round')).not.toBeNull();
+			expect(hdrDiceRender.container.querySelector('.ring-grid')).toBeNull();
+			expect(hdrDiceRender.container.querySelectorAll('.trait-set-header-dice .diecon-wrapper')).toHaveLength(3);
+			hdrDiceRender.unmount();
 
 			orthoChar.traitSets[0].view.header = 'none';
-			const bodyDiceWrap = mount(TraitSetBlock, {
-				props: { character: orthoChar as unknown as Character, traitSetID: 0, submode: 'play', editing: [] },
-			});
-			expect(bodyDiceWrap.findAll('.trait-set-body-dice .diecon-wrapper')).toHaveLength(3);
-			bodyDiceWrap.unmount();
+			const bodyDiceRender = render(
+				createElement(TraitSetBlock, {
+					character: orthoChar as unknown as Character,
+					traitSetID: 0,
+					submode: 'play',
+					editing: [],
+				}),
+			);
+			expect(bodyDiceRender.container.querySelectorAll('.trait-set-body-dice .diecon-wrapper')).toHaveLength(3);
+			bodyDiceRender.unmount();
 		});
 	});
 });

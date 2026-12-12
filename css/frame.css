@@ -28,7 +28,7 @@
 	--bg-surface-elevated: var(--paper-surface-elevated);
 	--bg-surface-muted: var(--paper-surface-muted);
 	--bg-surface-hover: var(--paper-surface-hover);
-	--bg-sticky-glass: rgba(248, 250, 252, 0.92);
+	--bg-sticky-glass: #f8fafc;
 	--text-main: var(--paper-text-main);
 	--text-secondary: var(--paper-text-secondary);
 	--text-muted: var(--paper-text-muted);
@@ -63,7 +63,7 @@
 		--bg-surface-elevated: #1e293b; /* Elevated inputs, chips, and headers */
 		--bg-surface-muted: #0f172a; /* Recessed wells / empty tracks */
 		--bg-surface-hover: #26354d;
-		--bg-sticky-glass: rgba(15, 23, 42, 0.92);
+		--bg-sticky-glass: #0f172a;
 		--text-main: #f1f5f9; /* Crisp off-white (no harsh #fff halation) */
 		--text-secondary: #cbd5e1;
 		--text-muted: #94a3b8;
@@ -111,7 +111,6 @@
 	border-style: solid;
 	border-color: var(--border-subtle, var(--color-separator));
 	background: var(--bg-sticky-glass);
-	backdrop-filter: blur(0.5rem);
 	box-shadow: 0 0 0.125rem color-mix(in oklab, var(--paper-text-main) 10%, transparent);
 	color: var(--text-main);
 	& > * {
@@ -205,6 +204,28 @@
 	.nav-label {
 		@media screen and (max-width: 48rem) {
 			display: none;
+		}
+	}
+}
+
+@media screen {
+	:is([data-theme='dark'], .theme-dark) {
+		.nav-mode li {
+			color: var(--text-main);
+		}
+
+		.nav-mode .nav-icon {
+			color: color-mix(in oklab, var(--color-primary) 55%, white);
+		}
+
+		.mobile-sheet-trigger {
+			background: var(--bg-surface-elevated);
+			color: var(--text-main);
+			border-color: var(--border-strong);
+		}
+
+		.mobile-sheet-trigger-name {
+			color: var(--text-main);
 		}
 	}
 }

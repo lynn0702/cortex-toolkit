@@ -1,8 +1,8 @@
+import { createElement } from 'react';
 import { describe, it, expect } from 'vitest';
-import { reactive } from 'vue';
-import { mount } from '@vue/test-utils';
+import { render } from '@testing-library/react';
 import axe from 'axe-core';
-import TraitSetBlock from '../js/trait-set-block.vue';
+import TraitSetBlock from '../src/components/TraitSetBlock.tsx';
 import { materializeCharacter } from '../js/layered-materialize.ts';
 import type { Character, TraitSet } from '../js/model.ts';
 import kitchenSinkRaw from '../data/templates/kitchen-sink.template.curio.json';
@@ -11,7 +11,7 @@ import alienUsRaw from '../data/templates/alien-us.template.curio.json';
 import solarpunkCitizenRaw from '../data/templates/solarpunk-citizen.template.curio.json';
 
 function materializeTemplateChar(raw: { character: Record<string, unknown> }): Character {
-	return reactive(materializeCharacter(raw.character) as unknown as Character) as Character;
+	return materializeCharacter(raw.character) as unknown as Character;
 }
 
 function findSetIndex(character: Character, predicate: (set: TraitSet) => boolean): number {
@@ -19,7 +19,10 @@ function findSetIndex(character: Character, predicate: (set: TraitSet) => boolea
 }
 
 async function runAxeAudit(container: HTMLElement) {
-	document.body.appendChild(container);
+	const needsAttach = !container.isConnected;
+	if (needsAttach) {
+		document.body.appendChild(container);
+	}
 	try {
 		const results = await axe.run(container, {
 			rules: {
@@ -41,7 +44,7 @@ async function runAxeAudit(container: HTMLElement) {
 			expect.fail(`Axe Violations:\n\n${summary}`);
 		}
 	} finally {
-		if (container.parentNode === document.body) {
+		if (needsAttach && container.parentNode === document.body) {
 			document.body.removeChild(container);
 		}
 	}
@@ -53,37 +56,37 @@ describe('subtrait-columns layout, connectors & print parity', () => {
 		const s = findSetIndex(character, (set) => set.id === 'ks-subtrait-columns');
 		expect(s).toBeGreaterThanOrEqual(0);
 
-		const wrapper = mount(TraitSetBlock, {
-			props: { character, traitSetID: s, submode: 'play', editing: [], printBlank: false },
-		});
+		const { container, unmount } = render(
+			createElement(TraitSetBlock, { character, traitSetID: s, submode: 'play', editing: [], printBlank: false }),
+		);
 
-		const headChildren = wrapper.findAll('.branch-head > span');
-		expect(headChildren.map((el) => el.attributes('class'))).toEqual([
+		const headChildren = Array.from(container.querySelectorAll('.branch-head > span'));
+		expect(headChildren.map((el) => el.getAttribute('class'))).toEqual([
 			'branch-head-col',
 			'branch-head-gutter',
 			'branch-head-col',
 		]);
 
-		const rows = wrapper.findAll('.branch-row');
+		const rows = Array.from(container.querySelectorAll('.branch-row'));
 		expect(rows.length).toBe(3);
 
 		// Engineering: 2 subtraits -> multi
-		expect(rows[0].find('.branch-link').classes()).toContain('branch-conn-multi');
-		expect(rows[0].find('.branch-side').classes()).toContain('branch-side-multi');
-		expect(rows[0].findAll('.branch-slot-conn').length).toBe(2);
+		expect(rows[0].querySelector('.branch-link')?.classList.contains('branch-conn-multi')).toBe(true);
+		expect(rows[0].querySelector('.branch-side')?.classList.contains('branch-side-multi')).toBe(true);
+		expect(rows[0].querySelectorAll('.branch-slot-conn').length).toBe(2);
 
 		// Navigation: 1 subtrait -> single
-		expect(rows[1].find('.branch-link').classes()).toContain('branch-conn-single');
-		expect(rows[1].find('.branch-side').classes()).toContain('branch-side-single');
-		expect(rows[1].findAll('.branch-slot-conn').length).toBe(1);
+		expect(rows[1].querySelector('.branch-link')?.classList.contains('branch-conn-single')).toBe(true);
+		expect(rows[1].querySelector('.branch-side')?.classList.contains('branch-side-single')).toBe(true);
+		expect(rows[1].querySelectorAll('.branch-slot-conn').length).toBe(1);
 
 		// Diplomacy: 0 subtraits -> none
-		expect(rows[2].find('.branch-link').classes()).toContain('branch-conn-none');
-		expect(rows[2].find('.branch-side').classes()).toContain('branch-side-none');
-		expect(rows[2].findAll('.branch-slot-conn').length).toBe(0);
+		expect(rows[2].querySelector('.branch-link')?.classList.contains('branch-conn-none')).toBe(true);
+		expect(rows[2].querySelector('.branch-side')?.classList.contains('branch-side-none')).toBe(true);
+		expect(rows[2].querySelectorAll('.branch-slot-conn').length).toBe(0);
 
-		await runAxeAudit(wrapper.element as HTMLElement);
-		wrapper.unmount();
+		await runAxeAudit(container.firstElementChild as HTMLElement);
+		unmount();
 	});
 
 	it('renders .branch-slot-blank with conn-none in print mode and preserves fixed names on printBlank', () => {
@@ -95,36 +98,38 @@ describe('subtrait-columns layout, connectors & print parity', () => {
 		expect(flyTrait).toBeDefined();
 		flyTrait!.traits = [{ name: 'Roc', rating: { type: 'Die', value: [8], range: [8, 10, 12] } }];
 
-		const printFilled = mount(TraitSetBlock, {
-			props: { character, traitSetID: s, submode: 'print', editing: [], printBlank: false },
-		});
+		const printFilled = render(
+			createElement(TraitSetBlock, { character, traitSetID: s, submode: 'print', editing: [], printBlank: false }),
+		);
 
-		expect(printFilled.find('.trait-subtrait-columns').classes()).not.toContain('branch-fixed-names');
-		const filledRows = printFilled.findAll('.branch-row');
-		const craftRow = filledRows.find((r) => r.text().includes('Craft'));
-		const flyRow = filledRows.find((r) => r.text().includes('Fly'));
+		expect(
+			printFilled.container.querySelector('.trait-subtrait-columns')?.classList.contains('branch-fixed-names'),
+		).toBe(false);
+		const filledRows = Array.from(printFilled.container.querySelectorAll('.branch-row'));
+		const craftRow = filledRows.find((r) => (r.textContent || '').includes('Craft'));
+		const flyRow = filledRows.find((r) => (r.textContent || '').includes('Fly'));
 		expect(craftRow).toBeDefined();
 		expect(flyRow).toBeDefined();
 
-		expect(craftRow!.find('.branch-link').classes()).toContain('branch-conn-none');
-		expect(craftRow!.findAll('.branch-slot.branch-slot-blank').length).toBe(1);
-		expect(craftRow!.findAll('.branch-slot-conn').length).toBe(0);
+		expect(craftRow!.querySelector('.branch-link')?.classList.contains('branch-conn-none')).toBe(true);
+		expect(craftRow!.querySelectorAll('.branch-slot.branch-slot-blank').length).toBe(1);
+		expect(craftRow!.querySelectorAll('.branch-slot-conn').length).toBe(0);
 
-		expect(flyRow!.find('.branch-link').classes()).toContain('branch-conn-single');
-		expect(flyRow!.find('.branch-slot').text()).toContain('Roc');
-		expect(flyRow!.findAll('.branch-slot-conn').length).toBe(1);
+		expect(flyRow!.querySelector('.branch-link')?.classList.contains('branch-conn-single')).toBe(true);
+		expect(flyRow!.querySelector('.branch-slot')?.textContent).toContain('Roc');
+		expect(flyRow!.querySelectorAll('.branch-slot-conn').length).toBe(1);
 		printFilled.unmount();
 
-		const printBlank = mount(TraitSetBlock, {
-			props: { character, traitSetID: s, submode: 'print', editing: [], printBlank: true },
-		});
-		const blankText = printBlank.text();
+		const printBlank = render(
+			createElement(TraitSetBlock, { character, traitSetID: s, submode: 'print', editing: [], printBlank: true }),
+		);
+		const blankText = printBlank.container.textContent || '';
 		expect(blankText).toContain('Craft');
 		expect(blankText).toContain('Fly');
 		expect(blankText).not.toContain('Roc');
-		expect(printBlank.findAll('.branch-slot-conn').length).toBe(0);
-		expect(printBlank.findAll('.branch-conn-single, .branch-conn-multi').length).toBe(0);
-		expect(printBlank.findAll('.branch-slot.branch-slot-blank').length).toBe(filledRows.length);
+		expect(printBlank.container.querySelectorAll('.branch-slot-conn').length).toBe(0);
+		expect(printBlank.container.querySelectorAll('.branch-conn-single, .branch-conn-multi').length).toBe(0);
+		expect(printBlank.container.querySelectorAll('.branch-slot.branch-slot-blank').length).toBe(filledRows.length);
 		printBlank.unmount();
 	});
 
@@ -146,35 +151,35 @@ describe('subtrait-columns layout, connectors & print parity', () => {
 			{ name: 'Debate', rating: { type: 'Die', value: [8], range: [8, 10, 12] }, view: { branchSide: 'right' } },
 		];
 
-		const wrapper = mount(TraitSetBlock, {
-			props: { character, traitSetID: s, submode: 'print', editing: [], printBlank: false },
-		});
+		const { container, unmount } = render(
+			createElement(TraitSetBlock, { character, traitSetID: s, submode: 'print', editing: [], printBlank: false }),
+		);
 
-		const splitHead = wrapper.find('.branch-head.branch-split-head');
-		expect(splitHead.exists()).toBe(true);
-		expect(splitHead.element.children.length).toBe(5);
-		expect(splitHead.attributes('style')).toContain('--branch-split-left: minmax(0, 2fr)');
-		expect(splitHead.attributes('style')).toContain('--branch-split-center: minmax(0, 1fr)');
-		expect(splitHead.attributes('style')).toContain('--branch-split-right: minmax(0, 2fr)');
+		const splitHead = container.querySelector('.branch-head.branch-split-head') as HTMLElement | null;
+		expect(splitHead).not.toBeNull();
+		expect(splitHead!.children.length).toBe(5);
+		expect(splitHead!.getAttribute('style')).toContain('--branch-split-left: minmax(0, 2fr)');
+		expect(splitHead!.getAttribute('style')).toContain('--branch-split-center: minmax(0, 1fr)');
+		expect(splitHead!.getAttribute('style')).toContain('--branch-split-right: minmax(0, 2fr)');
 
-		const splitRow = wrapper.find('.branch-row.branch-split-row');
-		expect(splitRow.exists()).toBe(true);
-		expect(splitRow.element.children.length).toBe(5);
-		expect(splitRow.attributes('style')).toContain('--branch-split-left: minmax(0, 2fr)');
-		expect(splitRow.attributes('style')).toContain('--branch-split-center: minmax(0, 1fr)');
-		expect(splitRow.attributes('style')).toContain('--branch-split-right: minmax(0, 2fr)');
+		const splitRow = container.querySelector('.branch-row.branch-split-row') as HTMLElement | null;
+		expect(splitRow).not.toBeNull();
+		expect(splitRow!.children.length).toBe(5);
+		expect(splitRow!.getAttribute('style')).toContain('--branch-split-left: minmax(0, 2fr)');
+		expect(splitRow!.getAttribute('style')).toContain('--branch-split-center: minmax(0, 1fr)');
+		expect(splitRow!.getAttribute('style')).toContain('--branch-split-right: minmax(0, 2fr)');
 
 		// Filled specialty on Chat emits an arrow connector; empty slots never emit one
-		expect(wrapper.findAll('.branch-slot-conn').length).toBe(1);
-		for (const slot of wrapper.findAll('.branch-slot')) {
-			const hasName = Boolean(slot.find('.subtrait-name').text().trim());
+		expect(container.querySelectorAll('.branch-slot-conn').length).toBe(1);
+		for (const slot of Array.from(container.querySelectorAll('.branch-slot'))) {
+			const hasName = Boolean((slot.querySelector('.subtrait-name')?.textContent || '').trim());
 			if (!hasName) {
-				expect(slot.find('.branch-slot-conn').exists()).toBe(false);
+				expect(slot.querySelector('.branch-slot-conn')).toBeNull();
 			}
 		}
 
-		await runAxeAudit(wrapper.element as HTMLElement);
-		wrapper.unmount();
+		await runAxeAudit(container.firstElementChild as HTMLElement);
+		unmount();
 	});
 
 	it('renders Solarpunk Citizen flank layout with left -> center -> right DOM order and header d6', async () => {
@@ -182,23 +187,23 @@ describe('subtrait-columns layout, connectors & print parity', () => {
 		const s = findSetIndex(character, (set) => set.view?.style?.body === 'subtrait-columns');
 		expect(s).toBeGreaterThanOrEqual(0);
 
-		const wrapper = mount(TraitSetBlock, {
-			props: { character, traitSetID: s, submode: 'play', editing: [], printBlank: false },
-		});
+		const { container, unmount } = render(
+			createElement(TraitSetBlock, { character, traitSetID: s, submode: 'play', editing: [], printBlank: false }),
+		);
 
-		const flankHead = wrapper.find('.branch-head.branch-flank-head');
-		expect(flankHead.exists()).toBe(true);
-		expect(flankHead.find('.branch-head-center .set-rating-die').exists()).toBe(true);
+		const flankHead = container.querySelector('.branch-head.branch-flank-head');
+		expect(flankHead).not.toBeNull();
+		expect(flankHead!.querySelector('.branch-head-center .set-rating-die')).not.toBeNull();
 
-		const grid = wrapper.find('.branch-flank-grid');
-		expect(grid.exists()).toBe(true);
-		const colClasses = Array.from(grid.element.children).map((el) => el.className);
+		const grid = container.querySelector('.branch-flank-grid');
+		expect(grid).not.toBeNull();
+		const colClasses = Array.from(grid!.children).map((el) => el.className);
 		expect(colClasses[0]).toContain('branch-flank-col-left');
 		expect(colClasses[1]).toContain('branch-flank-center');
 		expect(colClasses[2]).toContain('branch-flank-col-right');
 
-		await runAxeAudit(wrapper.element as HTMLElement);
-		wrapper.unmount();
+		await runAxeAudit(container.firstElementChild as HTMLElement);
+		unmount();
 	});
 
 	it('enforces 1.5rem screen die scale floor and mobile single-column sheet override order', async () => {

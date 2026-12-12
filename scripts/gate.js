@@ -26,18 +26,19 @@ run('1. Production Build (vite + asset versioning)', 'npm run build');
 // 2. Code Style
 run('2. Code Style (prettier)', 'npx prettier --check --cache .');
 
-// 3. Type Check (+ zero-any ratchet on js/ & tests/)
-run('3. Type Check (vue-tsc)', 'npm run check');
+// 3. Type Check (+ zero-any ratchet on src/, js/ & tests/)
+run('3. Type Check (tsc)', 'npm run check');
 {
 	const anyRe = /(?::\s*any\b|\bas\s+any\b|<any>|any\[\]|Record<[^,>]+,\s*any>)/;
 	const violations = [];
 	function checkNoAny(dir) {
+		if (!fs.existsSync(dir)) return;
 		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
 			const full = path.join(dir, entry.name);
 			if (entry.isDirectory()) {
 				if (entry.name === 'chunks') continue;
 				checkNoAny(full);
-			} else if (/\.(ts|vue)$/.test(entry.name) && entry.name !== 'model.generated.ts') {
+			} else if (/\.(ts|tsx|vue)$/.test(entry.name) && entry.name !== 'model.generated.ts') {
 				const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
 				lines.forEach((line, idx) => {
 					const trimmed = line.trim();
@@ -49,14 +50,15 @@ run('3. Type Check (vue-tsc)', 'npm run check');
 			}
 		}
 	}
+	checkNoAny(path.join(root, 'src'));
 	checkNoAny(path.join(root, 'js'));
 	checkNoAny(path.join(root, 'tests'));
 	if (violations.length > 0) {
-		console.error(`[FAIL] Explicit TypeScript 'any' found in js/ or tests/ (${violations.length}):`);
+		console.error(`[FAIL] Explicit TypeScript 'any' found in src/, js/, or tests/ (${violations.length}):`);
 		violations.slice(0, 20).forEach((v) => console.error(`  ${v}`));
 		process.exit(1);
 	}
-	console.log('[PASS] TypeScript zero-any ratchet: 0 explicit any annotations in js/ and tests/');
+	console.log('[PASS] TypeScript zero-any ratchet: 0 explicit any annotations in src/, js/, and tests/');
 }
 
 // 4. Test Suites
@@ -65,8 +67,8 @@ run('4. Test Suites (vitest + 8 node suites)', 'npm test');
 // 5. Schema & Data Validation
 run('5. Schema & Corpus Validation', 'npm run validate');
 
-// 6. Security audit (v-html check)
-console.log('\n[GATE] === 6. Security Audit: v-html scan ===');
+// 6. Security audit (dangerouslySetInnerHTML & legacy Vue scan)
+console.log('\n[GATE] === 6. Security Audit: dangerouslySetInnerHTML & legacy scan ===');
 const allowedPatterns = [
 	'renderText',
 	'renderMarkdown',
@@ -81,35 +83,120 @@ const allowedPatterns = [
 	'bundleDiceSVG',
 	'renderDieconSVG',
 ];
+const vettedCallRe = new RegExp(`^(?:characterCurioFunctions\\.)?(?:${allowedPatterns.join('|')})\\s*\\(`);
 
-function checkVHtml(dir) {
+function findMatchingBrace(src, openIdx) {
+	let depth = 0;
+	let quote = null;
+	for (let i = openIdx; i < src.length; i++) {
+		const ch = src[i];
+		if (quote) {
+			if (ch === '\\') {
+				i++;
+			} else if (ch === quote) {
+				quote = null;
+			}
+			continue;
+		}
+		if (ch === "'" || ch === '"' || ch === '`') {
+			quote = ch;
+		} else if (ch === '{') {
+			depth++;
+		} else if (ch === '}') {
+			depth--;
+			if (depth === 0) return i;
+		}
+	}
+	return -1;
+}
+
+function isVettedHtmlExpr(expr) {
+	const trimmed = expr.trim();
+	if (!trimmed) return false;
+	let depth = 0;
+	let quote = null;
+	let qMarkIdx = -1;
+	let colonIdx = -1;
+	for (let i = 0; i < trimmed.length; i++) {
+		const ch = trimmed[i];
+		if (quote) {
+			if (ch === '\\') i++;
+			else if (ch === quote) quote = null;
+			continue;
+		}
+		if (ch === "'" || ch === '"' || ch === '`') quote = ch;
+		else if (ch === '(' || ch === '[' || ch === '{') depth++;
+		else if (ch === ')' || ch === ']' || ch === '}') depth--;
+		else if (depth === 0) {
+			if (ch === '?' && trimmed[i + 1] !== '.' && trimmed[i + 1] !== '?' && qMarkIdx === -1) qMarkIdx = i;
+			else if (ch === ':' && qMarkIdx !== -1 && colonIdx === -1) {
+				colonIdx = i;
+				break;
+			}
+		}
+	}
+	if (qMarkIdx !== -1 && colonIdx !== -1) {
+		const branchA = trimmed.slice(qMarkIdx + 1, colonIdx).trim();
+		const branchB = trimmed.slice(colonIdx + 1).trim();
+		return isVettedHtmlExpr(branchA) && isVettedHtmlExpr(branchB);
+	}
+	return vettedCallRe.test(trimmed);
+}
+
+const remainingVueFiles = [];
+const remainingVHtml = [];
+function scanSecurity(dir) {
+	if (!fs.existsSync(dir)) return;
 	const entries = fs.readdirSync(dir, { withFileTypes: true });
 	for (const entry of entries) {
 		const full = path.join(dir, entry.name);
 		if (entry.isDirectory()) {
 			if (entry.name === 'chunks') continue;
-			checkVHtml(full);
+			scanSecurity(full);
+		} else if (entry.name.endsWith('.vue')) {
+			remainingVueFiles.push(path.relative(root, full));
 		} else if (
-			/\.(vue|ts|js)$/.test(entry.name) &&
+			/\.(ts|tsx|js)$/.test(entry.name) &&
 			!entry.name.endsWith('.min.js') &&
 			!entry.name.endsWith('.bundle.js')
 		) {
 			const content = fs.readFileSync(full, 'utf8');
-			const regex = /v-html\s*=\s*(["'])([\s\S]*?)\1/g;
+			if (/\bv-html\s*=/.test(content)) {
+				remainingVHtml.push(path.relative(root, full));
+			}
+			const attrRe = /\bdangerouslySetInnerHTML\s*=\s*\{/g;
 			let match;
-			while ((match = regex.exec(content)) !== null) {
-				const expr = match[2];
-				const isSafe = allowedPatterns.some((p) => expr.includes(p));
-				if (!isSafe) {
-					console.error(`[FAIL] Unsafe or unvetted v-html found in ${path.relative(root, full)}`);
-					console.error(`Expr: ${expr.trim()}`);
+			while ((match = attrRe.exec(content)) !== null) {
+				const openIdx = match.index + match[0].length - 1;
+				const closeIdx = findMatchingBrace(content, openIdx);
+				if (closeIdx === -1) {
+					console.error(`[FAIL] Unterminated dangerouslySetInnerHTML in ${path.relative(root, full)}`);
 					process.exit(1);
 				}
+				const outerExpr = content.slice(openIdx + 1, closeIdx).trim();
+				const innerObjMatch = /^\{\s*__html\s*:\s*([\s\S]+?)\s*,?\s*\}$/.exec(outerExpr);
+				if (!innerObjMatch || !isVettedHtmlExpr(innerObjMatch[1])) {
+					console.error(`[FAIL] Unsafe or unvetted dangerouslySetInnerHTML found in ${path.relative(root, full)}`);
+					console.error(`Expr: {${outerExpr}}`);
+					process.exit(1);
+				}
+				attrRe.lastIndex = closeIdx + 1;
 			}
 		}
 	}
 }
-checkVHtml(path.join(root, 'js'));
+scanSecurity(path.join(root, 'src'));
+scanSecurity(path.join(root, 'js'));
+if (remainingVHtml.length > 0) {
+	console.error(`[FAIL] Legacy v-html directive(s) remain in: ${remainingVHtml.join(', ')}`);
+	process.exit(1);
+}
+if (remainingVueFiles.length > 0) {
+	console.error(
+		`[FAIL] Legacy .vue file(s) remain (${remainingVueFiles.length}): ${remainingVueFiles.slice(0, 10).join(', ')}`,
+	);
+	process.exit(1);
+}
 
 // Verify index.html security & SEO head metadata + inline script CSP SHA-256 hash
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
@@ -149,7 +236,9 @@ if (inlineScriptMatch) {
 		process.exit(1);
 	}
 }
-console.log('[PASS] Security Audit: all v-html instances use vetted renderers & CSP hash verified');
+console.log(
+	'[PASS] Security Audit: all dangerouslySetInnerHTML instances use vetted renderers, 0 v-html/vue files, CSP hash verified',
+);
 
 const vscodeSettingsPath = path.join(root, '.vscode', 'settings.json');
 if (fs.existsSync(vscodeSettingsPath)) {
@@ -186,6 +275,7 @@ const ignoredFaClasses = new Set([
 ]);
 const missingIcons = new Map();
 function checkIcons(dir) {
+	if (!fs.existsSync(dir)) return;
 	const entries = fs.readdirSync(dir, { withFileTypes: true });
 	for (const entry of entries) {
 		const full = path.join(dir, entry.name);
@@ -193,7 +283,7 @@ function checkIcons(dir) {
 			if (entry.name === 'chunks') continue;
 			checkIcons(full);
 		} else if (
-			/\.(vue|ts)$/.test(entry.name) &&
+			/\.(tsx|ts)$/.test(entry.name) &&
 			!entry.name.endsWith('.min.js') &&
 			!entry.name.endsWith('.bundle.js')
 		) {
@@ -208,6 +298,7 @@ function checkIcons(dir) {
 		}
 	}
 }
+checkIcons(path.join(root, 'src'));
 checkIcons(path.join(root, 'js'));
 if (missingIcons.size > 0) {
 	const detail = [...missingIcons.entries()].map(([cls, files]) => `${cls} (${files.join(', ')})`).join('; ');
@@ -240,6 +331,29 @@ for (const file of allCssFiles) {
 	}
 }
 
+function stripMediaPrintBlocks(cssText) {
+	let out = '';
+	let i = 0;
+	while (i < cssText.length) {
+		if (cssText.startsWith('@media', i)) {
+			const braceIdx = cssText.indexOf('{', i);
+			if (braceIdx !== -1) {
+				const header = cssText.slice(i, braceIdx);
+				if (/\bprint\b/i.test(header)) {
+					const endIdx = findMatchingBrace(cssText, braceIdx);
+					if (endIdx !== -1) {
+						i = endIdx + 1;
+						continue;
+					}
+				}
+			}
+		}
+		out += cssText[i];
+		i++;
+	}
+	return out;
+}
+
 const sourceScreenCss = allCssFiles.filter(
 	(f) => !['app.min.css', 'print.css', 'fonts.css', 'fontawesome.css'].includes(f),
 );
@@ -247,8 +361,7 @@ let importantCount = 0;
 let zHard = 0;
 let emptyRulesets = 0;
 let subFloorFonts = 0;
-for (const file of sourceScreenCss) {
-	const s = fs.readFileSync(path.join(root, 'css', file), 'utf8');
+function scanScreenCssText(s) {
 	importantCount += (s.match(/!important/g) || []).length;
 	zHard += (s.match(/z-index:\s*\d+/g) || []).length;
 	emptyRulesets += (s.match(/\{\s*\}/g) || []).length;
@@ -256,17 +369,25 @@ for (const file of sourceScreenCss) {
 		if (Number.parseFloat(m[1]) < 0.75) subFloorFonts++;
 	}
 }
+for (const file of sourceScreenCss) {
+	scanScreenCssText(fs.readFileSync(path.join(root, 'css', file), 'utf8'));
+}
+const shadcnCssPath = path.join(root, 'src', 'styles', 'shadcn.css');
+if (fs.existsSync(shadcnCssPath)) {
+	scanScreenCssText(stripMediaPrintBlocks(fs.readFileSync(shadcnCssPath, 'utf8')));
+}
 let staticStyle = 0;
-(function walkVue(dir) {
+(function walkSource(dir) {
+	if (!fs.existsSync(dir)) return;
 	for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
 		const fp = path.join(dir, e.name);
-		if (e.isDirectory()) walkVue(fp);
-		else if (e.name.endsWith('.vue')) {
+		if (e.isDirectory()) walkSource(fp);
+		else if (/\.(tsx|ts)$/.test(e.name)) {
 			const s = fs.readFileSync(fp, 'utf8');
 			staticStyle += (s.match(/\sstyle="/g) || []).length;
 		}
 	}
-})(path.join(root, 'js'));
+})(path.join(root, 'src'));
 
 const MAX_SUB_FLOOR_FONTS = 110;
 if (staticStyle > 0 || emptyRulesets > 0 || importantCount > 4 || zHard > 3 || subFloorFonts > MAX_SUB_FLOOR_FONTS) {
@@ -315,9 +436,13 @@ if (fs.existsSync(chunksDir)) {
 		else lazyGzipKb += gz;
 	}
 }
+// Vue 3 baseline: 204.7 kB boot / 295.9 kB total (limits were 210 / 310 kB).
+// React 19 + react-dom (~+33 kB gz over Vue 3), tailwind-merge (~9.4 kB gz),
+// cmdk, and Radix/shadcn/ui chrome polish (including boot FontPicker/Slot/Separator)
+// measure ~214.5 kB boot / ~328.8 kB total; calibrated with ~15 kB headroom.
 const CSS_GZIP_LIMIT_KB = 90;
-const JS_BOOT_GZIP_LIMIT_KB = 210;
-const JS_TOTAL_GZIP_LIMIT_KB = 310;
+const JS_BOOT_GZIP_LIMIT_KB = 230;
+const JS_TOTAL_GZIP_LIMIT_KB = 345;
 if (
 	cssGzipKb > CSS_GZIP_LIMIT_KB ||
 	bootGzipKb > JS_BOOT_GZIP_LIMIT_KB ||

@@ -34,7 +34,7 @@
 	--roller-text-light: #0f172a;
 	--roller-text-dark: #f1f5f9;
 
-	--roller-text-muted-light: #64748b;
+	--roller-text-muted-light: #475569;
 	--roller-text-muted-dark: #94a3b8;
 
 	--roller-border-light: #cbd5e1;
@@ -230,7 +230,7 @@
 	background: color-mix(in oklab, var(--active-accent) 16%, transparent);
 	color: var(--active-accent);
 	font-variant-numeric: tabular-nums;
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 }
 
 /* TOP BAR: MULTI-POOL TABS + PER-OWNER PP TRACKERS */
@@ -321,7 +321,7 @@
 
 .pool-tab-count {
 	font-variant-numeric: tabular-nums;
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	opacity: 0.9;
 	flex-shrink: 0;
 }
@@ -375,7 +375,7 @@
 	background: var(--roller-surface);
 	color: var(--roller-text);
 	font-family: var(--font-ui);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	padding: 0.22rem 0.55rem;
 	cursor: pointer;
@@ -417,7 +417,7 @@
 	background: var(--roller-surface);
 	color: var(--roller-text-muted);
 	font-family: var(--font-ui);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	padding: 0.25rem 0.55rem;
 	cursor: pointer;
@@ -460,7 +460,7 @@
 
 .pp-tracker-label {
 	font-family: var(--font-ui);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 800;
 	color: var(--roller-text-muted);
 	letter-spacing: 0.04em;
@@ -478,7 +478,7 @@
 
 .pp-pending-tag {
 	margin-left: 0.15rem;
-	font-size: 0.68rem;
+	font-size: 0.75rem;
 	color: var(--color-separate);
 }
 
@@ -742,7 +742,7 @@
 }
 
 .presearch-meta {
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	color: var(--roller-text-muted);
 	white-space: nowrap;
 	overflow: hidden;
@@ -773,7 +773,7 @@
 	background: color-mix(in oklab, var(--color-hitch) 12%, transparent);
 	color: var(--color-hitch);
 	font-family: var(--font-ui);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 800;
 	padding: 0.35rem 0.45rem;
 	cursor: pointer;
@@ -865,7 +865,7 @@
 	background: var(--roller-elevated);
 	color: var(--roller-text-muted);
 	font-family: var(--font-ui);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 800;
 	padding: 0.22rem 0.55rem;
 	cursor: pointer;
@@ -888,6 +888,7 @@
 	background: var(--roller-elevated);
 	border: 1px solid var(--roller-border);
 	border-radius: 0.5rem;
+	min-block-size: 2.5rem;
 	padding: 0.45rem 0.2rem;
 	cursor: pointer;
 	touch-action: manipulation;
@@ -934,7 +935,7 @@
 	border: none;
 	background: transparent;
 	color: var(--roller-text-muted);
-	font-size: 0.74rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	cursor: pointer;
 	padding: 0.15rem 0.35rem;
@@ -1004,7 +1005,7 @@
 	top: 6%;
 	right: 6%;
 	font-family: var(--font-ui);
-	font-size: 0.56rem;
+	font-size: 0.75rem;
 	font-weight: 800;
 	line-height: 1;
 	padding: 0.08rem 0.22rem;
@@ -1113,7 +1114,7 @@
 }
 
 .toggle-hint {
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	color: var(--color-separate);
 }
@@ -1133,7 +1134,7 @@
 }
 
 .option-label {
-	font-size: 0.74rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	color: var(--roller-text-muted);
 	text-transform: uppercase;
@@ -1364,13 +1365,14 @@
 		border: none;
 		background: transparent;
 		padding: 0.2rem 0.5rem;
-		font-size: 0.74rem;
+		font-size: 0.75rem;
 		font-weight: 700;
 		border-radius: 0.25rem;
 		cursor: pointer;
 		color: var(--roller-text-muted);
 
-		&.active {
+		&.active,
+		&[data-state='active'] {
 			background: var(--roller-surface);
 			color: var(--roller-text);
 		}
@@ -1417,7 +1419,7 @@
 
 .contest-side-label {
 	font-family: var(--font-ui);
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	font-weight: 800;
 	text-transform: uppercase;
 	color: var(--roller-text-muted);
@@ -1532,7 +1534,7 @@
 }
 
 .group-sub {
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	color: var(--roller-text-muted);
 	text-transform: none;
@@ -1561,7 +1563,7 @@
 }
 
 .resource-group-tag {
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	font-weight: 800;
 	font-variant-numeric: tabular-nums;
 	background: color-mix(in oklab, var(--color-separate) 16%, var(--roller-surface));
@@ -1611,7 +1613,7 @@
 }
 
 .card-size {
-	font-size: 0.68rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	color: var(--roller-text-muted);
 	font-family: var(--font-ui);
@@ -1627,7 +1629,7 @@
 }
 
 .card-badge {
-	font-size: 0.62rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	text-transform: uppercase;
 	border-radius: 0.25rem;
@@ -1716,7 +1718,7 @@
 	background: var(--roller-surface);
 	color: var(--color-hitch);
 	font-family: var(--font-ui);
-	font-size: 0.74rem;
+	font-size: 0.75rem;
 	font-weight: 800;
 	padding: 0.25rem 0.5rem;
 	cursor: pointer;
@@ -1758,7 +1760,7 @@
 	}
 
 	.calc-label {
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 		color: var(--roller-text-muted);
 		text-transform: uppercase;
 		font-weight: 700;
@@ -1802,7 +1804,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.3rem;
-		font-size: 0.74rem;
+		font-size: 0.75rem;
 		font-weight: 800;
 		color: var(--active-accent);
 	}
@@ -1900,7 +1902,7 @@
 
 		.pp-badge-label {
 			color: var(--roller-text-dark);
-			font-size: 0.72rem;
+			font-size: 0.75rem;
 		}
 
 		.pp-count {
@@ -1993,7 +1995,7 @@
 	}
 
 	.mobile-roller-pill-bar .pill-pp-tag {
-		font-size: 0.68rem;
+		font-size: 0.75rem;
 		font-weight: 700;
 		color: var(--roller-pill-accent);
 		margin-left: 0.125rem;
@@ -2040,8 +2042,8 @@
 		font-size: 0.84rem;
 		font-weight: 700;
 		padding: 0.4rem 0.9rem;
-		min-inline-size: 2rem;
-		min-block-size: 2.25rem;
+		min-inline-size: 2.5rem;
+		min-block-size: 2.5rem;
 		cursor: pointer;
 		touch-action: manipulation;
 		display: inline-flex;
@@ -2058,10 +2060,10 @@
 		color: var(--roller-text-dark);
 		border: none;
 		border-radius: 999rem;
-		min-inline-size: 2rem;
-		min-block-size: 2rem;
-		width: 2rem;
-		height: 2rem;
+		min-inline-size: 2.5rem;
+		min-block-size: 2.5rem;
+		width: 2.5rem;
+		height: 2.5rem;
 		font-size: 0.88rem;
 		flex-shrink: 0;
 		cursor: pointer;
@@ -2079,8 +2081,8 @@
 		font-size: 0.82rem;
 		font-weight: 700;
 		padding: 0.38rem 0.75rem;
-		min-inline-size: 2rem;
-		min-block-size: 2.25rem;
+		min-inline-size: 2.5rem;
+		min-block-size: 2.5rem;
 		cursor: pointer;
 		touch-action: manipulation;
 		display: inline-flex;
@@ -2146,7 +2148,7 @@
 	border-radius: 0.35rem;
 	background: var(--roller-elevated);
 	color: var(--roller-text);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	padding: 0.2rem 0.5rem;
 	cursor: pointer;
@@ -2185,7 +2187,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.4rem;
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	color: var(--roller-text-muted);
 }
 
@@ -2200,14 +2202,14 @@
 }
 
 .roller-log-hitch-badge {
-	font-size: 0.7rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	color: var(--color-hitch);
 }
 
 .roller-log-dice {
 	font-family: monospace;
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	color: var(--roller-text-muted);
 	word-break: break-word;
 }

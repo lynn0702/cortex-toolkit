@@ -1,0 +1,2018 @@
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	type ChangeEvent,
+	type ComponentType,
+	type DragEvent as ReactDragEvent,
+	type MouseEvent as ReactMouseEvent,
+} from 'react';
+import {
+	AlertTriangle,
+	ArrowRight,
+	BookOpen,
+	Bookmark,
+	Check,
+	Copy,
+	Dices,
+	Download,
+	Eye,
+	FileDown,
+	LayoutGrid,
+	Lightbulb,
+	Loader2,
+	Plus,
+	Printer,
+	Search,
+	Sparkles,
+	Tag,
+	Trash2,
+	Upload,
+	X,
+} from 'lucide-react';
+import { characterCurioFunctions, type SetPresetEntry } from '@engine/functions.ts';
+import {
+	characterToSheetTemplate,
+	getCuriosityGame,
+	getCuriosityPortrait,
+	getCuriosityThumbnailUrl,
+	getIdentityText,
+	getTemplateDescription,
+	getTemplateGenre,
+	getTemplateHeroImage,
+	getTemplateListing,
+	getTemplateSubtitle,
+	getTemplateTitle,
+	getTemplateVariant,
+	getView,
+	hasTemplateListing,
+	isNameSet,
+	type Character,
+	type SheetTemplate,
+	type TraitSet,
+} from '@engine/model.ts';
+import { DREAMER_ARCHITECT_SHOWCASE, SHOWCASE_TEMPLATES } from '@engine/showcase-templates.ts';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { useToast } from '@/hooks/useToast.tsx';
+import { cn } from '@/lib/utils';
+import type { TraitSetMiniSlotProps } from './CharacterSheet.tsx';
+import { ModalDialog } from './ModalDialog.tsx';
+import { PortraitRing } from './PortraitRing.tsx';
+import { PresetGalleryCard } from './PresetGalleryCard.tsx';
+import { TraitSetFrame } from './TraitSetFrame.tsx';
+
+declare const characterCurioLibraryTemplates: SheetTemplate[] | undefined;
+
+export type ImportedCharacterRecord = Partial<Character> & Record<string, unknown>;
+export type RosterFilterMode = 'all' | 'characters' | 'templates';
+export type LibraryCategory = 'all' | 'official' | 'reference' | 'saved';
+
+interface ImportBuffer {
+	newCharacter: ImportedCharacterRecord;
+	oldCharacterIndex: number;
+	oldCharacter: Character | null;
+}
+
+export interface RosterProps {
+	characters: Character[];
+	openCharacterIDs?: string[];
+	sheetTemplates?: SheetTemplate[];
+	customPresets?: SetPresetEntry[];
+	traitSetMiniComponent?: ComponentType<TraitSetMiniSlotProps>;
+	onCreateFromLibrary?: (tmpl: SheetTemplate, asTemplate: boolean, openPrint: boolean) => void;
+	onPreviewTemplate?: (tmpl: SheetTemplate) => void;
+	onCreateCharacter?: (isTemplate: boolean, templateId?: string | null) => void;
+	onCreateFromTemplate?: (characterID: string) => void;
+	onToggleTemplate?: (characterID: string) => void;
+	onLoadCharacter?: (characterID: string) => void;
+	onPlayCharacter?: (characterID: string) => void;
+	onDuplicateCharacter?: (characterID: string) => void;
+	onExportCharacter?: (characterID: string) => void;
+	onExportAllCharacters?: () => void;
+	onDeleteCharacter?: (id: string) => void;
+	onDeleteAllCharacters?: () => void;
+	onImportSheetTemplate?: (char: SheetTemplate) => void;
+	onImportSetPresets?: (presets: SetPresetEntry[]) => void;
+	onDeleteSheetTemplate?: (id: string) => void;
+	onImportCharacter?: (character: ImportedCharacterRecord) => void;
+	onDeleteCustomPreset?: (id: string) => void;
+}
+
+const FOCUS_RING = 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+const EMPTY_EDITING: [] = [];
+
+function safeImageUrl(url: unknown): string {
+	return characterCurioFunctions.safeImageUrl(url);
+}
+
+function safeLinkUrl(url: unknown): string {
+	return characterCurioFunctions.safeLinkUrl(url);
+}
+
+function cardHeroImage(tmpl: SheetTemplate): string {
+	return getTemplateHeroImage(tmpl);
+}
+
+function cardRatingTraits(tmpl: SheetTemplate) {
+	const listing = getTemplateListing(tmpl) || {};
+	const entries: Array<[string, unknown]> = [
+		['Setting', listing.setting],
+		['Prep', listing.prep],
+		['Complexity', listing.complexity],
+	];
+	const traits: Array<{ name: string; rating: { type: 'Die'; value: number[] } }> = [];
+	for (const [label, raw] of entries) {
+		const m = /^d(\d+)$/i.exec(String(raw || '').trim());
+		if (m) {
+			traits.push({
+				name: label,
+				rating: { type: 'Die', value: [Number(m[1])] },
+			});
+		}
+	}
+	return traits;
+}
+
+function cardHasRatings(tmpl: SheetTemplate): boolean {
+	return cardRatingTraits(tmpl).length > 0;
+}
+
+function cardRingCharacter(
+	tmpl: SheetTemplate,
+): Record<string, unknown> & { traitSets: Array<Record<string, unknown>> } {
+	const ratings = cardRatingTraits(tmpl);
+	const charView = getView(tmpl?.character);
+	const ringColor =
+		typeof charView?.primaryColor === 'string' && charView.primaryColor.trim()
+			? charView.primaryColor.trim()
+			: 'primary';
+	return {
+		name: getTemplateTitle(tmpl),
+		portrait: { url: cardHeroImage(tmpl) },
+		view: charView?.diceConfig ? { diceConfig: charView.diceConfig } : {},
+		traitSets: [
+			{
+				id: 'ratings',
+				name: 'Ratings',
+				view: {
+					border: 'none',
+					frame: {
+						shape: 'circle',
+						array: ratings.length ? 'arc' : 'none',
+						span: [0, 360],
+						...(ratings.length ? { traitsSpan: [45, 135] } : {}),
+						stroke: '4px',
+						color: ringColor,
+					},
+				},
+				traits: ratings,
+			},
+		],
+	};
+}
+
+function cardDescription(tmpl: SheetTemplate): string {
+	return getTemplateDescription(tmpl);
+}
+
+function cardMetaBadges(tmpl: SheetTemplate): string[] {
+	const badges: string[] = [];
+	const charView = getView(tmpl?.character);
+	const pages = Number(charView?.pageCount || (tmpl as Record<string, unknown>)?.pages || 0);
+	if (pages > 0) {
+		badges.push(pages === 1 ? '1 Page' : `${pages} Pages`);
+	}
+	if ((charView?.pageOrientation || charView?.orientation) === 'landscape') {
+		badges.push('Landscape');
+	}
+	const variant = getTemplateVariant(tmpl);
+	if (variant && variant !== 'Character File' && variant !== 'Showcase') {
+		badges.push(variant);
+	}
+	return badges;
+}
+
+const templateTraitSetsCache = new WeakMap<SheetTemplate, TraitSet[]>();
+
+function resolveTemplateTraitSets(tmpl: SheetTemplate | null | undefined): TraitSet[] {
+	if (!tmpl || !tmpl.character) return [];
+	if (Array.isArray(tmpl.character.traitSets) && tmpl.character.traitSets.length > 0) {
+		return tmpl.character.traitSets;
+	}
+	const cached = templateTraitSetsCache.get(tmpl);
+	if (cached) return cached;
+	const resolved = characterCurioFunctions.findTemplateCharacter(tmpl);
+	const sets = Array.isArray(resolved?.traitSets) ? resolved.traitSets : [];
+	templateTraitSetsCache.set(tmpl, sets);
+	return sets;
+}
+
+function cardTraitTags(tmpl: SheetTemplate): { visible: string[]; overflow: number } {
+	const seen = new Set<string>();
+	const names: string[] = [];
+	for (const s of resolveTemplateTraitSets(tmpl)) {
+		const rawName = String(s?.name || '').trim();
+		if (!rawName) continue;
+		if (isNameSet(s)) continue;
+		if (seen.has(rawName)) continue;
+		seen.add(rawName);
+		names.push(rawName);
+	}
+	return {
+		visible: names.slice(0, 8),
+		overflow: Math.max(0, names.length - 8),
+	};
+}
+
+function cardSchematicBlocks(tmpl: SheetTemplate): Array<'ring' | 'cut' | 'half' | 'full'> {
+	const sets = resolveTemplateTraitSets(tmpl).filter((s) => Boolean(s?.name) && !isNameSet(s));
+	return sets.slice(0, 6).map((s) => {
+		const view = getView(s);
+		const frame = typeof view?.frame === 'object' && view.frame !== null ? view.frame : null;
+		const border = typeof view?.border === 'object' && view.border !== null ? view.border : null;
+		if (frame?.shape === 'circle' || view?.frame === 'ring') return 'ring';
+		if (border?.corner === 'cut') return 'cut';
+		if (view?.place?.width === '50%') return 'half';
+		return 'full';
+	});
+}
+
+function isOfficialEntry(t: SheetTemplate): boolean {
+	return !t?.userSaved && Boolean(safeLinkUrl(getTemplateListing(t)?.url));
+}
+
+function isReferenceEntry(t: SheetTemplate): boolean {
+	return !t?.userSaved && !safeLinkUrl(getTemplateListing(t)?.url);
+}
+
+function renderDate(timestamp: string | number | Date | null | undefined): string {
+	if (timestamp === undefined || timestamp === null) return '';
+	return characterCurioFunctions.renderDate(timestamp);
+}
+
+function getRelativeDateLabel(
+	date1: string | number | Date | null | undefined,
+	date2: string | number | Date | null | undefined,
+): string {
+	const d1 = date1 !== undefined && date1 !== null ? new Date(date1).getTime() : 0;
+	const d2 = date2 !== undefined && date2 !== null ? new Date(date2).getTime() : 0;
+	if (d2 > d1) return 'newer';
+	if (d2 < d1) return 'older';
+	return 'same age';
+}
+
+export function resolveLibraryTemplates(
+	characters: Character[],
+	sheetTemplates: SheetTemplate[] = [],
+): SheetTemplate[] {
+	const customTemplates = sheetTemplates.filter((t) => Boolean(t?.userSaved));
+	const base =
+		typeof characterCurioLibraryTemplates !== 'undefined' && Array.isArray(characterCurioLibraryTemplates)
+			? characterCurioLibraryTemplates
+			: [];
+	const dreamer = DREAMER_ARCHITECT_SHOWCASE as unknown as SheetTemplate;
+	const showcases = SHOWCASE_TEMPLATES as unknown as SheetTemplate[];
+	const knownIds = new Set<string>(
+		[...customTemplates, dreamer, ...showcases, ...base].map((t) => String(t?.id || '')).filter(Boolean),
+	);
+	const rosterDemoTemplates: SheetTemplate[] = (characters || [])
+		.filter((c) => {
+			if (!c || typeof c !== 'object') return false;
+			if (!c.isTemplate && !hasTemplateListing(getView(c)?.listing)) return false;
+			const tplRef = c.sheet?.template as string | { id?: string } | undefined;
+			const linkedId = typeof tplRef === 'string' ? tplRef : String(tplRef?.id || '');
+			return !linkedId || !knownIds.has(linkedId);
+		})
+		.map((c) => ({ ...characterToSheetTemplate(c), userSaved: true }));
+	const merged: SheetTemplate[] = [...customTemplates, ...rosterDemoTemplates, dreamer, ...showcases, ...base];
+	const seen = new Set<string>();
+	return merged.filter((t) => {
+		const id = t?.id;
+		if (!id || seen.has(id)) return false;
+		seen.add(id);
+		return true;
+	});
+}
+
+export function Roster({
+	characters,
+	openCharacterIDs = [],
+	sheetTemplates = [],
+	customPresets,
+	traitSetMiniComponent: TraitSetMiniComp,
+	onCreateFromLibrary,
+	onPreviewTemplate,
+	onCreateCharacter,
+	onCreateFromTemplate,
+	onToggleTemplate,
+	onLoadCharacter,
+	onPlayCharacter,
+	onDuplicateCharacter,
+	onExportCharacter,
+	onExportAllCharacters,
+	onDeleteCharacter,
+	onDeleteAllCharacters,
+	onImportSheetTemplate,
+	onImportSetPresets,
+	onDeleteSheetTemplate,
+	onImportCharacter,
+	onDeleteCustomPreset,
+}: RosterProps) {
+	const { showToast } = useToast();
+
+	const [filterMode, setFilterMode] = useState<RosterFilterMode>('all');
+	const [rosterSearch, setRosterSearch] = useState('');
+	const [selectedTemplateId, setSelectedTemplateId] = useState('');
+
+	const [showImportConfirm, setShowImportConfirm] = useState(false);
+	const [importBuffer, setImportBuffer] = useState<ImportBuffer | null>(null);
+	const [importError, setImportError] = useState('');
+
+	const [libraryLoading, setLibraryLoading] = useState(false);
+	const [libraryError, setLibraryError] = useState('');
+	const [libraryBundleEpoch, setLibraryBundleEpoch] = useState(0);
+
+	const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+	const [characterToDelete, setCharacterToDelete] = useState<Character | null>(null);
+	const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
+	const [showLibrary, setShowLibrary] = useState(false);
+	const [showTraitSetMini, setShowTraitSetMini] = useState(false);
+	const [editingCustomPreset, setEditingCustomPreset] = useState<SetPresetEntry | null>(null);
+	const [librarySearch, setLibrarySearch] = useState('');
+	const [libraryCategory, setLibraryCategory] = useState<LibraryCategory>('all');
+	const [isDragOver, setIsDragOver] = useState(false);
+
+	const [internalCustomPresets, setInternalCustomPresets] = useState<SetPresetEntry[]>(() =>
+		characterCurioFunctions.getCustomSetPresets(),
+	);
+
+	const effectiveCustomPresets = customPresets !== undefined ? customPresets : internalCustomPresets;
+
+	const inputFileRef = useRef<HTMLInputElement | null>(null);
+	const importQueueRef = useRef<ImportedCharacterRecord[]>([]);
+	const importBufferRef = useRef<ImportBuffer | null>(null);
+	const importTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const libraryLoadingRef = useRef(false);
+
+	const charactersRef = useRef(characters);
+	charactersRef.current = characters;
+	const onImportCharacterRef = useRef(onImportCharacter);
+	onImportCharacterRef.current = onImportCharacter;
+
+	useEffect(() => {
+		setInternalCustomPresets(characterCurioFunctions.getCustomSetPresets());
+		const unsubscribe = characterCurioFunctions.onCustomSetPresetsChange((next) => {
+			setInternalCustomPresets(next);
+		});
+		return () => {
+			unsubscribe();
+			if (importTimerRef.current !== null) {
+				clearTimeout(importTimerRef.current);
+				importTimerRef.current = null;
+			}
+		};
+	}, []);
+
+	const loadLibraryTemplates = useCallback(() => {
+		if (typeof characterCurioLibraryTemplates !== 'undefined' || libraryLoadingRef.current) return;
+		if (typeof document === 'undefined') return;
+		const existing = document.querySelector('script[data-curio-library-bundle]');
+		if (existing) return;
+
+		libraryLoadingRef.current = true;
+		setLibraryLoading(true);
+		setLibraryError('');
+
+		const script = document.createElement('script');
+		script.setAttribute('data-curio-library-bundle', 'true');
+		// `?v=` is rewritten to the content hash of js/templates.bundle.js by
+		// scripts/version-assets.js during `npm run build`.
+		script.src = 'js/templates.bundle.js?v=33';
+		script.onload = () => {
+			libraryLoadingRef.current = false;
+			setLibraryLoading(false);
+			setLibraryBundleEpoch((epoch) => epoch + 1);
+		};
+		script.onerror = () => {
+			libraryLoadingRef.current = false;
+			setLibraryLoading(false);
+			setLibraryError('Could not load the Library. Check your connection and try again.');
+		};
+		document.head.appendChild(script);
+	}, []);
+
+	useEffect(() => {
+		if (typeof characterCurioLibraryTemplates === 'undefined') {
+			loadLibraryTemplates();
+		}
+	}, [loadLibraryTemplates]);
+
+	const starterShowcases = useMemo<SheetTemplate[]>(
+		() => [DREAMER_ARCHITECT_SHOWCASE, ...SHOWCASE_TEMPLATES] as unknown as SheetTemplate[],
+		[],
+	);
+
+	const templateSheets = useMemo(() => characters.filter((c) => Boolean(c.isTemplate)), [characters]);
+
+	const charactersSorted = useMemo(() => {
+		const ts = (d: unknown) => (typeof d === 'string' || typeof d === 'number' ? new Date(d).getTime() || 0 : 0);
+		return [...characters].sort((a, b) => {
+			const aDate = Math.max(ts(a.dateCreated), ts(a.dateModified), ts(a.dateTouched));
+			const bDate = Math.max(ts(b.dateCreated), ts(b.dateModified), ts(b.dateTouched));
+			return bDate - aDate;
+		});
+	}, [characters]);
+
+	const matchingCharacters = useMemo(() => {
+		const q = rosterSearch.toLowerCase().trim();
+		if (!q) return charactersSorted;
+		return charactersSorted.filter((c) => {
+			const name = (c.name || '').toLowerCase();
+			const game = getCuriosityGame(c).toLowerCase();
+			const type = String((c as Record<string, unknown>).type || getView(c)?.type || '').toLowerCase();
+			return (
+				name.includes(q) ||
+				game.includes(q) ||
+				type.includes(q) ||
+				characterCurioFunctions.characterMatchesTagQuery(c, q)
+			);
+		});
+	}, [charactersSorted, rosterSearch]);
+
+	const allCount = matchingCharacters.length;
+	const characterCount = useMemo(() => matchingCharacters.filter((c) => !c.isTemplate).length, [matchingCharacters]);
+	const templateCount = useMemo(
+		() => matchingCharacters.filter((c) => Boolean(c.isTemplate)).length,
+		[matchingCharacters],
+	);
+
+	const charactersFiltered = useMemo(() => {
+		if (filterMode === 'templates') return matchingCharacters.filter((c) => Boolean(c.isTemplate));
+		if (filterMode === 'characters') return matchingCharacters.filter((c) => !c.isTemplate);
+		return matchingCharacters;
+	}, [matchingCharacters, filterMode]);
+
+	const customTemplates = useMemo<SheetTemplate[]>(
+		() => (sheetTemplates || []).filter((t) => Boolean(t?.userSaved)),
+		[sheetTemplates],
+	);
+
+	const libraryTemplates = useMemo<SheetTemplate[]>(() => {
+		void libraryBundleEpoch;
+		return resolveLibraryTemplates(characters, sheetTemplates);
+	}, [characters, sheetTemplates, libraryBundleEpoch]);
+
+	const isSavedSheetTemplate = useCallback(
+		(tmpl: SheetTemplate): boolean => {
+			return Boolean(tmpl?.userSaved && customTemplates.some((ct) => ct?.id === tmpl?.id));
+		},
+		[customTemplates],
+	);
+
+	const libraryCategoryCounts = useMemo(() => {
+		const all = libraryTemplates;
+		return {
+			all: all.length,
+			official: all.filter(isOfficialEntry).length,
+			reference: all.filter(isReferenceEntry).length,
+			saved: all.filter((t) => Boolean(t?.userSaved)).length,
+		};
+	}, [libraryTemplates]);
+
+	const effectiveLibraryCategory: LibraryCategory =
+		libraryCategory === 'saved' && libraryCategoryCounts.saved === 0 ? 'all' : libraryCategory;
+
+	const libraryTemplatesFiltered = useMemo(() => {
+		let list = libraryTemplates;
+		if (effectiveLibraryCategory === 'official') {
+			list = list.filter(isOfficialEntry);
+		} else if (effectiveLibraryCategory === 'reference') {
+			list = list.filter(isReferenceEntry);
+		} else if (effectiveLibraryCategory === 'saved') {
+			list = list.filter((t) => Boolean(t?.userSaved));
+		}
+		if (librarySearch && librarySearch.trim().length) {
+			const q = librarySearch.toLowerCase().trim();
+			list = list.filter(
+				(t) =>
+					getTemplateTitle(t).toLowerCase().includes(q) ||
+					String(t?.id || '')
+						.toLowerCase()
+						.includes(q) ||
+					getTemplateSubtitle(t).toLowerCase().includes(q) ||
+					getTemplateGenre(t).toLowerCase().includes(q) ||
+					getTemplateVariant(t).toLowerCase().includes(q) ||
+					getTemplateDescription(t).toLowerCase().includes(q) ||
+					getCuriosityGame(t?.character).toLowerCase().includes(q) ||
+					resolveTemplateTraitSets(t).some((s) =>
+						String(s?.name || '')
+							.toLowerCase()
+							.includes(q),
+					),
+			);
+		}
+		return list;
+	}, [libraryTemplates, effectiveLibraryCategory, librarySearch]);
+
+	function resetLibraryFilters() {
+		setLibrarySearch('');
+		setLibraryCategory('all');
+	}
+
+	function openLibrary() {
+		setShowLibrary(true);
+		loadLibraryTemplates();
+	}
+
+	function useLibrary(tmpl: SheetTemplate, asTemplate = false, openPrint = false) {
+		setShowLibrary(false);
+		onCreateFromLibrary?.(tmpl, asTemplate, openPrint);
+	}
+
+	function createCharacter() {
+		if (selectedTemplateId && selectedTemplateId.startsWith('library:')) {
+			const id = selectedTemplateId.slice('library:'.length);
+			const tmpl = libraryTemplates.find((t) => t.id === id);
+			if (tmpl) {
+				useLibrary(tmpl, false, false);
+				return;
+			}
+		}
+		onCreateCharacter?.(false, selectedTemplateId || null);
+	}
+
+	function promptDeleteCharacter(character: Character) {
+		setCharacterToDelete(character);
+		setShowDeleteConfirm(true);
+	}
+
+	function cancelDeleteCharacter() {
+		setCharacterToDelete(null);
+		setShowDeleteConfirm(false);
+	}
+
+	function confirmDeleteCharacter() {
+		if (characterToDelete) {
+			onDeleteCharacter?.(characterToDelete.id);
+		}
+		setCharacterToDelete(null);
+		setShowDeleteConfirm(false);
+	}
+
+	function confirmDeleteAll() {
+		setShowDeleteAllConfirm(false);
+		onDeleteAllCharacters?.();
+	}
+
+	function resetRosterFilters() {
+		setRosterSearch('');
+		setFilterMode('all');
+	}
+
+	function importStart() {
+		inputFileRef.current?.click();
+	}
+
+	const deliverImportedCharacter = useCallback((character: ImportedCharacterRecord) => {
+		const dateProperties: Array<'dateCreated' | 'dateModified'> = ['dateCreated', 'dateModified'];
+		for (const property of dateProperties) {
+			const val = character[property];
+			if (typeof val === 'number') {
+				character[property] = new Date(val).toISOString();
+			}
+		}
+		onImportCharacterRef.current?.(character);
+	}, []);
+
+	const importNextQueueItem = useCallback(() => {
+		if (!importQueueRef.current.length || importBufferRef.current !== null) return;
+
+		const newCharacter = importQueueRef.current.shift();
+		if (!newCharacter) return;
+
+		const c = charactersRef.current.findIndex((existingCharacter) => existingCharacter.id === newCharacter.id);
+
+		const nextBuffer: ImportBuffer = {
+			newCharacter,
+			oldCharacterIndex: c,
+			oldCharacter: c !== -1 ? charactersRef.current[c] : null,
+		};
+
+		if (c !== -1) {
+			importBufferRef.current = nextBuffer;
+			setImportBuffer(nextBuffer);
+			setShowImportConfirm(true);
+		} else {
+			deliverImportedCharacter(newCharacter);
+			if (inputFileRef.current) inputFileRef.current.value = '';
+			if (importTimerRef.current !== null) clearTimeout(importTimerRef.current);
+			importTimerRef.current = setTimeout(() => {
+				importTimerRef.current = null;
+				importNextQueueItem();
+			}, 0);
+		}
+	}, [deliverImportedCharacter]);
+
+	function scheduleNextImport() {
+		if (importTimerRef.current !== null) clearTimeout(importTimerRef.current);
+		importTimerRef.current = setTimeout(() => {
+			importTimerRef.current = null;
+			importNextQueueItem();
+		}, 0);
+	}
+
+	function importCancel() {
+		setShowImportConfirm(false);
+		importBufferRef.current = null;
+		setImportBuffer(null);
+		if (inputFileRef.current) inputFileRef.current.value = '';
+		scheduleNextImport();
+	}
+
+	function importConfirm() {
+		const currentBuffer = importBufferRef.current;
+		if (!currentBuffer) return;
+		const character = currentBuffer.newCharacter;
+
+		setShowImportConfirm(false);
+		importBufferRef.current = null;
+		setImportBuffer(null);
+		if (inputFileRef.current) inputFileRef.current.value = '';
+
+		deliverImportedCharacter(character);
+
+		scheduleNextImport();
+	}
+
+	function processImportFiles(files: FileList | null | undefined) {
+		if (!files || !files.length) return;
+
+		setImportError('');
+
+		for (let i = 0; i < files.length; i++) {
+			const file = files[i];
+
+			if (file.size > 25 * 1024 * 1024) {
+				setImportError(`“${file.name}” is larger than 25 MB and was skipped.`);
+				continue;
+			}
+
+			const reader = new FileReader();
+			reader.onload = () => {
+				try {
+					const data = JSON.parse(reader.result as string);
+					if (
+						data &&
+						!Array.isArray(data) &&
+						data.format === 'character-curio-set' &&
+						data.traitSet &&
+						typeof data.traitSet === 'object'
+					) {
+						onImportSetPresets?.([data as SetPresetEntry]);
+						return;
+					}
+					let presetsAdded = 0;
+					if (data && !Array.isArray(data) && Array.isArray(data.presets) && data.presets.length > 0) {
+						onImportSetPresets?.(data.presets as SetPresetEntry[]);
+						presetsAdded = data.presets.length;
+					}
+					let candidates: unknown[] = [];
+					if (Array.isArray(data)) {
+						candidates = data;
+					} else if (data && data.characters && Array.isArray(data.characters)) {
+						candidates = data.characters;
+					} else if (
+						data &&
+						typeof data === 'object' &&
+						(data.id ||
+							typeof data.name === 'string' ||
+							Array.isArray(data.traitSets) ||
+							(data.sets && typeof data.sets === 'object' && !Array.isArray(data.sets)))
+					) {
+						candidates = [data];
+					} else if (data && data.data && typeof data.data === 'object') {
+						// Upstream envelope (e.g. { version: 2, data: {...} }): pass the
+						// whole envelope through - sanitizeImportedCharacter unwraps it
+						// and mints a fresh UUID when the payload has no id, so this
+						// imports as new.
+						candidates = Array.isArray(data.data) ? data.data : [data];
+					}
+					if (!candidates.length && presetsAdded === 0) {
+						setImportError(`No characters found in “${file.name}”.`);
+					}
+					let added = 0;
+					let templatesAdded = 0;
+					let invalidSkipped = 0;
+					candidates.forEach((char) => {
+						if (!characterCurioFunctions.isValidCurrentCharacter(char)) {
+							invalidSkipped++;
+							return;
+						}
+						if (characterCurioFunctions.isSheetTemplateFile(char)) {
+							onImportSheetTemplate?.(char as unknown as SheetTemplate);
+							templatesAdded++;
+							return;
+						}
+						const clean = characterCurioFunctions.sanitizeImportedCharacter(char);
+						if (clean) {
+							importQueueRef.current.push(clean);
+							added++;
+						}
+					});
+					const nonTemplateCandidates = candidates.filter((c) => !characterCurioFunctions.isSheetTemplateFile(c));
+					if (added < nonTemplateCandidates.length) {
+						const skippedCount = nonTemplateCandidates.length - added;
+						setImportError(
+							`Skipped ${skippedCount} invalid entr${skippedCount === 1 ? 'y' : 'ies'} in “${file.name}”.`,
+						);
+					}
+					if (invalidSkipped && added === 0 && templatesAdded === 0 && presetsAdded === 0) {
+						setImportError(characterCurioFunctions.INVALID_FILE_MESSAGE);
+					}
+					importNextQueueItem();
+				} catch {
+					setImportError(`Could not read “${file.name}” as a character file.`);
+				}
+			};
+			reader.onerror = () => {
+				setImportError('Could not read the selected file.');
+			};
+			reader.readAsText(file);
+		}
+	}
+
+	function importGetUploads(event: ChangeEvent<HTMLInputElement>) {
+		processImportFiles(event.target.files);
+	}
+
+	function onRosterDragOver(event: ReactDragEvent<HTMLElement>) {
+		if (!event.dataTransfer?.types?.includes('Files')) return;
+		event.preventDefault();
+		setIsDragOver(true);
+	}
+
+	function onRosterDragLeave(event: ReactDragEvent<HTMLElement>) {
+		const current = event.currentTarget;
+		const related = event.relatedTarget as Node | null;
+		if (current && related && current.contains(related)) return;
+		setIsDragOver(false);
+	}
+
+	function onRosterDrop(event: ReactDragEvent<HTMLElement>) {
+		setIsDragOver(false);
+		if (!event.dataTransfer?.files?.length) return;
+		event.preventDefault();
+		processImportFiles(event.dataTransfer.files);
+	}
+
+	function openSetBuilder(preset: SetPresetEntry | null = null) {
+		setEditingCustomPreset(preset);
+		setShowTraitSetMini(true);
+	}
+
+	function removeCustomPreset(id: string) {
+		if (onDeleteCustomPreset) {
+			onDeleteCustomPreset(id);
+			return;
+		}
+		const removed = characterCurioFunctions.getCustomSetPresets().find((p) => p.id === id);
+		const next = characterCurioFunctions.deleteCustomSetPreset(id);
+		setInternalCustomPresets(next);
+		if (removed) {
+			showToast(`Removed preset "${removed.label}"`, {
+				actionLabel: 'Undo',
+				onAction: () => {
+					characterCurioFunctions.upsertCustomSetPresets([removed]);
+				},
+			});
+		}
+	}
+
+	function handleApplyMiniSet(_updatedSet: TraitSet) {
+		setShowTraitSetMini(false);
+		setEditingCustomPreset(null);
+	}
+
+	return (
+		<section
+			className={cn('roster font-ui', isDragOver && 'is-drag-over')}
+			onDragOver={onRosterDragOver}
+			onDragLeave={onRosterDragLeave}
+			onDrop={onRosterDrop}
+		>
+			<div className="roster-inner">
+				<h1 className="sr-only">Character Roster</h1>
+
+				{/* COMMAND BAR: CREATE / LIBRARY / UTILITIES */}
+				<Card className="roster-button-container shadow-xs">
+					<div className="roster-button-container-inner">
+						<div className="roster-primary-actions">
+							<Button
+								variant="default"
+								className={cn(
+									'roster-button roster-button-library h-auto min-h-10 px-4 py-2 text-xs font-bold tracking-wider uppercase shadow-xs',
+									FOCUS_RING,
+								)}
+								onClick={(e: ReactMouseEvent<HTMLButtonElement>) => {
+									e.stopPropagation();
+									openLibrary();
+								}}
+							>
+								<span>
+									<BookOpen className="size-4" aria-hidden="true" /> Library
+								</span>
+							</Button>
+
+							<Button
+								variant="interactive"
+								className={cn(
+									'roster-button roster-button-new h-auto min-h-10 px-4 py-2 text-xs font-bold tracking-wider uppercase shadow-xs',
+									FOCUS_RING,
+								)}
+								onClick={(e: ReactMouseEvent<HTMLButtonElement>) => {
+									e.stopPropagation();
+									createCharacter();
+								}}
+							>
+								<span>
+									<Lightbulb className="size-4" aria-hidden="true" /> New Curiosity
+								</span>
+							</Button>
+
+							<label className="roster-template-picker border-border bg-card text-foreground transition-colors hover:border-ring/50">
+								<span className="picker-label">Template</span>
+								<select
+									id="roster-template-picker"
+									name="selectedTemplateId"
+									value={selectedTemplateId}
+									onChange={(e) => setSelectedTemplateId(e.target.value)}
+									className={cn('picker-select', FOCUS_RING)}
+									aria-label="Template"
+								>
+									<option value="">None</option>
+									{templateSheets.length > 0 && (
+										<optgroup label="Saved Templates">
+											{templateSheets.map((tmpl) => (
+												<option key={tmpl.id} value={tmpl.id}>
+													{tmpl.name || 'Unnamed Template'}
+												</option>
+											))}
+										</optgroup>
+									)}
+									<optgroup label="Library Templates">
+										{libraryTemplates.map((tmpl) => (
+											<option key={tmpl.id} value={`library:${tmpl.id}`}>
+												{getTemplateTitle(tmpl)}
+											</option>
+										))}
+									</optgroup>
+								</select>
+							</label>
+						</div>
+
+						<div className="roster-utility-actions">
+							<Button
+								variant="outline"
+								className={cn(
+									'roster-button roster-button-import h-auto min-h-10 px-4 py-2 text-xs font-bold tracking-wider uppercase',
+									FOCUS_RING,
+								)}
+								onClick={(e) => {
+									e.stopPropagation();
+									importStart();
+								}}
+							>
+								<span>
+									<Upload className="size-4" aria-hidden="true" /> Import
+								</span>
+							</Button>
+
+							<Button
+								variant="outline"
+								className={cn(
+									'roster-button roster-button-card-builder h-auto min-h-10 px-4 py-2 text-xs font-bold tracking-wider uppercase',
+									FOCUS_RING,
+								)}
+								onClick={(e) => {
+									e.stopPropagation();
+									openSetBuilder(null);
+								}}
+							>
+								<span>
+									<LayoutGrid className="size-4" aria-hidden="true" /> Set Builder
+								</span>
+							</Button>
+
+							{(characters.length > 0 || (effectiveCustomPresets && effectiveCustomPresets.length > 0)) && (
+								<Button
+									variant="outline"
+									className={cn(
+										'roster-button roster-button-export h-auto min-h-10 px-4 py-2 text-xs font-bold tracking-wider uppercase',
+										FOCUS_RING,
+									)}
+									onClick={(e) => {
+										e.stopPropagation();
+										onExportAllCharacters?.();
+									}}
+								>
+									<span>
+										<FileDown className="size-4" aria-hidden="true" /> Export All
+									</span>
+								</Button>
+							)}
+
+							{characters.length > 0 && (
+								<Button
+									variant="outline"
+									className={cn(
+										'roster-button roster-button-delete-all h-auto min-h-10 px-4 py-2 text-xs font-bold tracking-wider uppercase text-destructive border-destructive/35 hover:bg-destructive/10 hover:text-destructive',
+										FOCUS_RING,
+									)}
+									onClick={(e) => {
+										e.stopPropagation();
+										setShowDeleteAllConfirm(true);
+									}}
+								>
+									<span>
+										<Trash2 className="size-4" aria-hidden="true" /> Delete All
+									</span>
+								</Button>
+							)}
+						</div>
+
+						{importError && (
+							<div className="roster-import-error" role="alert">
+								{importError}
+							</div>
+						)}
+					</div>
+				</Card>
+
+				{/* SEARCH & FILTER CONTROLS */}
+				{characters.length > 0 && (
+					<div className="roster-controls-bar">
+						<div role="search" className="roster-search">
+							<div className="roster-search-input">
+								<Search className="roster-search-icon size-4" aria-hidden="true" />
+								<input
+									type="text"
+									id="roster-search"
+									name="rosterSearch"
+									value={rosterSearch}
+									onChange={(e) => setRosterSearch(e.target.value)}
+									placeholder="Search curiosities, games, or tags..."
+									aria-label="Search characters"
+									autoCorrect="off"
+									autoCapitalize="none"
+									spellCheck={false}
+									className={cn('transition-colors', FOCUS_RING)}
+								/>
+								{rosterSearch && (
+									<Button
+										variant="ghost"
+										size="icon-xs"
+										className={cn('roster-search-clear rounded-full', FOCUS_RING)}
+										aria-label="Clear search"
+										onClick={() => setRosterSearch('')}
+									>
+										<X className="size-3.5" aria-hidden="true" />
+									</Button>
+								)}
+							</div>
+						</div>
+
+						<div className="roster-filter-tabs" role="group" aria-label="Filter sheets">
+							<Button
+								variant={filterMode === 'all' ? 'default' : 'outline'}
+								size="sm"
+								className={cn(
+									filterMode === 'all' &&
+										'active text-primary-foreground [&_.tab-count]:text-primary-foreground [&_.tab-count]:opacity-100',
+									'h-auto rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide',
+									FOCUS_RING,
+								)}
+								aria-pressed={filterMode === 'all'}
+								onClick={() => setFilterMode('all')}
+							>
+								All <span className="tab-count">({allCount})</span>
+							</Button>
+							<Button
+								variant={filterMode === 'characters' ? 'default' : 'outline'}
+								size="sm"
+								className={cn(
+									filterMode === 'characters' &&
+										'active text-primary-foreground [&_.tab-count]:text-primary-foreground [&_.tab-count]:opacity-100',
+									'h-auto rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide',
+									FOCUS_RING,
+								)}
+								aria-pressed={filterMode === 'characters'}
+								onClick={() => setFilterMode('characters')}
+							>
+								Curiosities <span className="tab-count">({characterCount})</span>
+							</Button>
+							<Button
+								variant={filterMode === 'templates' ? 'default' : 'outline'}
+								size="sm"
+								className={cn(
+									filterMode === 'templates' &&
+										'active text-primary-foreground [&_.tab-count]:text-primary-foreground [&_.tab-count]:opacity-100',
+									'h-auto rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide',
+									FOCUS_RING,
+								)}
+								aria-pressed={filterMode === 'templates'}
+								onClick={() => setFilterMode('templates')}
+							>
+								Templates <span className="tab-count">({templateCount})</span>
+							</Button>
+						</div>
+					</div>
+				)}
+
+				{/* EMPTY ROSTER ONBOARDING & STARTER SHOWCASES */}
+				{characters.length === 0 ? (
+					<section className="roster-onboarding" aria-label="Featured templates">
+						<div className="roster-onboarding-header">
+							<div>
+								<h2 className="roster-onboarding-title">Featured Templates</h2>
+								<p className="roster-onboarding-sub">
+									No saved sheets yet. Pick a template, start blank, or import JSON.
+								</p>
+							</div>
+							<Button
+								variant="outline"
+								size="sm"
+								className={cn('roster-onboarding-browse h-auto rounded-full text-xs font-bold uppercase', FOCUS_RING)}
+								onClick={openLibrary}
+							>
+								<span>All ({libraryTemplates.length})</span>
+								<ArrowRight className="size-3.5" aria-hidden="true" />
+							</Button>
+						</div>
+
+						<div className="roster-starter-grid">
+							{starterShowcases.map((tmpl) => {
+								const heroUrl = cardHeroImage(tmpl);
+								const safeHero = heroUrl ? safeImageUrl(heroUrl) : '';
+								const genre = getTemplateGenre(tmpl);
+								const subtitle = getTemplateSubtitle(tmpl);
+								const desc = cardDescription(tmpl);
+								return (
+									<article
+										className="roster-starter-card border-border bg-card text-card-foreground shadow-xs transition-all hover:border-primary/40 hover:shadow-md"
+										key={String(tmpl.id)}
+									>
+										<div className="roster-starter-top">
+											{heroUrl ? (
+												<img
+													className="roster-starter-thumb"
+													src={safeHero}
+													alt=""
+													width={64}
+													height={64}
+													loading="lazy"
+													decoding="async"
+												/>
+											) : (
+												<div className="roster-starter-schematic" aria-hidden="true">
+													{cardSchematicBlocks(tmpl)
+														.slice(0, 4)
+														.map((kind, idx) => (
+															<span key={idx} className={cn('starter-schematic-block', `is-${kind}`)} />
+														))}
+												</div>
+											)}
+
+											<div className="roster-starter-meta">
+												{genre && (
+													<Badge variant="interactive" className="roster-starter-genre rounded-md">
+														{genre}
+													</Badge>
+												)}
+												<h3 className="roster-starter-title">{getTemplateTitle(tmpl)}</h3>
+												{subtitle && <div className="roster-starter-subtitle">{subtitle}</div>}
+											</div>
+										</div>
+
+										{desc && <p className="roster-starter-desc">{desc}</p>}
+
+										<footer className="roster-starter-actions">
+											{tmpl.character && (
+												<Button
+													variant="outline"
+													className={cn(
+														'roster-starter-btn secondary h-auto min-h-9.5 text-xs font-bold uppercase tracking-wide',
+														FOCUS_RING,
+													)}
+													onClick={() => onPreviewTemplate?.(tmpl)}
+												>
+													<Eye className="size-3.5" aria-hidden="true" />
+													<span>Preview</span>
+												</Button>
+											)}
+											<Button
+												variant="default"
+												className={cn(
+													'roster-starter-btn primary h-auto min-h-9.5 text-xs font-bold uppercase tracking-wide shadow-xs',
+													FOCUS_RING,
+												)}
+												onClick={() => useLibrary(tmpl, false, false)}
+											>
+												<Plus className="size-3.5" aria-hidden="true" />
+												<span>Use</span>
+											</Button>
+										</footer>
+									</article>
+								);
+							})}
+						</div>
+					</section>
+				) : charactersFiltered.length === 0 ? (
+					<Card className="roster-empty shadow-xs">
+						<Search className="size-6 text-muted-foreground" aria-hidden="true" />
+						<p>No matching sheets.</p>
+						<Button
+							variant="outline"
+							size="sm"
+							className={cn('roster-empty-reset h-auto rounded-full text-xs font-bold uppercase', FOCUS_RING)}
+							onClick={resetRosterFilters}
+						>
+							Reset
+						</Button>
+					</Card>
+				) : null}
+
+				{/* CHARACTER LIST */}
+				{charactersFiltered.length > 0 && (
+					<ul className="roster-list">
+						{charactersFiltered.map((character) => {
+							const game = getCuriosityGame(character);
+							const thumbUrl = getCuriosityThumbnailUrl(character);
+							const safeThumb = thumbUrl ? safeImageUrl(thumbUrl) : '';
+							const alignment = getView(getCuriosityPortrait(character))?.alignment || 'center';
+							const displayTitle = character.name || game || 'Unnamed';
+							const description = getIdentityText(character, 'description');
+
+							return (
+								<li
+									className="roster-item border-border bg-card text-card-foreground shadow-xs transition-all hover:border-primary/40 hover:shadow-md"
+									key={character.id}
+								>
+									<div className="roster-item-media">
+										<button
+											type="button"
+											className={cn('roster-item-portrait', `alignment-${alignment}`, FOCUS_RING)}
+											aria-label={`Open ${displayTitle}`}
+											onClick={(e) => {
+												e.stopPropagation();
+												onLoadCharacter?.(character.id);
+											}}
+										>
+											{thumbUrl ? (
+												<img src={safeThumb} alt="" width={160} height={160} loading="lazy" decoding="async" />
+											) : (
+												<span className="roster-item-portrait-placeholder">
+													<Lightbulb className="size-8" aria-hidden="true" />
+												</span>
+											)}
+										</button>
+									</div>
+
+									<div className="roster-item-header">
+										<div className="roster-item-title-row">
+											<h2 className="roster-item-name">
+												<button
+													type="button"
+													className={cn('roster-item-name-btn', !character.name && 'is-unnamed', FOCUS_RING)}
+													onClick={(e) => {
+														e.stopPropagation();
+														onLoadCharacter?.(character.id);
+													}}
+												>
+													{displayTitle}
+												</button>
+											</h2>
+											{character.isTemplate && (
+												<Badge
+													variant="default"
+													className="roster-badge-template rounded-sm px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider"
+												>
+													<Bookmark className="size-3 fill-current" aria-hidden="true" /> Template
+												</Badge>
+											)}
+											{openCharacterIDs.includes(character.id) && (
+												<Badge
+													variant="interactive"
+													className="roster-badge-active rounded-sm px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider"
+												>
+													Active
+												</Badge>
+											)}
+										</div>
+
+										{game && character.name && game !== character.name && (
+											<div className="roster-item-game">{game}</div>
+										)}
+
+										<div className="roster-date">
+											<span className="roster-date-label">Updated </span>
+											<span>{renderDate(character.dateModified)}</span>
+										</div>
+									</div>
+
+									<div className="roster-item-body">
+										{description && <div className="roster-description">{description}</div>}
+
+										{Array.isArray(character.tags) && character.tags.length > 0 && (
+											<div className="roster-tags">
+												{character.tags.map((tag, tIdx) => (
+													<Button
+														variant="outline"
+														size="xs"
+														className={cn(
+															'roster-tag-chip h-auto rounded-full px-2 py-0.5 text-xs font-semibold',
+															FOCUS_RING,
+														)}
+														key={`${character.id}-tag-${tIdx}`}
+														onClick={(e) => {
+															e.stopPropagation();
+															setRosterSearch(tag);
+														}}
+														title={`Filter by tag ${tag}`}
+													>
+														<Tag className="size-3" aria-hidden="true" />
+														<span>{tag}</span>
+													</Button>
+												))}
+											</div>
+										)}
+
+										<div className="roster-item-button-container">
+											<div className="roster-item-actions-primary">
+												{character.isTemplate && (
+													<Button
+														variant="interactive"
+														size="sm"
+														className={cn(
+															'roster-item-button roster-button-use-template h-auto min-h-9.5 text-xs font-bold uppercase tracking-wide shadow-xs',
+															FOCUS_RING,
+														)}
+														onClick={(e) => {
+															e.stopPropagation();
+															onCreateFromTemplate?.(character.id);
+														}}
+														title="Create a new character from this template"
+													>
+														<span>
+															<Sparkles className="size-3.5" aria-hidden="true" /> Use
+														</span>
+													</Button>
+												)}
+
+												{!character.isTemplate && (
+													<Button
+														variant="interactive"
+														size="sm"
+														className={cn(
+															'roster-item-button roster-button-play h-auto min-h-9.5 text-xs font-bold uppercase tracking-wide shadow-xs',
+															FOCUS_RING,
+														)}
+														onClick={(e) => {
+															e.stopPropagation();
+															onPlayCharacter?.(character.id);
+														}}
+													>
+														<span>
+															<Dices className="size-3.5" aria-hidden="true" /> Play
+														</span>
+													</Button>
+												)}
+
+												<Button
+													variant="interactive"
+													size="sm"
+													className={cn(
+														'roster-item-button roster-button-open h-auto min-h-9.5 text-xs font-bold uppercase tracking-wide shadow-xs',
+														FOCUS_RING,
+													)}
+													onClick={(e) => {
+														e.stopPropagation();
+														onLoadCharacter?.(character.id);
+													}}
+												>
+													<span>
+														<Eye className="size-3.5" aria-hidden="true" /> Open
+													</span>
+												</Button>
+											</div>
+
+											<div className="roster-item-actions-utility">
+												<Button
+													variant="outline"
+													size="sm"
+													className={cn(
+														'roster-item-button is-utility roster-button-duplicate h-auto min-h-9.5 text-xs font-bold uppercase tracking-wide',
+														FOCUS_RING,
+													)}
+													onClick={(e) => {
+														e.stopPropagation();
+														onDuplicateCharacter?.(character.id);
+													}}
+												>
+													<span>
+														<Copy className="size-3.5" aria-hidden="true" /> Duplicate
+													</span>
+												</Button>
+
+												<Button
+													variant="outline"
+													size="sm"
+													className={cn(
+														'roster-item-button is-utility roster-button-toggle-template h-auto min-h-9.5 text-xs font-bold uppercase tracking-wide',
+														FOCUS_RING,
+													)}
+													onClick={(e) => {
+														e.stopPropagation();
+														onToggleTemplate?.(character.id);
+													}}
+													title={character.isTemplate ? 'Convert to regular character' : 'Save as template'}
+												>
+													<span>
+														<Bookmark
+															className={cn('size-3.5', character.isTemplate && 'fill-current')}
+															aria-hidden="true"
+														/>{' '}
+														{character.isTemplate ? 'Template' : 'Set Template'}
+													</span>
+												</Button>
+
+												<Button
+													variant="outline"
+													size="sm"
+													className={cn(
+														'roster-item-button is-utility roster-button-export h-auto min-h-9.5 text-xs font-bold uppercase tracking-wide',
+														FOCUS_RING,
+													)}
+													onClick={(e) => {
+														e.stopPropagation();
+														onExportCharacter?.(character.id);
+													}}
+												>
+													<span>
+														<Download className="size-3.5" aria-hidden="true" /> Export
+													</span>
+												</Button>
+
+												<Button
+													variant="outline"
+													size="sm"
+													className={cn(
+														'roster-item-button is-utility roster-button-delete h-auto min-h-9.5 text-xs font-bold uppercase tracking-wide text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive',
+														FOCUS_RING,
+													)}
+													onClick={(e) => {
+														e.stopPropagation();
+														promptDeleteCharacter(character);
+													}}
+												>
+													<span>
+														<Trash2 className="size-3.5" aria-hidden="true" /> Delete
+													</span>
+												</Button>
+											</div>
+										</div>
+									</div>
+								</li>
+							);
+						})}
+					</ul>
+				)}
+
+				{/* CUSTOM SET PRESETS GALLERY */}
+				{effectiveCustomPresets && effectiveCustomPresets.length > 0 && (
+					<>
+						<Separator decorative className="my-1 opacity-75" />
+						<Card className="p-4 shadow-xs">
+							<section className="roster-onboarding roster-presets" aria-label="Saved set presets">
+								<div className="roster-onboarding-header">
+									<div>
+										<h2 className="roster-onboarding-title">Saved Set Presets</h2>
+										<p className="roster-onboarding-sub">Custom trait sets ready for any sheet.</p>
+									</div>
+									<Button
+										variant="outline"
+										size="sm"
+										className={cn(
+											'roster-onboarding-browse h-auto rounded-full text-xs font-bold uppercase',
+											FOCUS_RING,
+										)}
+										onClick={() => openSetBuilder(null)}
+									>
+										<LayoutGrid className="size-3.5" aria-hidden="true" />
+										<span>Set Builder</span>
+									</Button>
+								</div>
+
+								<div className="preset-gallery-grid">
+									{effectiveCustomPresets.map((preset) => (
+										<PresetGalleryCard
+											key={`roster-preset-${preset.id}`}
+											preset={preset}
+											editable={Boolean(TraitSetMiniComp)}
+											editLabel="Edit saved preset"
+											deletable
+											deleteLabel="Delete saved preset"
+											onAdd={() => openSetBuilder(preset)}
+											onEdit={() => openSetBuilder(preset)}
+											onDelete={() => removeCustomPreset(preset.id)}
+										/>
+									))}
+								</div>
+							</section>
+						</Card>
+					</>
+				)}
+
+				{/* FILE INPUT */}
+				<input
+					className="roster-input"
+					id="roster-import-file"
+					name="importFile"
+					type="file"
+					ref={inputFileRef}
+					onChange={importGetUploads}
+					multiple
+					accept=".json,.curio.json,.character.curio.json,.template.curio.json,.bundle.curio.json,application/json"
+					aria-label="Import character files"
+				/>
+			</div>
+
+			{/* IMPORT REPLACE CONFIRMATION MODAL */}
+			{showImportConfirm && (
+				<ModalDialog
+					open={showImportConfirm}
+					label="Replace existing character"
+					dialogClass="modal-confirm"
+					onClose={importCancel}
+				>
+					<button
+						type="button"
+						className={cn(
+							'modal-close inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
+							FOCUS_RING,
+						)}
+						aria-label="Close"
+						onClick={(e) => {
+							e.preventDefault();
+							importCancel();
+						}}
+					>
+						<X className="size-5" aria-hidden="true" />
+					</button>
+					<div className="modal-inner">
+						<p>A character with this ID already exists. Do you want to replace it?</p>
+
+						<div className="modal-import-details">
+							<div>
+								<p>
+									<span className="modal-import-prefix">Replace this…</span>
+									<br />
+									{importBuffer?.oldCharacter?.name}
+									<br />
+									<span className="modal-import-date">{renderDate(importBuffer?.oldCharacter?.dateModified)}</span>
+								</p>
+							</div>
+							<div>
+								<p>
+									<span className="modal-import-prefix">…with this?</span>
+									<br />
+									{importBuffer?.newCharacter?.name}
+									<br />
+									<span className="modal-import-date">
+										{renderDate(importBuffer?.newCharacter?.dateModified)}{' '}
+										<span className="modal-import-date-suffix">
+											(
+											{getRelativeDateLabel(
+												importBuffer?.oldCharacter?.dateModified,
+												importBuffer?.newCharacter?.dateModified,
+											)}
+											)
+										</span>
+									</span>
+								</p>
+							</div>
+						</div>
+
+						<Separator decorative className="my-3 opacity-70" />
+
+						<div className="modal-button-container">
+							<div className="modal-button-container-inner">
+								<Button
+									variant="default"
+									className={cn('modal-button modal-button-primary modal-button-yes', FOCUS_RING)}
+									onClick={(e) => {
+										e.stopPropagation();
+										importConfirm();
+									}}
+								>
+									<span>
+										<Check className="size-4" aria-hidden="true" /> Import
+									</span>
+								</Button>
+								<Button
+									variant="outline"
+									className={cn('modal-button modal-button-no', FOCUS_RING)}
+									onClick={(e) => {
+										e.stopPropagation();
+										importCancel();
+									}}
+								>
+									<span>
+										<X className="size-4" aria-hidden="true" /> Cancel
+									</span>
+								</Button>
+							</div>
+						</div>
+					</div>
+				</ModalDialog>
+			)}
+
+			{/* DELETE CHARACTER CONFIRMATION MODAL */}
+			{showDeleteConfirm && characterToDelete && (
+				<ModalDialog
+					open={showDeleteConfirm}
+					label="Delete character"
+					dialogClass="modal-confirm"
+					onClose={cancelDeleteCharacter}
+				>
+					<button
+						type="button"
+						className={cn(
+							'modal-close inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
+							FOCUS_RING,
+						)}
+						aria-label="Close"
+						onClick={(e) => {
+							e.preventDefault();
+							cancelDeleteCharacter();
+						}}
+					>
+						<X className="size-5" aria-hidden="true" />
+					</button>
+					<div className="modal-inner">
+						<p>
+							Are you sure you want to delete{' '}
+							<strong>
+								{characterToDelete.name && characterToDelete.name.length ? characterToDelete.name : 'this character'}
+							</strong>
+							?
+						</p>
+						<p className="modal-warning-text inline-flex items-center justify-center gap-1.5">
+							<AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+							<span>This action cannot be undone.</span>
+						</p>
+						<Separator decorative className="my-3 opacity-70" />
+						<div className="modal-button-container">
+							<div className="modal-button-container-inner">
+								<Button
+									variant="destructive"
+									className={cn('modal-button modal-button-primary modal-button-delete', FOCUS_RING)}
+									onClick={(e) => {
+										e.stopPropagation();
+										confirmDeleteCharacter();
+									}}
+								>
+									<span>
+										<Trash2 className="size-4" aria-hidden="true" /> Delete
+									</span>
+								</Button>
+								<Button
+									variant="outline"
+									className={cn('modal-button modal-button-no', FOCUS_RING)}
+									onClick={(e) => {
+										e.stopPropagation();
+										cancelDeleteCharacter();
+									}}
+								>
+									<span>
+										<X className="size-4" aria-hidden="true" /> Cancel
+									</span>
+								</Button>
+							</div>
+						</div>
+					</div>
+				</ModalDialog>
+			)}
+
+			{/* DELETE ALL CHARACTERS CONFIRMATION MODAL */}
+			{showDeleteAllConfirm && (
+				<ModalDialog
+					open={showDeleteAllConfirm}
+					label="Delete all characters"
+					dialogClass="modal-confirm"
+					onClose={() => setShowDeleteAllConfirm(false)}
+				>
+					<button
+						type="button"
+						className={cn(
+							'modal-close inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
+							FOCUS_RING,
+						)}
+						aria-label="Close"
+						onClick={(e) => {
+							e.preventDefault();
+							setShowDeleteAllConfirm(false);
+						}}
+					>
+						<X className="size-5" aria-hidden="true" />
+					</button>
+					<div className="modal-inner">
+						<p>
+							Are you sure you want to delete <strong>all {characters.length} characters and templates</strong>?
+						</p>
+						<p className="modal-warning-text inline-flex items-center justify-center gap-1.5">
+							<AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+							<span>This action cannot be undone. Consider exporting a backup first.</span>
+						</p>
+						<Separator decorative className="my-3 opacity-70" />
+						<div className="modal-button-container">
+							<div className="modal-button-container-inner">
+								<Button
+									variant="destructive"
+									className={cn('modal-button modal-button-primary modal-button-delete', FOCUS_RING)}
+									onClick={(e) => {
+										e.stopPropagation();
+										confirmDeleteAll();
+									}}
+								>
+									<span>
+										<Trash2 className="size-4" aria-hidden="true" /> Delete All
+									</span>
+								</Button>
+								<Button
+									variant="outline"
+									className={cn('modal-button modal-button-no', FOCUS_RING)}
+									onClick={(e) => {
+										e.stopPropagation();
+										setShowDeleteAllConfirm(false);
+									}}
+								>
+									<span>
+										<X className="size-4" aria-hidden="true" /> Cancel
+									</span>
+								</Button>
+							</div>
+						</div>
+					</div>
+				</ModalDialog>
+			)}
+
+			{/* LIBRARY MODAL */}
+			{showLibrary && (
+				<ModalDialog
+					open={showLibrary}
+					label="Template library"
+					dialogClass="modal-library"
+					onClose={() => setShowLibrary(false)}
+				>
+					<button
+						type="button"
+						className={cn(
+							'modal-close inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
+							FOCUS_RING,
+						)}
+						aria-label="Close"
+						onClick={(e) => {
+							e.preventDefault();
+							setShowLibrary(false);
+						}}
+					>
+						<X className="size-5" aria-hidden="true" />
+					</button>
+					<div className="modal-inner">
+						<header className="library-header">
+							<div className="library-title-row">
+								<h2>
+									<BookOpen className="size-5 text-primary" aria-hidden="true" />
+									<span>Library</span>
+								</h2>
+								<Badge variant="muted" className="library-count" aria-label="Visible templates">
+									{libraryTemplatesFiltered.length}
+									{libraryTemplatesFiltered.length !== libraryTemplates.length && ` / ${libraryTemplates.length}`}
+								</Badge>
+							</div>
+
+							<div role="search" className="library-controls">
+								<div className="library-search-input">
+									<Search className="library-search-icon size-4" aria-hidden="true" />
+									<input
+										type="text"
+										id="library-search"
+										name="librarySearch"
+										value={librarySearch}
+										onChange={(e) => setLibrarySearch(e.target.value)}
+										placeholder="Search name, genre, or trait sets..."
+										aria-label="Search templates"
+										autoCorrect="off"
+										autoCapitalize="none"
+										spellCheck={false}
+										className={cn('transition-colors', FOCUS_RING)}
+									/>
+									{librarySearch && (
+										<Button
+											variant="ghost"
+											size="icon-xs"
+											className={cn('library-search-clear', FOCUS_RING)}
+											aria-label="Clear search"
+											onClick={() => setLibrarySearch('')}
+										>
+											<X className="size-3.5" aria-hidden="true" />
+										</Button>
+									)}
+								</div>
+
+								<div className="library-filter-pills" role="group" aria-label="Filter templates">
+									<Button
+										variant={effectiveLibraryCategory === 'all' ? 'default' : 'outline'}
+										size="sm"
+										className={cn(
+											'library-filter-pill h-auto rounded-full px-3 py-1 text-xs font-bold',
+											effectiveLibraryCategory === 'all' &&
+												'active text-primary-foreground [&_.library-filter-count]:text-primary-foreground [&_.library-filter-count]:opacity-100',
+											FOCUS_RING,
+										)}
+										aria-pressed={effectiveLibraryCategory === 'all'}
+										onClick={() => setLibraryCategory('all')}
+									>
+										All <span className="library-filter-count">{libraryCategoryCounts.all}</span>
+									</Button>
+									<Button
+										variant={effectiveLibraryCategory === 'official' ? 'default' : 'outline'}
+										size="sm"
+										className={cn(
+											'library-filter-pill h-auto rounded-full px-3 py-1 text-xs font-bold',
+											effectiveLibraryCategory === 'official' &&
+												'active text-primary-foreground [&_.library-filter-count]:text-primary-foreground [&_.library-filter-count]:opacity-100',
+											FOCUS_RING,
+										)}
+										aria-pressed={effectiveLibraryCategory === 'official'}
+										onClick={() => setLibraryCategory('official')}
+									>
+										Official <span className="library-filter-count">{libraryCategoryCounts.official}</span>
+									</Button>
+									<Button
+										variant={effectiveLibraryCategory === 'reference' ? 'default' : 'outline'}
+										size="sm"
+										className={cn(
+											'library-filter-pill h-auto rounded-full px-3 py-1 text-xs font-bold',
+											effectiveLibraryCategory === 'reference' &&
+												'active text-primary-foreground [&_.library-filter-count]:text-primary-foreground [&_.library-filter-count]:opacity-100',
+											FOCUS_RING,
+										)}
+										aria-pressed={effectiveLibraryCategory === 'reference'}
+										onClick={() => setLibraryCategory('reference')}
+									>
+										Reference <span className="library-filter-count">{libraryCategoryCounts.reference}</span>
+									</Button>
+									{libraryCategoryCounts.saved > 0 && (
+										<Button
+											variant={effectiveLibraryCategory === 'saved' ? 'default' : 'outline'}
+											size="sm"
+											className={cn(
+												'library-filter-pill h-auto rounded-full px-3 py-1 text-xs font-bold',
+												effectiveLibraryCategory === 'saved' &&
+													'active text-primary-foreground [&_.library-filter-count]:text-primary-foreground [&_.library-filter-count]:opacity-100',
+												FOCUS_RING,
+											)}
+											aria-pressed={effectiveLibraryCategory === 'saved'}
+											onClick={() => setLibraryCategory('saved')}
+										>
+											Saved <span className="library-filter-count">{libraryCategoryCounts.saved}</span>
+										</Button>
+									)}
+								</div>
+							</div>
+						</header>
+
+						<div className="library-body">
+							{libraryLoading && (
+								<div className="library-loading">
+									<Loader2 className="size-5 animate-spin" aria-hidden="true" />
+									<span>Loading Library…</span>
+								</div>
+							)}
+							{libraryError && <div className="roster-import-error">{libraryError}</div>}
+							{!libraryLoading && !libraryError && libraryTemplatesFiltered.length === 0 && (
+								<div className="library-empty">
+									<Search className="size-6 text-muted-foreground" aria-hidden="true" />
+									<p>No matching templates.</p>
+									<Button
+										variant="outline"
+										size="sm"
+										className={cn('btn-library secondary h-auto', FOCUS_RING)}
+										onClick={resetLibraryFilters}
+									>
+										Reset
+									</Button>
+								</div>
+							)}
+							{libraryTemplatesFiltered.length > 0 && (
+								<div className="library-grid">
+									{libraryTemplatesFiltered.map((tmpl) => {
+										const genre = getTemplateGenre(tmpl);
+										const metaBadges = cardMetaBadges(tmpl);
+										const listingUrl = safeLinkUrl(getTemplateListing(tmpl)?.url);
+										const title = getTemplateTitle(tmpl);
+										const subtitle = getTemplateSubtitle(tmpl);
+										const heroImage = cardHeroImage(tmpl);
+										const safeHero = heroImage ? safeImageUrl(heroImage) : '';
+										const hasRatings = cardHasRatings(tmpl);
+										const ringChar = heroImage ? cardRingCharacter(tmpl) : null;
+										const traitTags = cardTraitTags(tmpl);
+										const desc = cardDescription(tmpl);
+										const isLandscape =
+											(getView(tmpl.character)?.pageOrientation || getView(tmpl.character)?.orientation) ===
+											'landscape';
+
+										return (
+											<article
+												className="library-card border-border bg-card text-card-foreground shadow-xs transition-all hover:border-primary/40 hover:shadow-md"
+												key={tmpl.id}
+											>
+												<header className="library-card-header">
+													{(genre || tmpl.userSaved || metaBadges.length > 0) && (
+														<div className="library-card-badges">
+															{(genre || tmpl.userSaved) && (
+																<Badge variant="interactive" className="badge-genre rounded-md">
+																	{genre || 'Saved'}
+																</Badge>
+															)}
+															{metaBadges.map((badge) => (
+																<Badge variant="muted" className="badge-meta rounded-md" key={badge}>
+																	{badge}
+																</Badge>
+															))}
+														</div>
+													)}
+													<h3 className="library-card-title">
+														{listingUrl ? (
+															<a href={listingUrl} target="_blank" rel="noopener noreferrer" className={FOCUS_RING}>
+																{title}
+															</a>
+														) : (
+															title
+														)}
+													</h3>
+													{subtitle && <div className="library-card-subtitle">{subtitle}</div>}
+												</header>
+
+												{heroImage && ringChar ? (
+													<div className={cn('library-card-hero', !hasRatings && 'is-portrait-only')}>
+														<div className="portrait portrait-shape-circle">
+															<div className="portrait-inner">
+																<div
+																	className="portrait-circle portrait-alignment-top-center"
+																	style={{ backgroundImage: `url(${safeHero})` }}
+																/>
+																<TraitSetFrame mode="portrait" traitSet={ringChar.traitSets[0]} />
+															</div>
+															{hasRatings && (
+																<PortraitRing character={ringChar} editing={EMPTY_EDITING} ringTraitID={0} />
+															)}
+														</div>
+													</div>
+												) : (
+													<div className="library-card-schematic" aria-hidden="true">
+														<div className={cn('schematic-page', isLandscape && 'is-landscape')}>
+															{cardSchematicBlocks(tmpl).map((kind, idx) => (
+																<span key={idx} className={cn('schematic-block', `schematic-${kind}`)} />
+															))}
+														</div>
+														<span className="schematic-caption">
+															{traitTags.visible.length + traitTags.overflow} trait sets
+														</span>
+													</div>
+												)}
+
+												{desc && <p className="library-card-desc">{desc}</p>}
+
+												<footer className="library-card-footer">
+													{traitTags.visible.length > 0 && (
+														<div className="library-card-traits">
+															{traitTags.visible.map((name) => (
+																<Badge variant="outline" className="trait-tag rounded-md" key={name}>
+																	{name}
+																</Badge>
+															))}
+															{traitTags.overflow > 0 && (
+																<Badge variant="muted" className="trait-tag trait-tag-more rounded-md">
+																	+{traitTags.overflow}
+																</Badge>
+															)}
+														</div>
+													)}
+													<div className="library-card-actions">
+														<div className="library-actions-primary">
+															{tmpl.character && (
+																<Button
+																	variant="secondary"
+																	size="sm"
+																	className={cn(
+																		'btn-library secondary h-auto min-h-9 flex-1 text-xs font-bold',
+																		FOCUS_RING,
+																	)}
+																	onClick={() => onPreviewTemplate?.(tmpl)}
+																	title="Preview sheet"
+																>
+																	<Eye className="size-3.5" aria-hidden="true" />
+																	<span>Preview</span>
+																</Button>
+															)}
+															<Button
+																variant="default"
+																size="sm"
+																className={cn(
+																	'btn-library primary h-auto min-h-9 flex-1 text-xs font-bold',
+																	FOCUS_RING,
+																)}
+																onClick={() => useLibrary(tmpl, false, false)}
+																title="Create character"
+															>
+																<Plus className="size-3.5" aria-hidden="true" />
+																<span>Character</span>
+															</Button>
+														</div>
+														<div className="library-actions-utility">
+															<Button
+																variant="ghost"
+																size="sm"
+																className={cn('btn-library subtle h-auto min-h-9 flex-1 text-xs font-bold', FOCUS_RING)}
+																onClick={() => useLibrary(tmpl, true, false)}
+																title="Save template"
+															>
+																<Bookmark className="size-3.5" aria-hidden="true" />
+																<span>Template</span>
+															</Button>
+															<Button
+																variant="ghost"
+																size="sm"
+																className={cn(
+																	'btn-library subtle print h-auto min-h-9 flex-1 text-xs font-bold',
+																	FOCUS_RING,
+																)}
+																onClick={() => useLibrary(tmpl, false, true)}
+																title="Print sheet"
+															>
+																<Printer className="size-3.5" aria-hidden="true" />
+																<span>Print</span>
+															</Button>
+															{isSavedSheetTemplate(tmpl) && (
+																<Button
+																	variant="ghost"
+																	size="sm"
+																	className={cn(
+																		'btn-library subtle danger h-auto min-h-9 flex-1 text-xs font-bold text-destructive hover:text-destructive',
+																		FOCUS_RING,
+																	)}
+																	onClick={() => onDeleteSheetTemplate?.(tmpl.id)}
+																	title="Remove template"
+																>
+																	<Trash2 className="size-3.5" aria-hidden="true" />
+																	<span>Remove</span>
+																</Button>
+															)}
+														</div>
+													</div>
+												</footer>
+											</article>
+										);
+									})}
+								</div>
+							)}
+						</div>
+					</div>
+				</ModalDialog>
+			)}
+
+			{showTraitSetMini && TraitSetMiniComp && (
+				<TraitSetMiniComp
+					editingPreset={editingCustomPreset}
+					onClose={() => {
+						setShowTraitSetMini(false);
+						setEditingCustomPreset(null);
+					}}
+					onSaved={() => {
+						setInternalCustomPresets(characterCurioFunctions.getCustomSetPresets());
+					}}
+					onApplyToSet={handleApplyMiniSet}
+				/>
+			)}
+		</section>
+	);
+}
+
+export default Roster;

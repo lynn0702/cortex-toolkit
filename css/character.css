@@ -90,6 +90,11 @@
 	}
 }
 
+.character-sheet:not(.submode-print):not(.print-sheet) .pages {
+	container-type: inline-size;
+	container-name: sheet-canvas;
+}
+
 .page {
 	font-size: 0.8125rem;
 	line-height: 1.15;
@@ -562,6 +567,9 @@
 		letter-spacing: inherit;
 		text-transform: inherit;
 		color: inherit;
+		min-width: 0;
+		max-width: 100%;
+		overflow-wrap: break-word;
 	}
 
 	&.v-enter-active,
@@ -573,6 +581,12 @@
 	&.v-leave-to {
 		opacity: 0;
 	}
+}
+
+.character-sheet:not(.submode-print):not(.print-sheet)
+	:is(.trait-set-header-inner, .trait-set-header-inner > div, .trait-set-header-name) {
+	overflow-wrap: normal;
+	word-break: normal;
 }
 
 .trait {
@@ -1286,6 +1300,8 @@
 /* In-set add buttons fit narrow set columns instead of clipping: the row */
 /* grows with wrapped text rather than holding a fixed height. */
 .trait-set .preview-button-container {
+	container-type: inline-size;
+
 	& > div {
 		height: auto;
 		min-height: var(--button-container-height);
@@ -1300,15 +1316,16 @@
 }
 
 .trait-set .preview-button {
-	height: var(--button-container-height);
+	height: auto;
 	min-height: var(--button-container-height);
 	max-width: 100%;
-	padding-inline: 1.5em;
-	padding-block: 0;
+	padding-inline: clamp(0.55rem, 3cqi, 1.15rem);
+	padding-block: 0.35rem;
 	white-space: normal;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 	font-family: var(--font-ui);
-	line-height: 1;
+	font-size: clamp(0.75rem, 6.5cqi, var(--button-font-size, 0.8125rem));
+	line-height: 1.15;
 	display: inline-flex;
 	justify-content: center;
 	align-items: center;
@@ -1316,11 +1333,14 @@
 
 	& > span {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: center;
 		text-align: center;
-		gap: 0.45rem;
-		line-height: 1;
+		gap: 0.25rem 0.4rem;
+		min-width: 0;
+		max-width: 100%;
+		line-height: 1.15;
 		text-box-trim: trim-both;
 		text-box-edge: cap alphabetic;
 	}
@@ -3187,10 +3207,10 @@ button.trait-title-btn {
 
 .set-header-pillar-chip {
 	margin-inline-start: auto;
-	border: 1px solid var(--border-subtle);
+	border: 1px solid var(--border-strong);
 	border-radius: 999rem;
-	background: var(--bg-surface-elevated);
-	color: var(--text-secondary);
+	background-color: var(--bg-surface-card);
+	color: var(--text-main);
 	font-family: var(--font-ui);
 	font-size: 0.8rem;
 	font-weight: 700;
@@ -3198,7 +3218,8 @@ button.trait-title-btn {
 	min-block-size: 1.65rem;
 	cursor: pointer;
 	flex: 0 0 auto;
-	max-inline-size: 9.5rem;
+	min-width: 0;
+	max-inline-size: min(9.5rem, 100%);
 
 	& option {
 		font-family: var(--font-ui);
@@ -3258,6 +3279,7 @@ button.trait-title-btn {
 	gap: 0.2rem;
 	margin-inline-start: auto;
 	flex: 0 0 auto;
+	max-width: 100%;
 }
 
 .sheet-name-rating-trigger {
@@ -3454,7 +3476,7 @@ button.trait-title-btn {
 	.trait-part-picker,
 	.inline-rating-bar,
 	.inline-style-bar {
-		animation: inlineDrawerReveal 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+		animation: inlineDrawerReveal 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 	}
 }
 
@@ -3559,6 +3581,19 @@ button.trait-title-btn {
 	}
 }
 
+.inline-style-bar:has(.font-picker-control.is-open),
+.sheet-meta-name-cell:has(.font-picker-control.is-open),
+.sheet-header-meta-box:has(.font-picker-control.is-open),
+.sheet-header-card:has(.font-picker-control.is-open),
+.page-header:has(.font-picker-control.is-open),
+.trait-set-header:has(.font-picker-control.is-open),
+.trait:has(.font-picker-control.is-open),
+.trait-set:has(.font-picker-control.is-open) {
+	position: relative;
+	z-index: var(--z-editor-controls);
+	overflow: visible;
+}
+
 .inline-style-font-select {
 	min-height: 2rem;
 	max-width: 13rem;
@@ -3618,7 +3653,7 @@ button.trait-title-btn {
 	}
 
 	&.active {
-		background: var(--color-interactive);
+		background: color-mix(in oklab, var(--color-interactive) 72%, black);
 		border-color: var(--color-interactive);
 		color: var(--die-active-text);
 	}

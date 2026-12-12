@@ -1,0 +1,262 @@
+@layer theme, base, sheet, components, utilities;
+
+@import 'tailwindcss';
+
+@import '../../css/app.css' layer(sheet);
+
+@custom-variant dark (&:where(.dark, .dark *, .theme-dark, .theme-dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+	interpolate-size: allow-keywords;
+
+	/* Character Curio layout & print tokens */
+	--page-width: 210mm;
+	--page-height: 297.1mm;
+	--page-margin: 10mm;
+	--header-size: 3.25rem;
+	--jump-strip-h: 2.5rem;
+	--session-nav-h: 2.5rem;
+	--roller-footer-h: 3.5rem;
+	--split-roller-h: 38.2dvh;
+	--drawer-radius: 1rem;
+	--transition-sheet: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+
+	/* Typography separation: UI chrome stays immutable on --font-ui */
+	--font-ui: 'Open Sans', system-ui, -apple-system, sans-serif;
+	--font-primary: 'Open Sans', sans-serif;
+	--font-secondary: 'Alegreya Sans SC', sans-serif;
+	--font-heading: 'Josefin Sans', sans-serif;
+
+	/* Sheet color defaults (overridden per curiosity inside .character-sheet) */
+	--color-primary: hsl(337, 92%, 40%);
+	--color-secondary: hsl(137, 36%, 88%);
+	--color-interactive: hsl(204, 71%, 47%);
+	--color-separator: hsl(240, 5.9%, 90%);
+	--color-label: hsl(240, 3.8%, 46.1%);
+	--color-inactive: hsl(240, 5.2%, 33.9%);
+	--color-input: hsl(240, 5.9%, 10%);
+	--highlight-radius: 0.5em;
+
+	/* Sheet typographic scale (rem-based, auto-scales in @media print) */
+	--text-sheet-name: 1.65rem;
+	--text-header: 1.2rem;
+	--text-trait-title: 1rem;
+	--text-card-title: 0.95rem;
+	--text-body: 0.9rem;
+	--text-meta: 0.82rem;
+	--diecon-size: 2rem;
+	--diecon-scale-size: 1.5rem;
+
+	/* Semantic z-index layers */
+	--z-base: 0;
+	--z-local-insert: 3;
+	--z-local-slots: 4;
+	--z-chip-drag: 5;
+	--z-beneath-editor: 10;
+	--z-elevated-card: 12;
+	--z-main: 100;
+	--z-page: 200;
+	--z-ring-items: 500;
+	--z-portrait: 600;
+	--z-portrait-active: 650;
+	--z-editable-highlight: 700;
+	--z-editable-content: 800;
+	--z-workspace-nav: 850;
+	--z-frame: 900;
+	--z-toolbar: 950;
+	--z-toolbar-pinned: 1000;
+	--z-editor: 2000;
+	--z-editor-controls: 2200;
+	--z-modal: 5000;
+	--z-modal-close: 10200;
+
+	/* shadcn/ui New York zinc palette — warm paper studio light mode */
+	--background: oklch(0.975 0.002 247.8);
+	--foreground: oklch(0.145 0.006 285.8);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.145 0.006 285.8);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.145 0.006 285.8);
+	--primary: oklch(0.495 0.21 12.18);
+	--primary-foreground: oklch(0.985 0.002 247.8);
+	--secondary: oklch(0.945 0.004 286.3);
+	--secondary-foreground: oklch(0.21 0.006 285.8);
+	--muted: oklch(0.948 0.003 286.3);
+	--muted-foreground: oklch(0.46 0.012 285.9);
+	--accent: oklch(0.935 0.006 264.5);
+	--accent-foreground: oklch(0.18 0.008 285.8);
+	--destructive: oklch(0.54 0.215 27.3);
+	--destructive-foreground: oklch(0.985 0 0);
+	--border: oklch(0.885 0.006 286.3);
+	--input: oklch(0.865 0.007 286.3);
+	--ring: oklch(0.623 0.165 244.5);
+	--radius: 0.625rem;
+	--sidebar: oklch(0.99 0.001 286);
+	--sidebar-foreground: oklch(0.145 0.006 285.8);
+	--sidebar-border: oklch(0.895 0.005 286.3);
+}
+
+@media screen {
+	[data-theme='dark'],
+	.theme-dark,
+	.dark {
+		--background: oklch(0.132 0.008 265);
+		--foreground: oklch(0.962 0.004 264);
+		--card: oklch(0.168 0.01 264);
+		--card-foreground: oklch(0.962 0.004 264);
+		--popover: oklch(0.19 0.012 264);
+		--popover-foreground: oklch(0.962 0.004 264);
+		--primary: oklch(0.505 0.215 13.5);
+		--primary-foreground: oklch(0.99 0.002 247);
+		--secondary: oklch(0.232 0.012 264);
+		--secondary-foreground: oklch(0.94 0.005 264);
+		--muted: oklch(0.212 0.011 264);
+		--muted-foreground: oklch(0.695 0.014 264);
+		--accent: oklch(0.255 0.014 264);
+		--accent-foreground: oklch(0.975 0.003 264);
+		--destructive: oklch(0.62 0.21 25.3);
+		--destructive-foreground: oklch(0.985 0 0);
+		--border: oklch(0.278 0.013 264);
+		--input: oklch(0.305 0.014 264);
+		--ring: oklch(0.705 0.152 238.5);
+		--sidebar: oklch(0.152 0.009 264);
+		--sidebar-foreground: oklch(0.962 0.004 264);
+		--sidebar-border: oklch(0.258 0.012 264);
+
+		/* Align legacy sheet-canvas surface vars with obsidian zinc palette */
+		--bg-app-canvas: oklch(0.132 0.008 265);
+		--bg-surface-card: oklch(0.168 0.01 264);
+		--bg-surface-elevated: oklch(0.215 0.012 264);
+		--bg-surface-muted: oklch(0.145 0.009 264);
+		--bg-surface-hover: oklch(0.255 0.014 264);
+		--text-main: oklch(0.962 0.004 264);
+		--text-secondary: oklch(0.82 0.01 264);
+		--text-muted: oklch(0.665 0.014 264);
+		--border-subtle: oklch(0.278 0.013 264);
+		--border-strong: oklch(0.39 0.015 264);
+	}
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--font-sans: var(--font-ui);
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+
+	body {
+		margin: 0;
+		font-family: var(--font-ui);
+		background-color: var(--background);
+		color: var(--foreground);
+		caret-color: var(--ring);
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+	}
+
+	::selection {
+		background: color-mix(in oklab, var(--ring) 28%, transparent);
+		color: var(--foreground);
+	}
+
+	/* Unified number-stepper standard: suppress tiny OS spin buttons everywhere */
+	input[type='number'] {
+		-moz-appearance: textfield;
+		appearance: textfield;
+	}
+
+	input[type='number']::-webkit-outer-spin-button,
+	input[type='number']::-webkit-inner-spin-button {
+		-webkit-appearance: none;
+		margin: 0;
+	}
+
+	/* Subtle themed scrollbars */
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in oklab, var(--muted-foreground) 32%, transparent) transparent;
+	}
+
+	*::-webkit-scrollbar {
+		width: 7px;
+		height: 7px;
+	}
+
+	*::-webkit-scrollbar-track {
+		background: transparent;
+	}
+
+	*::-webkit-scrollbar-thumb {
+		background: color-mix(in oklab, var(--muted-foreground) 30%, transparent);
+		border-radius: 999px;
+	}
+
+	*::-webkit-scrollbar-thumb:hover {
+		background: color-mix(in oklab, var(--muted-foreground) 50%, transparent);
+	}
+}
+
+@layer sheet {
+	/* Ensure sheet canvas respects user-customizable sheet tokens inside React shell */
+	@media screen {
+		.character-sheet:not(.submode-print) {
+			padding-top: 0;
+			padding-bottom: 2rem;
+		}
+	}
+
+	.character-sheet .pages {
+		margin-inline: auto;
+	}
+
+	.inline-style-bar .font-picker {
+		min-width: min(100%, 8.5rem);
+		max-width: 100%;
+	}
+
+	.inline-style-bar,
+	.inline-rating-bar {
+		max-width: 100%;
+		min-width: 0;
+	}
+}
+
+/* Optically crisp pill/chip label centering independent of glyph ascenders */
+@layer utilities {
+	.text-trim {
+		text-box-trim: trim-both;
+		text-box-edge: cap alphabetic;
+	}
+
+	.font-ui {
+		font-family: var(--font-ui);
+	}
+}

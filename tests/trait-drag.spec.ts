@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMultiColumnTraitSet, reorderTraitArray } from '../js/use-trait-drag.ts';
+import { isMultiColumnTraitSet, reorderTraitArray } from '../src/hooks/useTraitDrag.ts';
 import type { TraitSet } from '../js/model.ts';
 
 describe('use-trait-drag helpers', () => {

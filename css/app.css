@@ -480,7 +480,7 @@ textarea:focus-visible {
 		color: color-mix(in oklab, var(--color-interactive) 55%, var(--text-main));
 		border: 1px solid color-mix(in oklab, var(--color-interactive) 35%, transparent);
 		font-family: var(--font-ui);
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 		font-weight: 700;
 		letter-spacing: 0.05em;
 		text-transform: uppercase;
@@ -617,14 +617,16 @@ textarea:focus-visible {
 		padding-inline-end: 0.65rem;
 	}
 
-	i {
+	i,
+	svg {
 		color: var(--color-secondary);
 	}
 
 	&.toast-warn {
 		border-color: color-mix(in oklab, var(--studio-status-warn) 55%, var(--studio-border));
 
-		i {
+		i,
+		svg {
 			color: var(--studio-status-warn);
 		}
 	}
@@ -633,7 +635,8 @@ textarea:focus-visible {
 		border-color: color-mix(in oklab, var(--studio-status-danger) 60%, var(--studio-border));
 		background: color-mix(in oklab, var(--studio-status-danger) 14%, var(--studio-header-bg));
 
-		i {
+		i,
+		svg {
 			color: var(--studio-status-danger);
 		}
 	}

@@ -1,9 +1,9 @@
+import { createElement } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
-import TraitSetBlock from '../js/trait-set-block.vue';
+import { fireEvent, render } from '@testing-library/react';
+import TraitSetBlock from '../src/components/TraitSetBlock.tsx';
 import { VANGUARD_FRAME_SHOWCASE, SHOWCASE_TEMPLATES } from '../js/showcase-templates.ts';
-import { characterCurioSetPresets, characterCurioFunctions } from '../js/functions.ts';
+import { characterCurioSetPresets } from '../js/functions.ts';
 import { computeFrameAnchors, resolveFrame } from '../js/frame-geometry.ts';
 import { getTemplateTitle, isHiddenIn, type Character, type FrameConfig } from '../js/model.ts';
 import { asRecord } from './fixtures.ts';
@@ -88,15 +88,15 @@ describe('Phase 3c Showcase Framed Character Template & Preset Catalog Suite', (
 			array: 'ring',
 			color: 'unknown-neon',
 		};
-		const wrapper = mount(TraitSetBlock, {
-			props: { character, traitSetID: 0, submode: 'play', editing: [] },
-		});
+		const { container, unmount } = render(
+			createElement(TraitSetBlock, { character, traitSetID: 0, submode: 'play', editing: [] }),
+		);
 
 		expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('unknown-neon'));
-		expect(wrapper.find('.frame-color-primary').exists()).toBe(true);
+		expect(container.querySelector('.frame-color-primary')).not.toBeNull();
 
 		warnSpy.mockRestore();
-		wrapper.unmount();
+		unmount();
 	});
 
 	it('F8: verifies line divider set renders as a bare rule with no header or card chrome', () => {
@@ -105,86 +105,89 @@ describe('Phase 3c Showcase Framed Character Template & Preset Catalog Suite', (
 		expect(lineSet.name).toBe('');
 		expect(asRecord(lineSet.view?.border).shape).toBe('line');
 
-		const wrapper = mount(TraitSetBlock, {
-			props: { character, traitSetID: 1, submode: 'edit', editing: [] },
-		});
+		const { container, unmount } = render(
+			createElement(TraitSetBlock, { character, traitSetID: 1, submode: 'edit', editing: [] }),
+		);
+		const root = container.firstElementChild as HTMLElement;
 
 		// Section carries trait-set-frame-line
-		expect(wrapper.classes()).toContain('trait-set-frame-line');
+		expect(root.classList.contains('trait-set-frame-line')).toBe(true);
 		// Header chrome is completely omitted
-		expect(wrapper.find('.trait-set-header').exists()).toBe(false);
+		expect(container.querySelector('.trait-set-header')).toBeNull();
 		// Line SVG is rendered
-		expect(wrapper.find('.frame-line-svg').exists()).toBe(true);
+		expect(container.querySelector('.frame-line-svg')).not.toBeNull();
 		// No +Trait button or placeholder slot
-		expect(wrapper.find('.trait-placeholder-slot').exists()).toBe(false);
+		expect(container.querySelector('.trait-placeholder-slot')).toBeNull();
 
-		wrapper.unmount();
+		unmount();
 	});
 
 	it('Attributes: renders .portrait ring frame with 6 anchored traits', () => {
 		const character = structuredClone(VANGUARD_FRAME_SHOWCASE.character);
-		const wrapper = mount(TraitSetBlock, {
-			props: {
+		const { container, unmount } = render(
+			createElement(TraitSetBlock, {
 				character,
 				traitSetID: 0, // Attributes
 				submode: 'edit',
 				editing: [],
-			},
-		});
+			}),
+		);
 
 		// Radial SVG frame is rendered in the trait set
-		const listSvg = wrapper.find('.frame-radial-svg');
-		expect(listSvg.exists(), 'SVG frame background must render inside ring frame').toBe(true);
+		const listSvg = container.querySelector('.frame-radial-svg');
+		expect(listSvg, 'SVG frame background must render inside ring frame').not.toBeNull();
 
-		expect(wrapper.find('.portrait').exists()).toBe(true);
-		expect(wrapper.find('.ring-grid').exists()).toBe(true);
+		expect(container.querySelector('.portrait')).not.toBeNull();
+		expect(container.querySelector('.ring-grid')).not.toBeNull();
 
 		// 6 dynamically anchored traits
-		const traitEls = wrapper.findAll('.ring-trait');
+		const traitEls = Array.from(container.querySelectorAll('.ring-trait'));
 		expect(traitEls.length).toBe(6);
 
 		// Each trait has dynamic positional anchors
 		for (const t of traitEls) {
-			const style = t.attributes('style') || '';
+			const style = t.getAttribute('style') || '';
 			expect(style).toContain('left:');
 			expect(style).toContain('top:');
 		}
 
 		// Trait names present
-		expect(traitEls[0].text()).toContain('Agility');
-		expect(traitEls[4].text()).toContain('Intellect');
+		expect(traitEls[0].textContent).toContain('Agility');
+		expect(traitEls[4].textContent).toContain('Intellect');
 
 		// In edit submode, Add Trait button is rendered and visible below framed set
-		const addBtn = wrapper.find('.preview-button');
-		expect(addBtn.exists(), 'Add button must exist in edit submode for framed set').toBe(true);
-		expect(addBtn.text()).toContain('Attribute');
+		const addBtn = container.querySelector('.preview-button');
+		expect(addBtn, 'Add button must exist in edit submode for framed set').not.toBeNull();
+		expect(addBtn?.textContent).toContain('Attribute');
 
-		wrapper.unmount();
+		unmount();
 	});
 
-	it('verifies Add Trait button renders in edit submode and emits addTrait on click for framed sets', async () => {
+	it('verifies Add Trait button renders in edit submode and emits addTrait on click for framed sets', () => {
 		const character = structuredClone(VANGUARD_FRAME_SHOWCASE.character);
-		const wrapper = mount(TraitSetBlock, {
-			props: {
+		const onAddTrait = vi.fn();
+		const { container, unmount } = render(
+			createElement(TraitSetBlock, {
 				character,
 				traitSetID: 0, // Attributes (ring frame)
 				submode: 'edit',
 				editing: [],
-			},
-		});
+				onAddTrait,
+			}),
+		);
 
-		const btn = wrapper.find('.preview-button');
-		expect(btn.exists()).toBe(true);
-		expect(btn.text()).toContain('Attribute');
+		const btn = container.querySelector('.preview-button') as HTMLButtonElement | null;
+		expect(btn).not.toBeNull();
+		expect(btn?.textContent).toContain('Attribute');
 
-		await btn.trigger('click');
-		expect(wrapper.emitted('addTrait')).toBeTruthy();
-		expect(wrapper.emitted('addTrait')?.[0]).toEqual([0]);
+		fireEvent.click(btn!);
+		expect(onAddTrait).toHaveBeenCalledTimes(1);
+		expect(onAddTrait).toHaveBeenCalledWith(0);
 
-		wrapper.unmount();
+		unmount();
 	});
 
-	it('morphs circle+ring -> circle+arc -> block preserving all 6 traits in exact index order 0..5', async () => {
+	it('morphs circle+ring -> circle+arc -> block preserving all 6 traits in exact index order 0..5', () => {
 		const character = structuredClone(VANGUARD_FRAME_SHOWCASE.character) as Character;
 		const set = character.traitSets[0];
 		const initialFrame = set.view?.frame as FrameConfig;
@@ -192,18 +195,19 @@ describe('Phase 3c Showcase Framed Character Template & Preset Catalog Suite', (
 		// 1. Initial circle + ring array
 		expect(initialFrame.shape).toBe('circle');
 		expect(initialFrame.array).toBe('ring');
-		const wrapper = mount(TraitSetBlock, {
-			props: {
+		const { container, rerender, unmount } = render(
+			createElement(TraitSetBlock, {
 				character,
 				traitSetID: 0,
 				submode: 'play',
 				editing: [],
-			},
-		});
+			}),
+		);
 
-		expect(wrapper.find('.portrait').exists()).toBe(true);
-		expect(wrapper.find('.ring-grid').exists()).toBe(true);
-		const getRingTraitNames = () => wrapper.findAll('.ring-trait .ring-trait-name').map((el) => el.text().trim());
+		expect(container.querySelector('.portrait')).not.toBeNull();
+		expect(container.querySelector('.ring-grid')).not.toBeNull();
+		const getRingTraitNames = () =>
+			Array.from(container.querySelectorAll('.ring-trait .ring-trait-name')).map((el) => (el.textContent || '').trim());
 		expect(getRingTraitNames()).toEqual(['Agility', 'Awareness', 'Brawn', 'Coordination', 'Intellect', 'Will']);
 
 		// 2. Morph to circle + arc array (all 6 traits preserved on radial arc)
@@ -211,11 +215,17 @@ describe('Phase 3c Showcase Framed Character Template & Preset Catalog Suite', (
 		const arcFrame = characterArc.traitSets[0].view!.frame as FrameConfig;
 		arcFrame.array = 'arc';
 		arcFrame.span = [45, 135];
-		await wrapper.setProps({ character: characterArc });
-		await nextTick();
+		rerender(
+			createElement(TraitSetBlock, {
+				character: characterArc,
+				traitSetID: 0,
+				submode: 'play',
+				editing: [],
+			}),
+		);
 
-		expect(wrapper.find('.portrait').exists()).toBe(true);
-		expect(wrapper.find('.ring-grid').exists()).toBe(true);
+		expect(container.querySelector('.portrait')).not.toBeNull();
+		expect(container.querySelector('.ring-grid')).not.toBeNull();
 		expect(getRingTraitNames()).toEqual(['Agility', 'Awareness', 'Brawn', 'Coordination', 'Intellect', 'Will']);
 
 		// 3. Morph to block border with array disabled (list layout preserves traits)
@@ -230,18 +240,25 @@ describe('Phase 3c Showcase Framed Character Template & Preset Catalog Suite', (
 			shape: 'none',
 			array: 'none',
 		};
-		await wrapper.setProps({ character: characterBlock });
-		await nextTick();
+		rerender(
+			createElement(TraitSetBlock, {
+				character: characterBlock,
+				traitSetID: 0,
+				submode: 'play',
+				editing: [],
+			}),
+		);
 
-		const getTraitNames = () => wrapper.findAll('.trait').map((el) => el.attributes('data-trait-name'));
-		expect(wrapper.find('.trait-set-frame-svg.frame-block-svg').exists()).toBe(true);
-		expect(wrapper.find('.portrait').exists()).toBe(false);
+		const getTraitNames = () =>
+			Array.from(container.querySelectorAll('.trait')).map((el) => el.getAttribute('data-trait-name'));
+		expect(container.querySelector('.trait-set-frame-svg.frame-block-svg')).not.toBeNull();
+		expect(container.querySelector('.portrait')).toBeNull();
 		expect(getTraitNames()).toEqual(['Agility', 'Awareness', 'Brawn', 'Coordination', 'Intellect', 'Will']);
 
-		wrapper.unmount();
+		unmount();
 	});
 
-	it('dynamically re-derives computeFrameAnchors from 6 to 7 positions when pushing a 7th trait', async () => {
+	it('dynamically re-derives computeFrameAnchors from 6 to 7 positions when pushing a 7th trait', () => {
 		const character = structuredClone(VANGUARD_FRAME_SHOWCASE.character);
 		const frame = resolveFrame(character.traitSets[0].view?.frame);
 		expect(frame).not.toBeNull();
@@ -265,20 +282,20 @@ describe('Phase 3c Showcase Framed Character Template & Preset Catalog Suite', (
 			rating: { type: 'Die', value: [8], range: [4, 6, 8, 10, 12] },
 		});
 
-		const wrapper = mount(TraitSetBlock, {
-			props: {
+		const { container, unmount } = render(
+			createElement(TraitSetBlock, {
 				character: character7,
 				traitSetID: 0,
 				submode: 'edit',
 				editing: [],
-			},
-		});
+			}),
+		);
 
-		const traitEls = wrapper.findAll('.ring-trait');
+		const traitEls = container.querySelectorAll('.ring-trait');
 		expect(traitEls.length).toBe(7);
-		expect(traitEls[6].text()).toContain('Resolve');
+		expect(traitEls[6].textContent).toContain('Resolve');
 
-		wrapper.unmount();
+		unmount();
 	});
 
 	it('in submode === "print", play-only sets are omitted while frames render cleanly', () => {
@@ -296,42 +313,46 @@ describe('Phase 3c Showcase Framed Character Template & Preset Catalog Suite', (
 		expect(isHiddenIn(sceneTraitsSet, 'play')).toBe(false);
 		expect(isHiddenIn(sessionNotesSet, 'edit')).toBe(false);
 
-		// In print submode, v-if="!isHiddenIn(traitSet, submode)" completely omits play-only sets from print DOM
-		const wrapperPrint = mount(TraitSetBlock, {
-			props: {
+		// In print submode, hidden play-only sets are completely omitted from print DOM
+		const printRender = render(
+			createElement(TraitSetBlock, {
 				character,
 				traitSetID: 6,
 				submode: 'print',
 				editing: [],
-			},
-		});
-		expect(wrapperPrint.find('section').exists(), 'Play-only set must be omitted from print DOM').toBe(false);
-		wrapperPrint.unmount();
+			}),
+		);
+		expect(printRender.container.querySelector('section'), 'Play-only set must be omitted from print DOM').toBeNull();
+		printRender.unmount();
 
 		// In play submode, it renders with .trait-set-play-only class
-		const wrapperPlay = mount(TraitSetBlock, {
-			props: {
+		const playRender = render(
+			createElement(TraitSetBlock, {
 				character,
 				traitSetID: 6,
 				submode: 'play',
 				editing: [],
-			},
-		});
-		expect(wrapperPlay.classes()).toContain('trait-set-play-only');
-		wrapperPlay.unmount();
+			}),
+		);
+		expect((playRender.container.firstElementChild as HTMLElement).classList.contains('trait-set-play-only')).toBe(
+			true,
+		);
+		playRender.unmount();
 
 		// Framed Attributes set in print submode is NOT hidden
-		const wrapperAttributesPrint = mount(TraitSetBlock, {
-			props: {
+		const attrPrintRender = render(
+			createElement(TraitSetBlock, {
 				character,
 				traitSetID: 0,
 				submode: 'print',
 				editing: [],
-			},
-		});
-		expect(wrapperAttributesPrint.classes()).not.toContain('trait-set-play-only');
-		expect(wrapperAttributesPrint.find('.frame-radial-svg').exists()).toBe(true);
-		wrapperAttributesPrint.unmount();
+			}),
+		);
+		expect((attrPrintRender.container.firstElementChild as HTMLElement).classList.contains('trait-set-play-only')).toBe(
+			false,
+		);
+		expect(attrPrintRender.container.querySelector('.frame-radial-svg')).not.toBeNull();
+		attrPrintRender.unmount();
 	});
 
 	it('regression guard: Vanguard Attributes set keeps its explicit frame and distributes 360° across all quadrants', () => {

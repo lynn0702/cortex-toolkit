@@ -9,7 +9,21 @@
 .studio-panel {
 	position: fixed;
 	contain: layout style paint;
-	color-scheme: dark;
+	color-scheme: light;
+	--studio-bg: var(--card, #ffffff);
+	--studio-surface-input: var(--background, #ffffff);
+	--studio-header-bg: var(--muted, #f1f5f9);
+	--studio-text: var(--foreground, #0f172a);
+	--studio-text-secondary: #334155;
+	--studio-text-muted: #475569;
+	--studio-border: var(--border, rgba(15, 23, 42, 0.16));
+	--studio-border-strong: #64748b;
+	--studio-accent: #0369a1;
+	--studio-accent-strong: #0284c7;
+	--studio-accent-tint: #0284c7;
+	--studio-accent-text: #075985;
+	--studio-status-warn: #92400e;
+	--studio-status-danger: #b91c1c;
 
 	top: var(--header-size);
 
@@ -148,11 +162,11 @@
 			pointer-events: none;
 		}
 
-		&.position-right .studio-action-collapse-desktop i {
+		&.position-right .studio-action-collapse-desktop :is(i, svg) {
 			transform: rotate(90deg);
 		}
 
-		&.position-left .studio-action-collapse-desktop i {
+		&.position-left .studio-action-collapse-desktop :is(i, svg) {
 			transform: rotate(-90deg);
 		}
 
@@ -390,7 +404,7 @@
 
 		color: var(--die-active-text);
 
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 
 		padding: 0.1rem 0.35rem;
 
@@ -406,7 +420,7 @@
 	font-weight: 800;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
-	color: var(--roller-scale-text-light, var(--studio-text));
+	color: var(--studio-text);
 }
 
 .studio-mobile-drawer-controls,
@@ -508,7 +522,7 @@
 		}
 
 		&:hover {
-			color: color-mix(in oklab, var(--color-interactive) 65%, white);
+			color: var(--studio-accent);
 
 			text-decoration: underline;
 		}
@@ -517,7 +531,7 @@
 	.crumb-sep {
 		flex-shrink: 0;
 
-		font-size: 0.65rem;
+		font-size: 0.75rem;
 
 		color: var(--studio-text-muted);
 	}
@@ -637,7 +651,7 @@
 
 			button {
 				font-family: var(--font-ui);
-				font-size: 0.74rem;
+				font-size: 0.75rem;
 				font-weight: 600;
 				line-height: 1.2;
 				padding: 0.32rem 0.6rem;
@@ -742,5 +756,25 @@
 @media (prefers-reduced-motion: reduce) {
 	.studio-panel {
 		transition: none;
+	}
+}
+
+@media screen {
+	:is([data-theme='dark'], .theme-dark, .dark) .studio-panel {
+		color-scheme: dark;
+		--studio-bg: var(--card, #0f172a);
+		--studio-surface-input: var(--background, #0f172a);
+		--studio-header-bg: var(--muted, #1e293b);
+		--studio-text: var(--foreground, #f8fafc);
+		--studio-text-secondary: var(--text-secondary, #cbd5e1);
+		--studio-text-muted: var(--muted-foreground, #94a3b8);
+		--studio-border: var(--border, rgba(255, 255, 255, 0.14));
+		--studio-border-strong: var(--border-strong, #475569);
+		--studio-accent: #38bdf8;
+		--studio-accent-strong: #0284c7;
+		--studio-accent-tint: #7dd3fc;
+		--studio-accent-text: #e0f2fe;
+		--studio-status-warn: #fbbf24;
+		--studio-status-danger: #f87171;
 	}
 }

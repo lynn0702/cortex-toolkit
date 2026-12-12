@@ -103,7 +103,7 @@
 			.trait-set-header {
 				background: var(--bg-surface-elevated);
 				border-color: var(--border-strong);
-				color: var(--text-main);
+				color: color-mix(in oklab, var(--color-primary) 58%, white);
 			}
 
 			.trait-pip-box {
@@ -134,6 +134,23 @@
 
 			.trait-set-header {
 				background: transparent;
+			}
+		}
+
+		.trait-set-header,
+		.trait-set-header-inner,
+		.trait-set-header-name {
+			color: color-mix(in oklab, var(--color-primary) 58%, white);
+		}
+
+		.set-header-pillar-chip {
+			background-color: var(--bg-surface-card);
+			color: var(--text-main);
+			border-color: var(--border-strong);
+
+			& option {
+				background-color: var(--bg-surface-card);
+				color: var(--text-main);
 			}
 		}
 
@@ -292,7 +309,7 @@
 			--branch-conn-color: var(--color-primary);
 			--branch-ink-color: var(--text-main);
 			--branch-divider-color: var(--border-subtle);
-			--branch-head-color: var(--color-primary);
+			--branch-head-color: color-mix(in oklab, var(--color-primary) 58%, white);
 			--branch-scale-mask: var(--bg-surface-card);
 			--branch-box-bg: var(--bg-surface-elevated);
 			--branch-box-border: var(--color-primary);
@@ -357,7 +374,7 @@
 		/* Dice Count Pools */
 		.trait-set-style-dice-count .dice-count-rating-label,
 		.trait-set-style-dice-count .dice-count-count-label {
-			color: var(--color-primary);
+			color: color-mix(in oklab, var(--color-primary) 58%, white);
 		}
 
 		.dice-count-pip:not(.filled) {
@@ -378,7 +395,7 @@
 		}
 
 		.image-set-placeholder,
-		.image-set-placeholder i {
+		.image-set-placeholder :is(i, svg) {
 			color: var(--text-muted);
 		}
 
@@ -404,7 +421,7 @@
 		}
 
 		.field-label {
-			color: var(--color-primary);
+			color: color-mix(in oklab, var(--color-primary) 58%, white);
 		}
 
 		.three-col-activation,

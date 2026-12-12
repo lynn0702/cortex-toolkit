@@ -1,4 +1,3 @@
-import { computed, inject, type ComputedRef, type InjectionKey } from 'vue';
 import { DIE_LADDER, getIdentityText, setRatingDice, type Curiosity, type TraitSet } from './model.ts';
 
 function fallbackUuid(): string {
@@ -32,17 +31,17 @@ export interface SpawnCuriosityOptions {
 }
 
 export interface CuriosityGraphContext {
-	activeNode: ComputedRef<Curiosity | null>;
-	activeHostRoot: ComputedRef<Curiosity | null>;
+	activeNode: Curiosity | null;
+	activeHostRoot: Curiosity | null;
 	resolveCuriosity: (refOrName: string | null | undefined) => Curiosity | null;
-	linkableCuriosities: ComputedRef<Curiosity[]>;
+	linkableCuriosities: Curiosity[];
 	exploreCuriosity: (targetIdOrName: string) => boolean;
 	spawnCuriosity: (opts: SpawnCuriosityOptions) => string | null;
 	popOutCuriosity: (curiosityId: string) => boolean;
 	pullInCuriosity: (curiosityId: string) => boolean;
 }
 
-export const CURIOSITY_GRAPH_KEY: InjectionKey<CuriosityGraphContext> = Symbol('curiosityGraph');
+export const CURIOSITY_GRAPH_KEY: unique symbol = Symbol('curiosityGraph');
 
 export function findCuriosityEverywhere(
 	idOrName: string | null | undefined,
@@ -373,54 +372,4 @@ export function pullInToRoot(
 	hostRoot.curiosities[id] = picked;
 	hostRoot.dateModified = new Date().toISOString();
 	return picked;
-}
-
-export function useCuriosityGraph(
-	localCharacterGetter?: () => Curiosity | null | undefined,
-	onLocalMutate?: (ch: Curiosity) => void,
-): CuriosityGraphContext {
-	const injected = inject(CURIOSITY_GRAPH_KEY, null);
-	if (injected) return injected;
-
-	const activeNode = computed<Curiosity | null>(() => (localCharacterGetter ? (localCharacterGetter() ?? null) : null));
-	const activeHostRoot = computed<Curiosity | null>(() => null);
-
-	const resolveCuriosity = (refOrName: string | null | undefined): Curiosity | null => {
-		const root = activeNode.value;
-		if (!root) return null;
-		return findCuriosityEverywhere(refOrName, [root], null, true)?.node || null;
-	};
-
-	const linkableCuriosities = computed<Curiosity[]>(() => {
-		const root = activeNode.value;
-		if (!root) return [];
-		const all = collectAllGraphNodes(root, null, [root]);
-		return all.filter((c) => c && String(c.id) !== String(root.id));
-	});
-
-	return {
-		activeNode,
-		activeHostRoot,
-		resolveCuriosity,
-		linkableCuriosities,
-		exploreCuriosity: () => false,
-		spawnCuriosity: (opts: SpawnCuriosityOptions) => {
-			const root = activeNode.value;
-			if (!root) return null;
-			const created = createBlankEmbeddedCuriosity({
-				name: opts.name,
-				die: opts.die,
-				dice: opts.dice,
-			});
-			if (!root.curiosities || typeof root.curiosities !== 'object' || Array.isArray(root.curiosities)) {
-				root.curiosities = {};
-			}
-			root.curiosities[created.id] = created;
-			opts.onCreated?.(created.id, created);
-			onLocalMutate?.(root);
-			return created.id;
-		},
-		popOutCuriosity: () => false,
-		pullInCuriosity: () => false,
-	};
 }

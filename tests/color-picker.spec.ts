@@ -1,12 +1,13 @@
-import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { createElement, useState } from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render } from '@testing-library/react';
 import axe from 'axe-core';
-import ColorPicker from '../js/color-picker.vue';
-import NameEditor from '../js/name-editor.vue';
-import TraitSetBlock from '../js/trait-set-block.vue';
-import TraitSetFrame from '../js/trait-set-frame.vue';
-import TraitSetEditor from '../js/trait-set-editor.vue';
-import TraitEditor from '../js/trait-editor.vue';
+import ColorPicker from '../src/components/ColorPicker.tsx';
+import NameEditor from '../src/components/NameEditor.tsx';
+import TraitSetBlock from '../src/components/TraitSetBlock.tsx';
+import TraitSetFrame from '../src/components/TraitSetFrame.tsx';
+import TraitSetEditor from '../src/components/TraitSetEditor.tsx';
+import TraitEditor from '../src/components/TraitEditor.tsx';
 import {
 	CURIO_PALETTE,
 	DICE_PRESETS,
@@ -24,7 +25,10 @@ function cloneSampleCharacter(): Character {
 }
 
 async function runAxeAudit(container: HTMLElement) {
-	document.body.appendChild(container);
+	const needsAttach = !container.isConnected;
+	if (needsAttach) {
+		document.body.appendChild(container);
+	}
 	try {
 		const results = await axe.run(container, {
 			rules: {
@@ -46,7 +50,7 @@ async function runAxeAudit(container: HTMLElement) {
 			expect.fail(`Axe Accessibility Violations Found:\n\n${summary}`);
 		}
 	} finally {
-		if (container.parentNode === document.body) {
+		if (needsAttach && container.parentNode === document.body) {
 			document.body.removeChild(container);
 		}
 	}
@@ -83,19 +87,19 @@ describe('Color Choice Glow-Up & Frame Custom Colors', () => {
 		});
 		const idx = character.traitSets.length - 1;
 
-		const frameWrapper = mount(TraitSetFrame, {
-			props: { traitSet: character.traitSets[idx] },
-		});
-		expect(frameWrapper.classes()).toContain('frame-color-custom');
-		expect((frameWrapper.element as SVGSVGElement).style.getPropertyValue('--frame-color')).toBe('#f59e0b');
-		frameWrapper.unmount();
+		const frameRender = render(createElement(TraitSetFrame, { traitSet: character.traitSets[idx] }));
+		const frameEl = frameRender.container.firstElementChild as SVGSVGElement;
+		expect(frameEl.classList.contains('frame-color-custom')).toBe(true);
+		expect(frameEl.style.getPropertyValue('--frame-color')).toBe('#f59e0b');
+		frameRender.unmount();
 
-		const blockWrapper = mount(TraitSetBlock, {
-			props: { character, traitSetID: idx, submode: 'edit', editing: [] },
-		});
-		expect(blockWrapper.classes()).toContain('frame-color-custom');
-		expect((blockWrapper.element as HTMLElement).style.getPropertyValue('--frame-color')).toBe('#f59e0b');
-		blockWrapper.unmount();
+		const blockRender = render(
+			createElement(TraitSetBlock, { character, traitSetID: idx, submode: 'edit', editing: [] }),
+		);
+		const blockEl = blockRender.container.firstElementChild as HTMLElement;
+		expect(blockEl.classList.contains('frame-color-custom')).toBe(true);
+		expect(blockEl.style.getPropertyValue('--frame-color')).toBe('#f59e0b');
+		blockRender.unmount();
 	});
 
 	it('supports token selection, palette swatches, hex input, clear action, and passes axe-core', async () => {
@@ -103,32 +107,38 @@ describe('Color Choice Glow-Up & Frame Custom Colors', () => {
 		character.view = { primaryColor: '#be123c', accentColor: '#0284c7', secondaryColor: '#ffe4e6' };
 		const tokens = getCharacterColorTokens(character, 'frame');
 
-		const wrapper = mount(ColorPicker, {
-			props: {
-				modelValue: 'primary',
+		const onChange = vi.fn();
+		const onClear = vi.fn();
+
+		const { container, unmount } = render(
+			createElement(ColorPicker, {
+				value: 'primary',
 				inputId: 'test-frame-color',
 				label: 'Frame Color',
 				tokens,
 				allowClear: true,
-			},
-		});
+				onChange,
+				onClear,
+			}),
+		);
 
-		await wrapper.findAll('.color-token-chip')[2].trigger('click');
-		expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['secondary']);
+		fireEvent.click(container.querySelectorAll('.color-token-chip')[2]);
+		expect(onChange.mock.calls[0]).toEqual(['secondary']);
 
-		await wrapper.findAll('.color-swatch-chip')[3].trigger('click');
-		expect(wrapper.emitted('update:modelValue')?.[1]).toEqual([CURIO_PALETTE[3].hex]);
+		fireEvent.click(container.querySelectorAll('.color-swatch-chip')[3]);
+		expect(onChange.mock.calls[1]).toEqual([CURIO_PALETTE[3].hex]);
 
-		const hexInput = wrapper.find('#test-frame-color-hex');
-		await hexInput.setValue('#7c3aed');
-		await hexInput.trigger('change');
-		expect(wrapper.emitted('update:modelValue')?.slice(-1)[0]).toEqual(['#7c3aed']);
+		const hexInput = container.querySelector('#test-frame-color-hex') as HTMLInputElement;
+		fireEvent.focus(hexInput);
+		fireEvent.change(hexInput, { target: { value: '#7c3aed' } });
+		fireEvent.blur(hexInput);
+		expect(onChange.mock.calls[onChange.mock.calls.length - 1]).toEqual(['#7c3aed']);
 
-		await wrapper.find('.color-clear-btn').trigger('click');
-		expect(wrapper.emitted('clear')).toHaveLength(1);
+		fireEvent.click(container.querySelector('.color-clear-btn') as HTMLButtonElement);
+		expect(onClear).toHaveBeenCalledTimes(1);
 
-		await runAxeAudit(wrapper.element as HTMLElement);
-		wrapper.unmount();
+		await runAxeAudit(container.firstElementChild as HTMLElement);
+		unmount();
 	});
 
 	it('uses human-authored preset names and exposes all 3 sheet theme colors & unfilled dice colors in NameEditor', async () => {
@@ -145,77 +155,89 @@ describe('Color Choice Glow-Up & Frame Custom Colors', () => {
 			expect(p.name).not.toMatch(bannedAiPhrases);
 		}
 
-		const character = cloneSampleCharacter();
-		const wrapper = mount(NameEditor, {
-			props: { character, open: true, tab: 'theme' },
-		});
+		let latestCharacter = cloneSampleCharacter();
+		function NameEditorHarness() {
+			const [ch, setCh] = useState<Character>(latestCharacter);
+			return createElement(NameEditor, {
+				character: ch,
+				open: true,
+				tab: 'theme',
+				onUpdateCharacter: (next: Character) => {
+					latestCharacter = next;
+					setCh(next);
+				},
+			});
+		}
 
-		expect(wrapper.text()).not.toMatch(bannedAiPhrases);
-		expect(wrapper.text()).not.toContain('Match Sheet');
-		expect(wrapper.find('.editor-dice-preview-card').exists()).toBe(false);
-		expect(wrapper.text()).not.toContain('Live Dice Appearance Preview');
-		expect(wrapper.find('.font-picker-preview').exists()).toBe(false);
-		expect(wrapper.find('#char-primary-color-picker').exists()).toBe(true);
-		expect(wrapper.find('#char-accent-color-picker').exists()).toBe(true);
-		expect(wrapper.find('#char-secondary-color-picker').exists()).toBe(true);
-		expect(wrapper.find('#char-field-dice-unfilled-border-picker').exists()).toBe(true);
-		expect(wrapper.find('#char-field-dice-unfilled-numeral-picker').exists()).toBe(true);
+		const { container, unmount } = render(createElement(NameEditorHarness));
 
-		const modeBtns = wrapper.findAll('.editor-dice-mode-btn');
+		expect(container.textContent).not.toMatch(bannedAiPhrases);
+		expect(container.textContent).not.toContain('Match Sheet');
+		expect(container.querySelector('.editor-dice-preview-card')).toBeNull();
+		expect(container.textContent).not.toContain('Live Dice Appearance Preview');
+		expect(container.querySelector('.font-picker-preview')).toBeNull();
+		expect(container.querySelector('#char-primary-color-picker')).not.toBeNull();
+		expect(container.querySelector('#char-accent-color-picker')).not.toBeNull();
+		expect(container.querySelector('#char-secondary-color-picker')).not.toBeNull();
+		expect(container.querySelector('#char-field-dice-unfilled-border-picker')).not.toBeNull();
+		expect(container.querySelector('#char-field-dice-unfilled-numeral-picker')).not.toBeNull();
+
+		const modeBtns = Array.from(container.querySelectorAll('.editor-dice-mode-btn'));
 		expect(modeBtns).toHaveLength(2);
-		expect(modeBtns[0].text()).toBe('Solid');
-		expect(modeBtns[0].attributes('aria-pressed')).toBe('true');
-		expect(modeBtns[1].text()).toBe('Gradient');
-		expect(modeBtns[1].attributes('aria-pressed')).toBe('false');
+		expect(modeBtns[0].textContent).toBe('Solid');
+		expect(modeBtns[0].getAttribute('aria-pressed')).toBe('true');
+		expect(modeBtns[1].textContent).toBe('Gradient');
+		expect(modeBtns[1].getAttribute('aria-pressed')).toBe('false');
 
-		const presetBtns = wrapper.findAll('.editor-dice-preset-btn');
+		const presetBtns = Array.from(container.querySelectorAll('.editor-dice-preset-btn'));
 		expect(presetBtns).toHaveLength(DICE_PRESETS.length);
 		presetBtns.forEach((btn, i) => {
-			expect(btn.attributes('title')).toBe(DICE_PRESETS[i].name);
-			expect(btn.attributes('aria-label')).toBe(DICE_PRESETS[i].name);
-			expect(btn.text()).not.toContain(DICE_PRESETS[i].name);
-			expect(btn.text()).toBe('');
-			expect(btn.findAll('svg.diecon .diecon-numeral')).toHaveLength(5);
-			expect(btn.html()).not.toContain('linearGradient');
-			const dice = btn.findAll('.editor-dice-preset-die');
+			expect(btn.getAttribute('title')).toBe(DICE_PRESETS[i].name);
+			expect(btn.getAttribute('aria-label')).toBe(DICE_PRESETS[i].name);
+			expect(btn.textContent).not.toContain(DICE_PRESETS[i].name);
+			expect(btn.textContent).toBe('');
+			expect(btn.querySelectorAll('svg.diecon .diecon-numeral')).toHaveLength(5);
+			expect(btn.innerHTML).not.toContain('linearGradient');
+			const dice = Array.from(btn.querySelectorAll('.editor-dice-preset-die'));
 			expect(dice).toHaveLength(5);
-			expect(dice[0].find('.diecon-d4.diecon-unfilled').exists()).toBe(true);
-			expect(dice[1].find('.diecon-d6.diecon-filled').exists()).toBe(true);
-			expect(dice[2].find('.diecon-d8.diecon-filled').exists()).toBe(true);
-			expect(dice[3].find('.diecon-d10.diecon-filled').exists()).toBe(true);
-			expect(dice[4].find('.diecon-d12.diecon-unfilled').exists()).toBe(true);
+			expect(dice[0].querySelector('.diecon-d4.diecon-unfilled')).not.toBeNull();
+			expect(dice[1].querySelector('.diecon-d6.diecon-filled')).not.toBeNull();
+			expect(dice[2].querySelector('.diecon-d8.diecon-filled')).not.toBeNull();
+			expect(dice[3].querySelector('.diecon-d10.diecon-filled')).not.toBeNull();
+			expect(dice[4].querySelector('.diecon-d12.diecon-unfilled')).not.toBeNull();
 		});
 
-		await wrapper.findAll('.sheet-palette-btn')[1].trigger('click');
-		expect(character.view?.primaryColor).toBe(SHEET_THEME_PRESETS[1].primary);
-		expect(character.view?.accentColor).toBe(SHEET_THEME_PRESETS[1].accent);
-		expect(character.view?.secondaryColor).toBe(SHEET_THEME_PRESETS[1].secondary);
+		fireEvent.click(container.querySelectorAll('.sheet-palette-btn')[1]);
+		expect(latestCharacter.view?.primaryColor).toBe(SHEET_THEME_PRESETS[1].primary);
+		expect(latestCharacter.view?.accentColor).toBe(SHEET_THEME_PRESETS[1].accent);
+		expect(latestCharacter.view?.secondaryColor).toBe(SHEET_THEME_PRESETS[1].secondary);
 
-		await presetBtns[2].trigger('click');
-		expect(character.view?.diceConfig?.backgroundType).toBe('solid');
-		expect(character.view?.diceConfig?.backgroundColor1).toBe(DICE_PRESETS[2].backgroundColor1);
-		expect(presetBtns[2].attributes('aria-pressed')).toBe('true');
+		fireEvent.click(presetBtns[2]);
+		expect(latestCharacter.view?.diceConfig?.backgroundType).toBe('solid');
+		expect(latestCharacter.view?.diceConfig?.backgroundColor1).toBe(DICE_PRESETS[2].backgroundColor1);
+		expect(container.querySelectorAll('.editor-dice-preset-btn')[2].getAttribute('aria-pressed')).toBe('true');
 
-		await modeBtns[1].trigger('click');
-		expect(modeBtns[1].attributes('aria-pressed')).toBe('true');
-		expect(character.view?.diceConfig?.backgroundType).toBe('gradient');
-		expect(presetBtns[2].attributes('aria-pressed')).toBe('true');
-		wrapper.findAll('.editor-dice-preset-btn').forEach((btn) => {
-			expect(btn.html()).toContain('linearGradient');
+		fireEvent.click(container.querySelectorAll('.editor-dice-mode-btn')[1]);
+		expect(container.querySelectorAll('.editor-dice-mode-btn')[1].getAttribute('aria-pressed')).toBe('true');
+		expect(latestCharacter.view?.diceConfig?.backgroundType).toBe('gradient');
+		expect(container.querySelectorAll('.editor-dice-preset-btn')[2].getAttribute('aria-pressed')).toBe('true');
+		Array.from(container.querySelectorAll('.editor-dice-preset-btn')).forEach((btn) => {
+			expect(btn.innerHTML).toContain('linearGradient');
 		});
 
-		const unfilledHex = wrapper.find('#char-field-dice-unfilled-border-hex');
-		await unfilledHex.setValue('#be123c');
-		await unfilledHex.trigger('change');
-		expect(character.view?.diceConfig?.unfilledBorder).toBe('#be123c');
+		const unfilledHex = container.querySelector('#char-field-dice-unfilled-border-hex') as HTMLInputElement;
+		fireEvent.focus(unfilledHex);
+		fireEvent.change(unfilledHex, { target: { value: '#be123c' } });
+		fireEvent.blur(unfilledHex);
+		expect(latestCharacter.view?.diceConfig?.unfilledBorder).toBe('#be123c');
 
-		await runAxeAudit(wrapper.element as HTMLElement);
-		wrapper.unmount();
+		await runAxeAudit(container.firstElementChild as HTMLElement);
+		unmount();
 	});
 
-	it('renders fixed-token swatch chips without custom hex inputs for trait badges', async () => {
-		const character = cloneSampleCharacter();
-		character.traitSets[0].traits = [
+	it('renders fixed-token swatch chips without custom hex inputs for trait badges', () => {
+		const initialChar = cloneSampleCharacter();
+		initialChar.traitSets[0].traits = [
 			{
 				name: 'Heroic',
 				rating: { type: 'Die', value: [8] },
@@ -223,81 +245,107 @@ describe('Color Choice Glow-Up & Frame Custom Colors', () => {
 				view: { badge: { shape: 'pill', color: 'black', text: 'SFX' } },
 			},
 		];
-		const wrapper = mount(TraitEditor, {
-			props: { character, traitSetID: 0, traitID: 0, open: true },
-		});
+		let latestCharacter = initialChar;
+		function TraitEditorHarness() {
+			const [ch, setCh] = useState<Character>(initialChar);
+			return createElement(TraitEditor, {
+				character: ch,
+				traitSetID: 0,
+				traitID: 0,
+				open: true,
+				onUpdateCharacter: (next: Character) => {
+					latestCharacter = next;
+					setCh(next);
+				},
+			});
+		}
 
-		const primaryBadgeChip = wrapper.findAll('.color-token-chip').find((btn) => btn.text().includes('Primary'));
+		const { container, unmount } = render(createElement(TraitEditorHarness));
+
+		const primaryBadgeChip = Array.from(container.querySelectorAll('.color-token-chip')).find((btn) =>
+			(btn.textContent || '').includes('Primary'),
+		);
 		expect(primaryBadgeChip).toBeDefined();
-		await primaryBadgeChip!.trigger('click');
-		expect(character.traitSets[0].traits[0].view?.badge?.color).toBe('primary');
-		expect(wrapper.find('#trait-0-0-badge-color-picker').exists()).toBe(false);
+		fireEvent.click(primaryBadgeChip!);
+		expect(latestCharacter.traitSets[0].traits[0].view?.badge?.color).toBe('primary');
+		expect(container.querySelector('#trait-0-0-badge-color-picker')).toBeNull();
 
-		wrapper.unmount();
+		unmount();
 	});
 
 	it('provides unified FontPicker comboboxes that preserve backspacing, filter options, apply custom Google fonts, and pass axe-core', async () => {
-		const character = cloneSampleCharacter();
-		const wrapper = mount(NameEditor, {
-			props: { character, open: true, tab: 'theme' },
-		});
+		let latestCharacter = cloneSampleCharacter();
+		function NameEditorHarness() {
+			const [ch, setCh] = useState<Character>(latestCharacter);
+			return createElement(NameEditor, {
+				character: ch,
+				open: true,
+				tab: 'theme',
+				onUpdateCharacter: (next: Character) => {
+					latestCharacter = next;
+					setCh(next);
+				},
+			});
+		}
 
-		expect(wrapper.find('.editor-dice-preview-card').exists()).toBe(false);
-		expect(wrapper.find('.font-picker-preview').exists()).toBe(false);
+		const { container, unmount } = render(createElement(NameEditorHarness));
 
-		const headingInput = wrapper.find('#char-field-heading-font');
-		const bodyInput = wrapper.find('#char-field-body-font');
-		const secondaryInput = wrapper.find('#char-field-secondary-font');
-		expect(headingInput.attributes('role')).toBe('combobox');
-		expect(bodyInput.attributes('role')).toBe('combobox');
-		expect(secondaryInput.attributes('role')).toBe('combobox');
+		expect(container.querySelector('.editor-dice-preview-card')).toBeNull();
+		expect(container.querySelector('.font-picker-preview')).toBeNull();
+
+		const headingInput = container.querySelector('#char-field-heading-font') as HTMLInputElement;
+		const bodyInput = container.querySelector('#char-field-body-font') as HTMLInputElement;
+		const secondaryInput = container.querySelector('#char-field-secondary-font') as HTMLInputElement;
+		expect(headingInput.getAttribute('role')).toBe('combobox');
+		expect(bodyInput.getAttribute('role')).toBe('combobox');
+		expect(secondaryInput.getAttribute('role')).toBe('combobox');
 
 		// Focus opens unfiltered catalog showing all fonts even while "Open Sans" is in the input
-		await bodyInput.trigger('focus');
-		expect(bodyInput.attributes('aria-expanded')).toBe('true');
-		const bodyListbox = wrapper.find('#char-field-body-font-listbox');
-		expect(bodyListbox.attributes('hidden')).toBeUndefined();
-		const initialOptionCount = bodyListbox.findAll('[role="option"]').length;
+		fireEvent.focus(bodyInput);
+		expect(bodyInput.getAttribute('aria-expanded')).toBe('true');
+		const bodyListbox = container.querySelector('#char-field-body-font-listbox') as HTMLElement;
+		expect(bodyListbox.getAttribute('hidden')).toBeNull();
+		const initialOptionCount = bodyListbox.querySelectorAll('[role="option"]').length;
 		expect(initialOptionCount).toBeGreaterThan(20);
 
 		// Audit accessibility while dropdown listbox is expanded
-		await runAxeAudit(wrapper.element as HTMLElement);
+		await runAxeAudit(container.firstElementChild as HTMLElement);
 
 		// Backspacing must NOT snap back to "Open Sans"
-		await bodyInput.setValue('Open San');
-		expect((bodyInput.element as HTMLInputElement).value).toBe('Open San');
-		await bodyInput.setValue('Open');
-		expect((bodyInput.element as HTMLInputElement).value).toBe('Open');
-		await bodyInput.setValue('');
-		expect((bodyInput.element as HTMLInputElement).value).toBe('');
-		expect(bodyListbox.findAll('[role="option"]').length).toBe(initialOptionCount);
+		fireEvent.change(bodyInput, { target: { value: 'Open San' } });
+		expect(bodyInput.value).toBe('Open San');
+		fireEvent.change(bodyInput, { target: { value: 'Open' } });
+		expect(bodyInput.value).toBe('Open');
+		fireEvent.change(bodyInput, { target: { value: '' } });
+		expect(bodyInput.value).toBe('');
+		expect(bodyListbox.querySelectorAll('[role="option"]').length).toBe(initialOptionCount);
 
 		// Filtering narrows options and mousedown selects the font
-		await bodyInput.setValue('Cin');
-		const cinOptions = bodyListbox.findAll('[role="option"]');
-		expect(cinOptions.some((o) => o.text().includes('Cinzel'))).toBe(true);
-		const cinzelOpt = cinOptions.find((o) => o.text().includes('Cinzel'));
-		await cinzelOpt!.trigger('mousedown');
-		expect(character.view?.theme?.fonts?.primary).toBe('Cinzel');
-		expect((bodyInput.element as HTMLInputElement).value).toBe('Cinzel');
-		expect(bodyInput.attributes('aria-expanded')).toBe('false');
+		fireEvent.change(bodyInput, { target: { value: 'Cin' } });
+		const cinOptions = Array.from(bodyListbox.querySelectorAll('[role="option"]'));
+		expect(cinOptions.some((o) => (o.textContent || '').includes('Cinzel'))).toBe(true);
+		const cinzelOpt = cinOptions.find((o) => (o.textContent || '').includes('Cinzel'));
+		fireEvent.mouseDown(cinzelOpt!);
+		expect(latestCharacter.view?.theme?.fonts?.primary).toBe('Cinzel');
+		expect(bodyInput.value).toBe('Cinzel');
+		expect(bodyInput.getAttribute('aria-expanded')).toBe('false');
 
 		// Typing an arbitrary Google Font and pressing Enter applies it
-		await bodyInput.trigger('focus');
-		await bodyInput.setValue('MedievalSharp');
-		await bodyInput.trigger('keydown', { key: 'Enter', isComposing: false });
-		expect(character.view?.theme?.fonts?.primary).toBe('MedievalSharp');
-		expect((bodyInput.element as HTMLInputElement).value).toBe('MedievalSharp');
+		fireEvent.focus(bodyInput);
+		fireEvent.change(bodyInput, { target: { value: 'MedievalSharp' } });
+		fireEvent.keyDown(bodyInput, { key: 'Enter' });
+		expect(latestCharacter.view?.theme?.fonts?.primary).toBe('MedievalSharp');
+		expect(bodyInput.value).toBe('MedievalSharp');
 
 		// Reset button restores the default font and clears theme.fonts.primary
-		const resetBtn = wrapper.find('button[aria-label="Reset Body Font to Open Sans"]');
-		expect(resetBtn.exists()).toBe(true);
-		await resetBtn.trigger('click');
-		expect(character.view?.theme?.fonts?.primary).toBeUndefined();
-		expect((bodyInput.element as HTMLInputElement).value).toBe('Open Sans');
+		const resetBtn = container.querySelector('button[aria-label="Reset Body Font to Open Sans"]') as HTMLButtonElement;
+		expect(resetBtn).not.toBeNull();
+		fireEvent.click(resetBtn);
+		expect(latestCharacter.view?.theme?.fonts?.primary).toBeUndefined();
+		expect(bodyInput.value).toBe('Open Sans');
 
-		await runAxeAudit(wrapper.element as HTMLElement);
-		wrapper.unmount();
+		await runAxeAudit(container.firstElementChild as HTMLElement);
+		unmount();
 	});
 
 	it('parses HTTPS external font URLs, infers non-Google families, and rejects unsafe schemes', () => {
@@ -335,45 +383,58 @@ describe('Color Choice Glow-Up & Frame Custom Colors', () => {
 			.querySelectorAll('style[id^="cfont-"], link[id^="cfont-"], link[id^="gfont-"]')
 			.forEach((el) => el.remove());
 
-		const character = cloneSampleCharacter();
-		const wrapper = mount(NameEditor, {
-			props: { character, open: true, tab: 'theme' },
-		});
+		let latestCharacter = cloneSampleCharacter();
+		function NameEditorHarness() {
+			const [ch, setCh] = useState<Character>(latestCharacter);
+			return createElement(NameEditor, {
+				character: ch,
+				open: true,
+				tab: 'theme',
+				onUpdateCharacter: (next: Character) => {
+					latestCharacter = next;
+					setCh(next);
+				},
+			});
+		}
 
-		expect(wrapper.find('#char-field-font-upload').exists()).toBe(false);
-		expect(wrapper.text()).not.toContain('Choose Font File');
-		expect(wrapper.text()).not.toContain('Upload Custom Font');
+		const { container, unmount } = render(createElement(NameEditorHarness));
 
-		const urlInput = wrapper.find('#char-field-font-url');
-		const nameInput = wrapper.find('#char-field-font-url-name');
-		const addBtn = wrapper.find('.external-font-add-btn');
+		expect(container.querySelector('#char-field-font-upload')).toBeNull();
+		expect(container.textContent).not.toContain('Choose Font File');
+		expect(container.textContent).not.toContain('Upload Custom Font');
+
+		const urlInput = container.querySelector('#char-field-font-url') as HTMLInputElement;
+		const nameInput = container.querySelector('#char-field-font-url-name') as HTMLInputElement;
+		const addBtn = container.querySelector('.external-font-add-btn') as HTMLButtonElement;
 
 		// Unsafe scheme rejected with accessible alert
-		await urlInput.setValue('http://insecure.example.com/font.woff2');
-		await addBtn.trigger('click');
-		expect(wrapper.find('[role="alert"]').text()).toContain('https://');
-		expect(urlInput.attributes('aria-invalid')).toBe('true');
+		fireEvent.change(urlInput, { target: { value: 'http://insecure.example.com/font.woff2' } });
+		fireEvent.click(addBtn);
+		expect(container.querySelector('[role="alert"]')?.textContent).toContain('https://');
+		expect(urlInput.getAttribute('aria-invalid')).toBe('true');
 
-		await runAxeAudit(wrapper.element as HTMLElement);
+		await runAxeAudit(container.firstElementChild as HTMLElement);
 
 		// Valid direct webfont file URL auto-infers family name and injects @font-face style
-		await urlInput.setValue('https://cdn.example.com/fonts/Beleren-Bold.woff2');
-		expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-		expect((nameInput.element as HTMLInputElement).value).toBe('Beleren Bold');
-		await addBtn.trigger('click');
+		fireEvent.change(urlInput, { target: { value: 'https://cdn.example.com/fonts/Beleren-Bold.woff2' } });
+		expect(container.querySelector('[role="alert"]')).toBeNull();
+		expect(nameInput.value).toBe('Beleren Bold');
+		fireEvent.click(addBtn);
 
-		expect(character.view?.customFonts).toEqual([
+		expect(latestCharacter.view?.customFonts).toEqual([
 			{ name: 'Beleren Bold', url: 'https://cdn.example.com/fonts/Beleren-Bold.woff2' },
 		]);
 		const styleEl = document.head.querySelector('#cfont-beleren-bold');
 		expect(styleEl?.tagName).toBe('STYLE');
 		expect(styleEl?.textContent).toContain("format('woff2')");
-		expect(wrapper.findAll('.external-font-item')).toHaveLength(1);
+		expect(container.querySelectorAll('.external-font-item')).toHaveLength(1);
 
 		// Valid non-Google CSS stylesheet URL injects <link rel="stylesheet">
-		await urlInput.setValue('https://api.fontshare.com/v2/css?f[]=clash-display@400,700&display=swap');
-		expect((nameInput.element as HTMLInputElement).value).toBe('Clash Display');
-		await addBtn.trigger('click');
+		fireEvent.change(urlInput, {
+			target: { value: 'https://api.fontshare.com/v2/css?f[]=clash-display@400,700&display=swap' },
+		});
+		expect(nameInput.value).toBe('Clash Display');
+		fireEvent.click(addBtn);
 
 		const linkEl = document.head.querySelector('#cfont-clash-display') as HTMLLinkElement | null;
 		expect(linkEl?.tagName).toBe('LINK');
@@ -381,34 +442,38 @@ describe('Color Choice Glow-Up & Frame Custom Colors', () => {
 		expect(linkEl?.href).toContain('api.fontshare.com');
 
 		// Selecting Clash Display in Heading Font sets theme.fonts.heading WITHOUT requesting Google Fonts
-		const headingInput = wrapper.find('#char-field-heading-font');
-		await headingInput.trigger('focus');
-		const headingListbox = wrapper.find('#char-field-heading-font-listbox');
-		const clashOpt = headingListbox.findAll('[role="option"]').find((o) => o.text().includes('Clash Display'));
+		const headingInput = container.querySelector('#char-field-heading-font') as HTMLInputElement;
+		fireEvent.focus(headingInput);
+		const headingListbox = container.querySelector('#char-field-heading-font-listbox') as HTMLElement;
+		const clashOpt = Array.from(headingListbox.querySelectorAll('[role="option"]')).find((o) =>
+			(o.textContent || '').includes('Clash Display'),
+		);
 		expect(clashOpt).toBeDefined();
-		expect(clashOpt!.text()).toContain('URL');
-		await clashOpt!.trigger('mousedown');
-		expect(character.view?.theme?.fonts?.heading).toBe('Clash Display');
+		expect(clashOpt!.textContent).toContain('URL');
+		fireEvent.mouseDown(clashOpt!);
+		expect(latestCharacter.view?.theme?.fonts?.heading).toBe('Clash Display');
 		expect(document.head.querySelector('#gfont-clash-display')).toBeNull();
 
 		// Pasting an HTTPS URL directly into a FontPicker combobox and pressing Enter registers & applies it
-		const bodyInput = wrapper.find('#char-field-body-font');
-		await bodyInput.trigger('focus');
-		await bodyInput.setValue('https://fonts.bunny.net/css?family=alegreya:400,700');
-		await bodyInput.trigger('keydown', { key: 'Enter', isComposing: false });
-		expect(character.view?.theme?.fonts?.primary).toBe('Alegreya');
-		expect(character.view?.customFonts?.some((f) => f.name === 'Alegreya')).toBe(true);
+		const bodyInput = container.querySelector('#char-field-body-font') as HTMLInputElement;
+		fireEvent.focus(bodyInput);
+		fireEvent.change(bodyInput, { target: { value: 'https://fonts.bunny.net/css?family=alegreya:400,700' } });
+		fireEvent.keyDown(bodyInput, { key: 'Enter' });
+		expect(latestCharacter.view?.theme?.fonts?.primary).toBe('Alegreya');
+		expect(latestCharacter.view?.customFonts?.some((f) => f.name === 'Alegreya')).toBe(true);
 
-		await runAxeAudit(wrapper.element as HTMLElement);
+		await runAxeAudit(container.firstElementChild as HTMLElement);
 
 		// Removing Clash Display removes view.customFonts entry, head <link>, and resets Heading Font slot
-		const removeClashBtn = wrapper.find('button[aria-label="Remove external font Clash Display"]');
-		await removeClashBtn.trigger('click');
-		expect(character.view?.customFonts?.some((f) => f.name === 'Clash Display')).toBe(false);
+		const removeClashBtn = container.querySelector(
+			'button[aria-label="Remove external font Clash Display"]',
+		) as HTMLButtonElement;
+		fireEvent.click(removeClashBtn);
+		expect(latestCharacter.view?.customFonts?.some((f) => f.name === 'Clash Display')).toBe(false);
 		expect(document.head.querySelector('#cfont-clash-display')).toBeNull();
-		expect(character.view?.theme?.fonts?.heading).toBeUndefined();
+		expect(latestCharacter.view?.theme?.fonts?.heading).toBeUndefined();
 
-		wrapper.unmount();
+		unmount();
 		document.head
 			.querySelectorAll('style[id^="cfont-"], link[id^="cfont-"], link[id^="gfont-"]')
 			.forEach((el) => el.remove());
@@ -427,113 +492,130 @@ describe('Color Choice Glow-Up & Frame Custom Colors', () => {
 		expect(resolveFrame(character.traitSets[architectIdx])?.size).toBe(190);
 		expect(resolveFrame(character.traitSets[dreamerIdx])?.size).toBe(290);
 
-		const architectBlock = mount(TraitSetBlock, {
-			props: { character, traitSetID: architectIdx, submode: 'edit', editing: [] },
-		});
-		expect((architectBlock.element as HTMLElement).style.getPropertyValue('--portrait-size')).toBe('11.875rem');
+		const architectBlock = render(
+			createElement(TraitSetBlock, { character, traitSetID: architectIdx, submode: 'edit', editing: [] }),
+		);
+		expect((architectBlock.container.firstElementChild as HTMLElement).style.getPropertyValue('--portrait-size')).toBe(
+			'11.875rem',
+		);
 		architectBlock.unmount();
 
-		const dreamerBlock = mount(TraitSetBlock, {
-			props: { character, traitSetID: dreamerIdx, submode: 'edit', editing: [] },
-		});
-		expect((dreamerBlock.element as HTMLElement).style.getPropertyValue('--portrait-size')).toBe('18.125rem');
+		const dreamerBlock = render(
+			createElement(TraitSetBlock, { character, traitSetID: dreamerIdx, submode: 'edit', editing: [] }),
+		);
+		expect((dreamerBlock.container.firstElementChild as HTMLElement).style.getPropertyValue('--portrait-size')).toBe(
+			'18.125rem',
+		);
 		dreamerBlock.unmount();
 	});
 
 	it('exposes Portrait Size, Portrait Position, Bookmark without .editor-close, filled/unfilled die chips, and passes axe-core in TraitSetEditor', async () => {
-		const character = structuredClone(DREAMER_ARCHITECT_SHOWCASE.character) as Character;
-		const dreamerIdx = character.traitSets.findIndex((s) => s.name === 'The Dreamer');
+		const initialChar = structuredClone(DREAMER_ARCHITECT_SHOWCASE.character) as Character;
+		const dreamerIdx = initialChar.traitSets.findIndex((s) => s.name === 'The Dreamer');
+		let latestCharacter = initialChar;
 
-		const wrapper = mount(TraitSetEditor, {
-			props: { character, traitSetID: dreamerIdx, open: true },
-		});
+		function TraitSetEditorHarness() {
+			const [ch, setCh] = useState<Character>(initialChar);
+			return createElement(TraitSetEditor, {
+				character: ch,
+				traitSetID: dreamerIdx,
+				open: true,
+				onUpdateCharacter: (next: Character) => {
+					latestCharacter = next;
+					setCh(next);
+				},
+			});
+		}
 
-		const bookmarkBtn = wrapper.find(
+		const { container, unmount } = render(createElement(TraitSetEditorHarness));
+
+		const bookmarkBtn = container.querySelector(
 			'.editor-controls button[aria-label*="Bookmark"], .editor-controls button[aria-label*="Preset"]',
-		);
-		const closeBtn = wrapper.find('.editor-controls button.editor-close');
-		expect(bookmarkBtn.exists()).toBe(true);
-		expect(bookmarkBtn.classes()).not.toContain('editor-close');
-		expect(closeBtn.exists()).toBe(false);
+		) as HTMLElement | null;
+		const closeBtn = container.querySelector('.editor-controls button.editor-close');
+		expect(bookmarkBtn).not.toBeNull();
+		expect(bookmarkBtn!.classList.contains('editor-close')).toBe(false);
+		expect(closeBtn).toBeNull();
 
 		// Range and Single Die chips expose aria-pressed, omit redundant d4-d12 text, and render filled/unfilled SVGs
-		const rangeBtns = wrapper.findAll('.editor-field .rating-scale-chips button[aria-pressed]');
+		const rangeBtns = container.querySelectorAll('.editor-field .rating-scale-chips button[aria-pressed]');
 		expect(rangeBtns.length).toBeGreaterThanOrEqual(6);
-		const d4Include = wrapper.find('button[aria-label$=" d4"]');
-		expect(d4Include.attributes('aria-pressed')).toBe('true');
-		expect(d4Include.text()).not.toContain('d4');
-		expect(d4Include.find('.diecon-filled').exists()).toBe(true);
+		const d4Include = container.querySelector('button[aria-label$=" d4"]') as HTMLButtonElement;
+		expect(d4Include.getAttribute('aria-pressed')).toBe('true');
+		expect(d4Include.textContent).not.toContain('d4');
+		expect(d4Include.querySelector('.diecon-filled')).not.toBeNull();
 
-		await d4Include.trigger('click');
-		expect(d4Include.attributes('aria-pressed')).toBe('false');
-		expect(d4Include.find('.diecon-unfilled').exists()).toBe(true);
+		fireEvent.click(d4Include);
+		expect(d4Include.getAttribute('aria-pressed')).toBe('false');
+		expect(d4Include.querySelector('.diecon-unfilled')).not.toBeNull();
 
 		// Portrait Size slider updates view.frame.size and Auto resets it
-		const sizeInput = wrapper.find('input[type="range"][aria-label="Portrait Size"]');
-		expect(sizeInput.exists()).toBe(true);
-		await sizeInput.setValue('310');
-		await sizeInput.trigger('input');
-		expect((character.traitSets[dreamerIdx].view?.frame as FrameConfig | undefined)?.size).toBe(310);
+		const sizeInput = container.querySelector('input[type="range"][aria-label="Portrait Size"]') as HTMLInputElement;
+		expect(sizeInput).not.toBeNull();
+		fireEvent.change(sizeInput, { target: { value: '310' } });
+		expect((latestCharacter.traitSets[dreamerIdx].view?.frame as FrameConfig | undefined)?.size).toBe(310);
 
-		const autoResetBtn = wrapper.find('button[aria-label="Reset portrait size"]');
-		expect(autoResetBtn.exists()).toBe(true);
-		await autoResetBtn.trigger('click');
-		expect((character.traitSets[dreamerIdx].view?.frame as FrameConfig | undefined)?.size).toBeUndefined();
+		const autoResetBtn = container.querySelector('button[aria-label="Reset portrait size"]') as HTMLButtonElement;
+		expect(autoResetBtn).not.toBeNull();
+		fireEvent.click(autoResetBtn);
+		expect((latestCharacter.traitSets[dreamerIdx].view?.frame as FrameConfig | undefined)?.size).toBeUndefined();
 
 		// Portrait Position switches between Left, Center, Right with aria-pressed
-		const ringPosField = wrapper
-			.findAll('.editor-field')
-			.find((f) => f.find('.editor-label').exists() && f.find('.editor-label').text().trim() === 'Portrait Position');
+		const ringPosField = Array.from(container.querySelectorAll('.editor-field')).find(
+			(f) => f.querySelector('.editor-label')?.textContent?.trim() === 'Portrait Position',
+		);
 		expect(ringPosField).toBeDefined();
-		const posButtons = ringPosField!.findAll('.editor-group-btn');
-		const leftPosBtn = posButtons.find((b) => b.text().trim() === 'Left');
-		const centerPosBtn = posButtons.find((b) => b.text().trim() === 'Center');
-		const rightPosBtn = posButtons.find((b) => b.text().trim() === 'Right');
+		const posButtons = Array.from(ringPosField!.querySelectorAll('.editor-group-btn'));
+		const leftPosBtn = posButtons.find((b) => b.textContent?.trim() === 'Left') as HTMLButtonElement | undefined;
+		const centerPosBtn = posButtons.find((b) => b.textContent?.trim() === 'Center') as HTMLButtonElement | undefined;
+		const rightPosBtn = posButtons.find((b) => b.textContent?.trim() === 'Right') as HTMLButtonElement | undefined;
 		expect(leftPosBtn).toBeDefined();
 		expect(centerPosBtn).toBeDefined();
-		expect(rightPosBtn?.attributes('aria-pressed')).toBe('true');
-		await centerPosBtn!.trigger('click');
-		expect((character.traitSets[dreamerIdx].view?.frame as FrameConfig | undefined)?.position).toBe('center');
-		expect(centerPosBtn!.attributes('aria-pressed')).toBe('true');
-		await leftPosBtn!.trigger('click');
-		expect((character.traitSets[dreamerIdx].view?.frame as FrameConfig | undefined)?.position).toBeUndefined();
-		expect(leftPosBtn!.attributes('aria-pressed')).toBe('true');
+		expect(rightPosBtn?.getAttribute('aria-pressed')).toBe('true');
+		fireEvent.click(centerPosBtn!);
+		expect((latestCharacter.traitSets[dreamerIdx].view?.frame as FrameConfig | undefined)?.position).toBe('center');
+		expect(centerPosBtn!.getAttribute('aria-pressed')).toBe('true');
+		fireEvent.click(leftPosBtn!);
+		expect((latestCharacter.traitSets[dreamerIdx].view?.frame as FrameConfig | undefined)?.position).toBeUndefined();
+		expect(leftPosBtn!.getAttribute('aria-pressed')).toBe('true');
 
-		await runAxeAudit(wrapper.element as HTMLElement);
-		wrapper.unmount();
+		await runAxeAudit(container.firstElementChild as HTMLElement);
+		unmount();
 	});
 
 	it('renders multi-die pool tray, compact rows, and portrait ring controls on The Architect', async () => {
 		const character = structuredClone(DREAMER_ARCHITECT_SHOWCASE.character) as Character;
 		const architectIdx = character.traitSets.findIndex((s) => s.name === 'The Architect');
-		const wrapper = mount(TraitSetEditor, {
-			props: { character, traitSetID: architectIdx, open: true, viewY: 0 },
-		});
+		const { container, unmount } = render(
+			createElement(TraitSetEditor, { character, traitSetID: architectIdx, open: true, viewY: 0 }),
+		);
 
-		expect(wrapper.findAll('.editor-die-steppers .die-stepper-item').length).toBeGreaterThanOrEqual(5);
-		expect(wrapper.findAll('.multidie-chip').length).toBe(3);
-		expect(wrapper.text()).toContain('Pool (3)');
+		expect(container.querySelectorAll('.editor-die-steppers .die-stepper-item').length).toBeGreaterThanOrEqual(5);
+		expect(container.querySelectorAll('.multidie-chip').length).toBe(3);
+		expect(container.textContent).toContain('Pool (3)');
 
-		const subtraitBtn = wrapper.findAll('button.editor-button').find((b) => b.text().includes('Create subtrait'));
+		const subtraitBtn = Array.from(container.querySelectorAll('button.editor-button')).find((b) =>
+			(b.textContent || '').includes('Create subtrait'),
+		);
 		expect(subtraitBtn).toBeDefined();
 
-		const optionChecks = wrapper.findAll('.editor-checkbox-row input[type="checkbox"]');
+		const optionChecks = container.querySelectorAll('.editor-checkbox-row input[type="checkbox"]');
 		expect(optionChecks.length).toBeGreaterThanOrEqual(3);
 
-		const printSlotsInput = wrapper.find('input[aria-label="Reserved slots for print"]');
-		expect(printSlotsInput.exists()).toBe(true);
-		const printSlotsRow = wrapper
-			.findAll('.editor-row-between')
-			.find((r) => r.find('label').exists() && r.find('label').text().trim() === 'Print Slots');
+		const printSlotsInput = container.querySelector('input[aria-label="Reserved slots for print"]');
+		expect(printSlotsInput).not.toBeNull();
+		const printSlotsRow = Array.from(container.querySelectorAll('.editor-row-between')).find(
+			(r) => r.querySelector('label')?.textContent?.trim() === 'Print Slots',
+		);
 		expect(printSlotsRow).toBeDefined();
 
-		const hitchesRow = wrapper
-			.findAll('.editor-row-between')
-			.find((r) => r.find('label').exists() && r.find('label').text().trim() === 'Hitches on');
+		const hitchesRow = Array.from(container.querySelectorAll('.editor-row-between')).find(
+			(r) => r.querySelector('label')?.textContent?.trim() === 'Hitches on',
+		);
 		expect(hitchesRow).toBeDefined();
-		expect(hitchesRow!.find('input[aria-label="Hitches on"]').exists()).toBe(true);
+		expect(hitchesRow!.querySelector('input[aria-label="Hitches on"]')).not.toBeNull();
 
-		await runAxeAudit(wrapper.element as HTMLElement);
-		wrapper.unmount();
+		await runAxeAudit(container.firstElementChild as HTMLElement);
+		unmount();
 	});
 });

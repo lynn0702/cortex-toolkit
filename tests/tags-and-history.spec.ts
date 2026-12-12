@@ -1,9 +1,9 @@
+import { createElement, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
-import { computed, nextTick, ref } from 'vue';
+import { act, fireEvent, render, renderHook } from '@testing-library/react';
 import axe from 'axe-core';
-import TagEditor from '../js/tag-editor.vue';
-import { useHistory, type EditingPath } from '../js/use-history.ts';
+import TagEditor from '../src/components/TagEditor.tsx';
+import { useHistory, type EditingPath } from '../src/hooks/useHistory.ts';
 import { characterCurioFunctions } from '../js/functions.ts';
 import type { Character } from '../js/model.ts';
 import { makeCharacter } from './fixtures.ts';
@@ -14,36 +14,37 @@ describe('TagEditor, tag search, and edit-mode history snapshots', () => {
 	});
 
 	it('validates tags against schema regex, supports add/remove/Backspace, and passes axe-core', async () => {
-		let tags = ['alpha'];
-		const wrapper = mount(TagEditor, {
-			attachTo: document.body,
-			props: {
-				modelValue: tags,
+		let latestTags = ['alpha'];
+		function TagEditorHarness() {
+			const [tags, setTags] = useState<string[]>(['alpha']);
+			return createElement(TagEditor, {
+				value: tags,
 				inputId: 'test-tags-input',
 				label: 'Tags',
-				'onUpdate:modelValue': async (next: string[]) => {
-					tags = next;
-					await wrapper.setProps({ modelValue: next });
+				onChange: (next: string[]) => {
+					latestTags = next;
+					setTags(next);
 				},
-			},
-		});
+			});
+		}
 
-		const input = wrapper.find('#test-tags-input');
+		const { container, unmount } = render(createElement(TagEditorHarness));
+		const input = container.querySelector('#test-tags-input') as HTMLInputElement;
 
 		// Invalid tag with spaces is rejected with inline alert
-		await input.setValue('bad tag!');
-		await input.trigger('keydown', { key: 'Enter' });
-		expect(wrapper.find('.tag-editor-error').exists()).toBe(true);
-		expect(tags).toEqual(['alpha']);
+		fireEvent.change(input, { target: { value: 'bad tag!' } });
+		fireEvent.keyDown(input, { key: 'Enter' });
+		expect(container.querySelector('.tag-editor-error')).not.toBeNull();
+		expect(latestTags).toEqual(['alpha']);
 
 		// Valid tag with allowed schema punctuation (- . /) is accepted cleanly (strips leading #)
-		await input.setValue('#hero/tier-2.v1');
-		await input.trigger('keydown', { key: 'Enter' });
-		expect(wrapper.find('.tag-editor-error').exists()).toBe(false);
-		expect(tags).toEqual(['alpha', 'hero/tier-2.v1']);
+		fireEvent.change(input, { target: { value: '#hero/tier-2.v1' } });
+		fireEvent.keyDown(input, { key: 'Enter' });
+		expect(container.querySelector('.tag-editor-error')).toBeNull();
+		expect(latestTags).toEqual(['alpha', 'hero/tier-2.v1']);
 
 		// Audit rendered component + chips with axe-core while attached to document.body
-		const results = await axe.run(wrapper.element as HTMLElement, {
+		const results = await axe.run(container.firstElementChild as HTMLElement, {
 			rules: {
 				'color-contrast': { enabled: false },
 				region: { enabled: false },
@@ -52,14 +53,15 @@ describe('TagEditor, tag search, and edit-mode history snapshots', () => {
 		expect(results.violations).toEqual([]);
 
 		// Backspace on empty input removes last tag
-		await input.trigger('keydown', { key: 'Backspace' });
-		expect(tags).toEqual(['alpha']);
+		fireEvent.keyDown(input, { key: 'Backspace' });
+		expect(latestTags).toEqual(['alpha']);
 
 		// Remove button deletes specific tag
-		await wrapper.find('.tag-chip-remove').trigger('click');
-		expect(tags).toEqual([]);
+		const removeBtn = container.querySelector('.tag-chip-remove') as HTMLButtonElement;
+		fireEvent.click(removeBtn);
+		expect(latestTags).toEqual([]);
 
-		wrapper.unmount();
+		unmount();
 	});
 
 	it('characterMatchesTagQuery searches character, portrait, traitSet, trait, and nested subtrait tags', () => {
@@ -90,62 +92,75 @@ describe('TagEditor, tag search, and edit-mode history snapshots', () => {
 		expect(characterCurioFunctions.characterMatchesTagQuery(sample, 'missing-tag')).toBe(false);
 	});
 
-	it('useHistory scheduleHistorySnapshot records debounced steps while editing is non-empty', async () => {
+	it('useHistory scheduleHistorySnapshot records debounced steps while editing is non-empty', () => {
 		vi.useFakeTimers();
-		const mode = ref('character');
-		const characters = ref<Character[]>([makeCharacter({ id: 'c1', name: 'Original', traitSets: [] })]);
-		const characterIndex = computed(() => 0);
-		const character = computed(() => characters.value[characterIndex.value]);
-		const editing = ref<EditingPath>(['name']);
-		const isNavigatingHistory = ref(false);
-		const history = ref<string[]>([]);
-		const historyIndex = ref(-1);
 		const saveCalls: number[] = [];
 
-		const { canUndo, canRedo, initHistory, scheduleHistorySnapshot, markDirty, undo, redo } = useHistory({
-			mode,
-			character,
-			characters,
-			characterIndex,
-			editing,
-			isNavigatingHistory,
-			history,
-			historyIndex,
-			saveLocalData: () => saveCalls.push(Date.now()),
-			showToast: () => {},
+		const { result } = renderHook(() => {
+			const [characters, setCharacters] = useState<Character[]>([
+				makeCharacter({ id: 'c1', name: 'Original', traitSets: [] }),
+			]);
+			const [editing, setEditing] = useState<EditingPath>(['name']);
+			const historyApi = useHistory({
+				mode: 'character',
+				character: characters[0] ?? null,
+				characters,
+				characterIndex: 0,
+				setCharacters,
+				editing,
+				setEditing,
+				saveLocalData: () => saveCalls.push(Date.now()),
+				showToast: () => {},
+			});
+			return { characters, setCharacters, ...historyApi };
 		});
 
-		initHistory();
-		expect(canUndo.value).toBe(false);
+		act(() => {
+			result.current.initHistory();
+		});
+		expect(result.current.canUndo).toBe(false);
 
 		// First burst of typing inside open editor -> coalesced after 400ms into 1 undo step
-		characters.value[0].name = 'Edited';
-		markDirty();
-		scheduleHistorySnapshot(400);
-		characters.value[0].name = 'Edited Once';
-		scheduleHistorySnapshot(400);
+		act(() => {
+			result.current.setCharacters((prev) => [{ ...prev[0], name: 'Edited' }]);
+			result.current.markDirty();
+			result.current.scheduleHistorySnapshot(400);
+		});
+		act(() => {
+			result.current.setCharacters((prev) => [{ ...prev[0], name: 'Edited Once' }]);
+			result.current.scheduleHistorySnapshot(400);
+		});
 
-		vi.advanceTimersByTime(400);
-		expect(canUndo.value).toBe(true);
+		act(() => {
+			vi.advanceTimersByTime(400);
+		});
+		expect(result.current.canUndo).toBe(true);
 
 		// Second distinct edit after pause -> creates a second undo step
-		characters.value[0].name = 'Edited Twice';
-		markDirty();
-		scheduleHistorySnapshot(400);
-		vi.advanceTimersByTime(400);
+		act(() => {
+			result.current.setCharacters((prev) => [{ ...prev[0], name: 'Edited Twice' }]);
+			result.current.markDirty();
+			result.current.scheduleHistorySnapshot(400);
+		});
+		act(() => {
+			vi.advanceTimersByTime(400);
+		});
 
-		undo();
-		await nextTick();
-		expect(characters.value[0].name).toBe('Edited Once');
-		expect(canRedo.value).toBe(true);
+		act(() => {
+			result.current.undo();
+		});
+		expect(result.current.characters[0].name).toBe('Edited Once');
+		expect(result.current.canRedo).toBe(true);
 
-		undo();
-		await nextTick();
-		expect(characters.value[0].name).toBe('Original');
+		act(() => {
+			result.current.undo();
+		});
+		expect(result.current.characters[0].name).toBe('Original');
 
-		redo();
-		await nextTick();
-		expect(characters.value[0].name).toBe('Edited Once');
+		act(() => {
+			result.current.redo();
+		});
+		expect(result.current.characters[0].name).toBe('Edited Once');
 		expect(saveCalls.length).toBeGreaterThanOrEqual(3);
 	});
 });
