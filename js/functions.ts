@@ -804,6 +804,7 @@ export const characterCurioFunctions = {
 			'image',
 			'list',
 			'name',
+			'pill-grid',
 			'pips',
 			'pool-rows',
 			'portrait-ring',

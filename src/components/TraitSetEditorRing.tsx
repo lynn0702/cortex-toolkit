@@ -209,60 +209,64 @@ export function TraitSetEditorRing() {
 						</div>
 					)}
 
-					<div className="editor-field">
-						<div className="editor-row-between">
-							<div className="editor-label m-0">Portrait Size</div>
-							<div className="editor-row-actions">
-								<span className="slider-val">{frameSize ? `${frameSize}px` : 'Auto'}</span>
-								{frameSize !== null && (
-									<button
-										type="button"
-										className="editor-group-btn"
-										onClick={(e) => {
-											e.stopPropagation();
-											setFrameSize(null);
-										}}
-										aria-label="Reset portrait size"
-									>
-										Auto
-									</button>
-								)}
+					{!(portraitFrameShape === 'none' && !frameImageUrl && traitArrayMode === 'arc') && (
+						<>
+							<div className="editor-field">
+								<div className="editor-row-between">
+									<div className="editor-label m-0">Portrait Size</div>
+									<div className="editor-row-actions">
+										<span className="slider-val">{frameSize ? `${frameSize}px` : 'Auto'}</span>
+										{frameSize !== null && (
+											<button
+												type="button"
+												className="editor-group-btn"
+												onClick={(e) => {
+													e.stopPropagation();
+													setFrameSize(null);
+												}}
+												aria-label="Reset portrait size"
+											>
+												Auto
+											</button>
+										)}
+									</div>
+								</div>
+								<input
+									type="range"
+									min="120"
+									max="360"
+									step="10"
+									value={frameSize ?? 240}
+									onChange={(e) => setFrameSize(Number(e.target.value))}
+									aria-label="Portrait Size"
+								/>
 							</div>
-						</div>
-						<input
-							type="range"
-							min="120"
-							max="360"
-							step="10"
-							value={frameSize ?? 240}
-							onChange={(e) => setFrameSize(Number(e.target.value))}
-							aria-label="Portrait Size"
-						/>
-					</div>
 
-					<div className="editor-field">
-						<div className="editor-label">Portrait Position</div>
-						<div className="editor-button-group">
-							{(['left', 'center', 'right'] as const).map((pos) => (
-								<button
-									key={pos}
-									type="button"
-									className={cn('editor-group-btn', framePosition === pos && 'active')}
-									aria-pressed={framePosition === pos}
-									onClick={(e) => {
-										e.stopPropagation();
-										setFramePosition(pos);
-									}}
-								>
-									{pos === 'left' ? 'Left' : pos === 'center' ? 'Center' : 'Right'}
-								</button>
-							))}
-						</div>
-					</div>
+							<div className="editor-field">
+								<div className="editor-label">Portrait Position</div>
+								<div className="editor-button-group">
+									{(['left', 'center', 'right'] as const).map((pos) => (
+										<button
+											key={pos}
+											type="button"
+											className={cn('editor-group-btn', framePosition === pos && 'active')}
+											aria-pressed={framePosition === pos}
+											onClick={(e) => {
+												e.stopPropagation();
+												setFramePosition(pos);
+											}}
+										>
+											{pos === 'left' ? 'Left' : pos === 'center' ? 'Center' : 'Right'}
+										</button>
+									))}
+								</div>
+							</div>
+						</>
+					)}
 				</>
 			)}
 
-			{portraitFrameShape !== 'none' && (
+			{(portraitFrameShape !== 'none' || traitArrayMode === 'arc') && (
 				<>
 					<div className="editor-field">
 						<div className="editor-label">Frame Width</div>

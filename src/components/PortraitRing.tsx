@@ -38,6 +38,7 @@ export interface PortraitRingProps {
 	submode?: string | null;
 	viewY?: number | null;
 	ringTraitID: number;
+	portraitlessArc?: boolean;
 	onSelectElement?: (selector: EditingPath) => void;
 	onUpdateCharacter?: (character: Character) => void;
 	onAddDieToRoller?: (die: StagedDiePayload | StagedDiePayload[]) => void;
@@ -63,7 +64,16 @@ interface RingSlot {
 }
 
 export const PortraitRing = forwardRef<PortraitRingHandle, PortraitRingProps>(function PortraitRing(
-	{ character, editing, submode, ringTraitID, onSelectElement, onUpdateCharacter, onAddDieToRoller },
+	{
+		character,
+		editing,
+		submode,
+		ringTraitID,
+		portraitlessArc = false,
+		onSelectElement,
+		onUpdateCharacter,
+		onAddDieToRoller,
+	},
 	forwardedRef,
 ) {
 	const rootElRef = useRef<HTMLDivElement | null>(null);
@@ -96,7 +106,7 @@ export const PortraitRing = forwardRef<PortraitRingHandle, PortraitRingProps>(fu
 			return [];
 		}
 		const all = (ringSet?.traits || []) as Trait[];
-		const nonBadge = all.filter((t) => !isRingBadgeTrait(t));
+		const nonBadge = all.filter((t) => !isRingBadgeTrait(t) && getView(t)?.part !== 'block');
 		const ringOnly = nonBadge.filter((t) => Boolean(getView(t)?.ring));
 		if (ringOnly.length > 0) return ringOnly;
 		const hasExplicitRing = all.some((t) => Boolean(getView(t)?.ring));
@@ -273,7 +283,33 @@ export const PortraitRing = forwardRef<PortraitRingHandle, PortraitRingProps>(fu
 		return centerAngle + (alpha - 0.5) * totalSpan;
 	}
 
+	const isPortraitlessBottomArch = useMemo(() => {
+		const frameCfg = resolveFrame(ringSet);
+		let arcAngle =
+			frameCfg?.ring?.arcAngle ??
+			(frameCfg?.traitsSpan
+				? (frameCfg.traitsSpan[0] + frameCfg.traitsSpan[1]) / 2 - 180
+				: (ringConfig.arcAngle ?? 180));
+		while (arcAngle > 180) arcAngle -= 360;
+		while (arcAngle < -180) arcAngle += 360;
+		return Math.abs(arcAngle) < 90;
+	}, [ringConfig.arcAngle, ringSet]);
+
+	function getRibbonTraitStyle(t: number): CSSProperties {
+		const count = ringSlots.length;
+		const u = count <= 1 ? 0.5 : t / (count - 1);
+		const halfSpanPct = Math.max(20, Math.min(43, 18 + ((ringConfig.arcSpread ?? 31) / 100) * 55));
+		const leftPct = 50 + (u - 0.5) * 2 * halfSpanPct;
+		const sag = 4 * (u - 0.5) * (u - 0.5);
+		const topPct = isPortraitlessBottomArch ? 46 - sag * 30 : 6 + sag * 32;
+		return {
+			left: `${leftPct.toFixed(2)}%`,
+			top: `${topPct.toFixed(2)}%`,
+		};
+	}
+
 	function getTraitStyle(t: number): CSSProperties {
+		if (portraitlessArc) return getRibbonTraitStyle(t);
 		const cfg = ringConfig;
 		const angleDeg = getTraitAngle(t);
 		const rad = (angleDeg * Math.PI) / 180;
@@ -663,7 +699,15 @@ export const PortraitRing = forwardRef<PortraitRingHandle, PortraitRingProps>(fu
 	const interactive = submode !== 'print';
 
 	return (
-		<div ref={rootElRef} className={cn('ring-grid', isRingDragging && 'is-ring-dragging')}>
+		<div
+			ref={rootElRef}
+			className={cn(
+				'ring-grid',
+				portraitlessArc && 'arc-ribbon-grid',
+				portraitlessArc && (isPortraitlessBottomArch ? 'arc-ribbon-bottom' : 'arc-ribbon-top'),
+				isRingDragging && 'is-ring-dragging',
+			)}
+		>
 			<div className={cn('ring-items', isTraitEditorOpen && 'has-open-editor')}>
 				{ringSlots.map((slot, t) => (
 					<div
@@ -671,10 +715,10 @@ export const PortraitRing = forwardRef<PortraitRingHandle, PortraitRingProps>(fu
 						className={cn(
 							'ring-trait',
 							isSlotSelected(slot) && 'has-open-editor',
-							submode === 'edit' && 'is-draggable',
+							submode === 'edit' && !portraitlessArc && 'is-draggable',
 						)}
 						style={getTraitStyle(t)}
-						onPointerDown={(e) => startRingDrag(e, 'traits')}
+						onPointerDown={portraitlessArc ? undefined : (e) => startRingDrag(e, 'traits')}
 					>
 						<div
 							className={cn('ring-trait-inner', isSlotSelected(slot) && 'selected')}
@@ -710,7 +754,7 @@ export const PortraitRing = forwardRef<PortraitRingHandle, PortraitRingProps>(fu
 							/>
 
 							{slot.label && (
-								<div className="ring-trait-name" style={getTraitNameStyle(t)}>
+								<div className="ring-trait-name" style={portraitlessArc ? undefined : getTraitNameStyle(t)}>
 									{slot.label}
 								</div>
 							)}

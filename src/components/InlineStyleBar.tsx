@@ -33,6 +33,7 @@ const SET_LAYOUT_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
 	{ value: 'default', label: 'Default' },
 	{ value: 'two-columns-compact', label: '2-Col Compact' },
 	{ value: 'two-columns-detailed', label: '2-Col Detailed' },
+	{ value: 'pill-grid', label: 'Pill Grid' },
 	{ value: 'list', label: 'List' },
 	{ value: 'die-rows', label: 'Die Rows' },
 	{ value: 'pips', label: 'Pips' },

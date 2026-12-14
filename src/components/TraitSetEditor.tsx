@@ -1,6 +1,6 @@
 import { Check, EyeOff, Lightbulb, Save, Trash2, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { ratingDice, resolveRating, type Character, type SheetTemplate } from '@engine/model.ts';
+import { ratingDice, resolvePpDelta, resolveRating, type Character, type SheetTemplate } from '@engine/model.ts';
 import { useCuriosityGraph } from '@/hooks/useCuriosityGraph.tsx';
 import type { EditingPath } from '@/hooks/useHistory.ts';
 import { TraitSetEditorProvider, useTraitSetEditorState } from '@/hooks/useTraitSetEditor.tsx';
@@ -13,6 +13,7 @@ import { TraitSetEditorImage } from './TraitSetEditorImage.tsx';
 import { TraitSetEditorConfirm } from './TraitSetEditorConfirm.tsx';
 import { VisibilityEye } from './VisibilityEye.tsx';
 import { TagEditor } from './TagEditor.tsx';
+import { SfxComposerBar } from './SfxComposerBar.tsx';
 
 export interface TraitSetEditorProps {
 	character: Character;
@@ -114,6 +115,10 @@ export function TraitSetEditor({
 		cycleSetVisibility,
 		setPillar,
 		setSetPillar,
+		setSfxItems,
+		addSetSfx,
+		updateSetSfx,
+		removeSetSfx,
 		presetSaved,
 		saveSetAsPreset,
 		characterCustomPillars,
@@ -161,6 +166,7 @@ export function TraitSetEditor({
 		if (!ts || !Array.isArray(ts.traits) || ts.traits.length === 0) return '';
 		const counts = new Map<number, number>();
 		for (const trait of ts.traits) {
+			if (!trait || typeof trait !== 'object' || trait.view?.part === 'block') continue;
 			const dice = ratingDice(resolveRating(trait, [ts]));
 			for (const n of dice) {
 				if (Number.isFinite(n) && n >= 4 && n <= 20) {
@@ -365,6 +371,61 @@ export function TraitSetEditor({
 								)}
 
 								<TraitSetEditorDice />
+
+								{!isName && styleBody !== 'image' && styleBody !== 'pips' && (
+									<div className="editor-field">
+										<div className="editor-label">Set SFX</div>
+										{setSfxItems.length > 0 && (
+											<div className="editor-set-sfx-list">
+												{setSfxItems.map(({ idx, sfx }) => {
+													const pp = resolvePpDelta(sfx);
+													const dice = ratingDice(resolveRating(sfx));
+													const altText = pp !== 0 && dice[0] > 0 ? `d${dice[0]} ${pp > 0 ? `+${pp}` : pp} PP` : '';
+													return (
+														<div key={`set-sfx-${idx}`} className="editor-set-sfx-item">
+															<div className="editor-row-inline">
+																<input
+																	type="text"
+																	className={cn('flex-1', FOCUS_RING)}
+																	value={String(sfx.name || '')}
+																	aria-label="Set SFX Name"
+																	onChange={(e) => updateSetSfx(idx, { name: e.target.value })}
+																	onBlur={(e) => {
+																		if (!e.target.value.trim()) updateSetSfx(idx, { name: 'SFX' });
+																	}}
+																	onClick={(e) => e.stopPropagation()}
+																/>
+																{altText && <span className="editor-set-sfx-badge">{altText}</span>}
+																<button
+																	type="button"
+																	className={cn('editor-subtrait-delete transition-colors', FOCUS_RING)}
+																	onClick={(e) => {
+																		e.stopPropagation();
+																		removeSetSfx(idx);
+																	}}
+																	title={`Remove ${sfx.name || 'SFX'}`}
+																	aria-label={`Remove ${sfx.name || 'SFX'}`}
+																>
+																	<Trash2 className="size-[1em]" aria-hidden="true" />
+																</button>
+															</div>
+															<Textarea
+																className={FOCUS_RING}
+																value={String(sfx.description || '')}
+																aria-label={`${sfx.name || 'Set SFX'} Description`}
+																onChange={(e) => updateSetSfx(idx, { description: e.target.value })}
+																rows={2}
+																placeholder="SFX effect"
+																onClick={(e) => e.stopPropagation()}
+															/>
+														</div>
+													);
+												})}
+											</div>
+										)}
+										<SfxComposerBar idPrefix={`set-sfx-builder-${traitSetID}`} onAddSfx={addSetSfx} />
+									</div>
+								)}
 
 								<TraitSetEditorImage />
 

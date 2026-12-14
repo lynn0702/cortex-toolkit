@@ -308,7 +308,7 @@ export function CommandPalette({
 				const traits = Array.isArray(ts.traits) ? ts.traits : [];
 				for (let tIdx = 0; tIdx < traits.length; tIdx++) {
 					const tr = traits[tIdx];
-					if (!tr || isHiddenIn(tr, visContext) || tr.id === 'plotPoints') continue;
+					if (!tr || isHiddenIn(tr, visContext) || tr.id === 'plotPoints' || getView(tr)?.part === 'block') continue;
 
 					const trName = String(tr.name || tr.label || '').trim();
 					const trDesc = String(tr.description || '').trim();

@@ -120,9 +120,12 @@ export function TraitSetBlock({
 		hasTraitCounter,
 		isHiddenIn,
 		resolvedBorder,
+		resolvedFrame,
 		traitArrayMode,
 		portraitFrameShape,
 		showPortraitHub,
+		frameStrokeClass,
+		frameStrokeStyle,
 		ratingDice,
 		traitSetFrameStyle,
 		effectiveImageUrl,
@@ -279,9 +282,13 @@ export function TraitSetBlock({
 			const all = traitSet?.traits || [];
 			const hasExplicitRingTraits = all.some((t) => Boolean(getView(t)?.ring));
 			if (!hasExplicitRingTraits) return false;
-			return all.some((t) => !getView(t)?.ring && !isRingBadgeTrait(t));
+			return all.some((t) => !getView(t)?.ring && !isRingBadgeTrait(t) && getView(t)?.part !== 'block');
 		}
-		if (showPortraitHub && (!traitSet?.traits || traitSet.traits.length === 0) && curSubmode !== 'edit') {
+		if (
+			showPortraitHub &&
+			(!traitSet?.traits || traitSet.traits.filter((t) => getView(t)?.part !== 'block').length === 0) &&
+			curSubmode !== 'edit'
+		) {
 			return false;
 		}
 		return true;
@@ -687,76 +694,116 @@ export function TraitSetBlock({
 							</div>
 						)}
 
-					{showPortraitHub && (
-						<div className={cn('portrait', `portrait-shape-${portraitFrameShape}`)}>
-							<div
-								className={cn('portrait-inner', isSelected(['traitSet', s]) && 'selected')}
-								onClick={(e) => {
-									e.stopPropagation();
-									if (curSubmode === 'edit') selectElement(['traitSet', s]);
-								}}
-							>
+					{showPortraitHub &&
+						(() => {
+							const isPortraitlessArc = traitArrayMode === 'arc' && portraitFrameShape === 'none' && !effectiveImageUrl;
+							let ribbonArcAngle =
+								resolvedFrame?.ring?.arcAngle ??
+								(resolvedFrame?.traitsSpan
+									? (resolvedFrame.traitsSpan[0] + resolvedFrame.traitsSpan[1]) / 2 - 180
+									: 180);
+							while (ribbonArcAngle > 180) ribbonArcAngle -= 360;
+							while (ribbonArcAngle < -180) ribbonArcAngle += 360;
+							const isPortraitlessBottomArch = Math.abs(ribbonArcAngle) < 90;
+
+							return (
 								<div
-									className={cn('portrait-circle', `portrait-alignment-${effectiveAlignment}`)}
-									style={effectivePortraitStyle}
+									className={cn(
+										'portrait',
+										`portrait-shape-${portraitFrameShape}`,
+										isPortraitlessArc && 'portrait-arc-ribbon',
+									)}
 								>
-									{!effectiveImageUrl && curSubmode === 'edit' && (
-										<>
-											<button
-												type="button"
-												className={cn('ring-portrait-dropzone', isRingDragOver && 'is-dragover')}
-												aria-label="Upload or drop portrait image"
-												onClick={(e) => {
-													e.stopPropagation();
-													onRingDropzoneClick();
-												}}
-												onDragEnter={(e) => {
-													e.preventDefault();
-													setIsRingDragOver(true);
-												}}
-												onDragOver={(e) => {
-													e.preventDefault();
-													setIsRingDragOver(true);
-												}}
-												onDragLeave={(e) => {
-													e.preventDefault();
-													setIsRingDragOver(false);
-												}}
-												onDrop={onRingDrop}
+									{isPortraitlessArc ? (
+										<div
+											className={cn('portrait-arc-ribbon-track', isSelected(['traitSet', s]) && 'selected')}
+											onClick={(e) => {
+												e.stopPropagation();
+												if (curSubmode === 'edit') selectElement(['traitSet', s]);
+											}}
+										>
+											<svg
+												className={cn('trait-set-frame-svg frame-arc-ribbon-svg', frameStrokeClass)}
+												style={frameStrokeStyle}
+												viewBox="0 0 300 44"
+												preserveAspectRatio="none"
+												aria-hidden="true"
 											>
-												<Image className="size-[1em]" aria-hidden="true" />
-												<span>Drop or upload</span>
-											</button>
-											<input
-												ref={ringFileInputRef}
-												type="file"
-												id={`ring-portrait-file-${s}`}
-												name={`ringPortraitFile_${s}`}
-												className="sr-only"
-												accept="image/*"
-												aria-label="Upload ring portrait image"
-												onChange={onRingFileChange}
-											/>
-										</>
+												<path d={isPortraitlessBottomArch ? 'M 12,6 Q 150,40 288,6' : 'M 12,38 Q 150,4 288,38'} />
+											</svg>
+										</div>
+									) : (
+										<div
+											className={cn('portrait-inner', isSelected(['traitSet', s]) && 'selected')}
+											onClick={(e) => {
+												e.stopPropagation();
+												if (curSubmode === 'edit') selectElement(['traitSet', s]);
+											}}
+										>
+											<div
+												className={cn('portrait-circle', `portrait-alignment-${effectiveAlignment}`)}
+												style={effectivePortraitStyle}
+											>
+												{!effectiveImageUrl && curSubmode === 'edit' && (
+													<>
+														<button
+															type="button"
+															className={cn('ring-portrait-dropzone', isRingDragOver && 'is-dragover')}
+															aria-label="Upload or drop portrait image"
+															onClick={(e) => {
+																e.stopPropagation();
+																onRingDropzoneClick();
+															}}
+															onDragEnter={(e) => {
+																e.preventDefault();
+																setIsRingDragOver(true);
+															}}
+															onDragOver={(e) => {
+																e.preventDefault();
+																setIsRingDragOver(true);
+															}}
+															onDragLeave={(e) => {
+																e.preventDefault();
+																setIsRingDragOver(false);
+															}}
+															onDrop={onRingDrop}
+														>
+															<Image className="size-[1em]" aria-hidden="true" />
+															<span>Drop or upload</span>
+														</button>
+														<input
+															ref={ringFileInputRef}
+															type="file"
+															id={`ring-portrait-file-${s}`}
+															name={`ringPortraitFile_${s}`}
+															className="sr-only"
+															accept="image/*"
+															aria-label="Upload ring portrait image"
+															onChange={onRingFileChange}
+														/>
+													</>
+												)}
+											</div>
+											{portraitFrameShape !== 'none' && <TraitSetFrame mode="portrait" traitSet={traitSet} />}
+										</div>
+									)}
+									{hasTraitArray && (
+										<PortraitRing
+											character={curChar}
+											editing={editing}
+											submode={curSubmode}
+											viewY={curViewY}
+											ringTraitID={s}
+											portraitlessArc={isPortraitlessArc}
+											onSelectElement={(sel) => selectElement(sel)}
+											onUpdateCharacter={updateCharacter}
+											onAddDieToRoller={onAddDieToRoller}
+											onRemoveTrait={removeTrait}
+										/>
 									)}
 								</div>
-								{portraitFrameShape !== 'none' && <TraitSetFrame mode="portrait" traitSet={traitSet} />}
-							</div>
-							{hasTraitArray && (
-								<PortraitRing
-									character={curChar}
-									editing={editing}
-									submode={curSubmode}
-									viewY={curViewY}
-									ringTraitID={s}
-									onSelectElement={(sel) => selectElement(sel)}
-									onUpdateCharacter={updateCharacter}
-									onAddDieToRoller={onAddDieToRoller}
-									onRemoveTrait={removeTrait}
-								/>
-							)}
-						</div>
-					)}
+							);
+						})()}
 
 					{setNotesLines.length > 0 && (
 						<ul className="trait-set-notes">
@@ -793,7 +840,19 @@ export function TraitSetBlock({
 					{!isName && setSfxEntries.length > 0 && (
 						<ul className="sfx">
 							{setSfxEntries.map((sfx, sfId) => (
-								<li key={(sfx && sfx._lid) || `sfx${sfId}`}>
+								<li
+									key={(sfx && sfx._lid) || `sfx${sfId}`}
+									className={curSubmode === 'edit' ? 'sfx-editable-row' : undefined}
+									onClick={
+										curSubmode === 'edit'
+											? (e) => {
+													e.stopPropagation();
+													selectElement(['traitSet', s]);
+												}
+											: undefined
+									}
+									title={curSubmode === 'edit' ? 'Edit set SFX' : undefined}
+								>
 									<span className="sfx-name">{sfx.name}</span>:{' '}
 									<span className="sfx-description" dangerouslySetInnerHTML={{ __html: renderText(sfx.description) }} />
 								</li>

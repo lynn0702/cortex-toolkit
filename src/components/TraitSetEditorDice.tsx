@@ -116,6 +116,7 @@ export function TraitSetEditorDice() {
 			if (Array.isArray(ts.traits)) {
 				ts.traits.forEach((ct) => {
 					if (ct && typeof ct === 'object') {
+						if (getView(ct)?.part === 'block') return;
 						if (ct.rating && typeof ct.rating === 'object') {
 							ct.rating = {
 								value: type === 'Counter' ? [0] : type === 'Pip' ? [false] : [size],
@@ -165,7 +166,9 @@ export function TraitSetEditorDice() {
 		const hasChildValues =
 			Array.isArray(traitSet.traits) &&
 			traitSet.traits.some(
-				(ct) => resolveRating(ct, [traitSet]) !== undefined || (Array.isArray(ct?.traits) && ct.traits.length > 0),
+				(ct) =>
+					getView(ct)?.part !== 'block' &&
+					(resolveRating(ct, [traitSet]) !== undefined || (Array.isArray(ct?.traits) && ct.traits.length > 0)),
 			);
 		if (hasChildValues) {
 			setConfirmRatingChange(type);

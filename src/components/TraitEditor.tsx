@@ -24,14 +24,6 @@ import {
 	type TraitSet,
 	type Visibility,
 } from '@engine/model.ts';
-import {
-	SFX_BENEFITS,
-	SFX_COSTS,
-	buildComposedSfxTrait,
-	buildHinderSfxTrait,
-	buildLimitTrait,
-	composeSfxDescription,
-} from '@engine/sfx-composer.ts';
 import { buildParts } from '@engine/sheet-grid.ts';
 import { useCuriosityGraph } from '@/hooks/useCuriosityGraph.tsx';
 import type { EditingPath } from '@/hooks/useHistory.ts';
@@ -41,6 +33,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import ColorPicker from './ColorPicker.tsx';
+import SfxComposerBar from './SfxComposerBar.tsx';
 import TagEditor from './TagEditor.tsx';
 import VisibilityEye from './VisibilityEye.tsx';
 
@@ -120,12 +113,6 @@ export function TraitEditor({
 	const [anchorPosition, setAnchorPosition] = useState('top');
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [nameBeforeEdit, setNameBeforeEdit] = useState('');
-
-	const [isSfxBuilderOpen, setIsSfxBuilderOpen] = useState(false);
-	const [sfxBuilderName, setSfxBuilderName] = useState('');
-	const [sfxBuilderCost, setSfxBuilderCost] = useState('spend-pp');
-	const [sfxBuilderBenefit, setSfxBuilderBenefit] = useState('step-up');
-	const [sfxBuilderCondition, setSfxBuilderCondition] = useState('');
 
 	const currentShiftYRef = useRef(0);
 	const currentArrowShiftYRef = useRef(0);
@@ -1006,11 +993,6 @@ export function TraitEditor({
 		[isSetSubtraitMode, resolvedPath, traitSetID],
 	);
 
-	const sfxBuilderPreview = useMemo(
-		() => composeSfxDescription(sfxBuilderCost, sfxBuilderBenefit, sfxBuilderCondition),
-		[sfxBuilderCost, sfxBuilderBenefit, sfxBuilderCondition],
-	);
-
 	const appendChildBlockTrait = useCallback(
 		(child: Trait) => {
 			if (!canCreateSubtrait) return;
@@ -1027,28 +1009,6 @@ export function TraitEditor({
 		},
 		[canCreateSubtrait, isSetSubtraitMode, resolvedPath, traitSetID, withClonedNode],
 	);
-
-	const addHinderSfx = useCallback(() => {
-		appendChildBlockTrait(buildHinderSfxTrait());
-	}, [appendChildBlockTrait]);
-
-	const addLimitChild = useCallback(() => {
-		appendChildBlockTrait(buildLimitTrait());
-	}, [appendChildBlockTrait]);
-
-	const submitComposedSfx = useCallback(() => {
-		appendChildBlockTrait(
-			buildComposedSfxTrait({
-				name: sfxBuilderName,
-				costId: sfxBuilderCost,
-				benefitId: sfxBuilderBenefit,
-				condition: sfxBuilderCondition,
-			}),
-		);
-		setSfxBuilderName('');
-		setSfxBuilderCondition('');
-		setIsSfxBuilderOpen(false);
-	}, [appendChildBlockTrait, sfxBuilderBenefit, sfxBuilderCondition, sfxBuilderCost, sfxBuilderName]);
 
 	const addSubtrait = useCallback(() => {
 		if (!canCreateSubtrait) return;
@@ -2117,123 +2077,7 @@ export function TraitEditor({
 								)}
 
 								{!isPlay && canCreateSubtrait && (
-									<div className="sfx-quick-row">
-										<button
-											type="button"
-											className={cn('sfx-quick-btn', FOCUS_RING)}
-											onClick={(e) => {
-												e.stopPropagation();
-												addHinderSfx();
-											}}
-										>
-											+ Hinder
-										</button>
-										<button
-											type="button"
-											className={cn('sfx-quick-btn', FOCUS_RING)}
-											onClick={(e) => {
-												e.stopPropagation();
-												addLimitChild();
-											}}
-										>
-											+ Limit
-										</button>
-										<button
-											type="button"
-											className={cn('sfx-quick-btn', FOCUS_RING)}
-											aria-expanded={isSfxBuilderOpen}
-											onClick={(e) => {
-												e.stopPropagation();
-												setIsSfxBuilderOpen((prev) => !prev);
-											}}
-										>
-											{isSfxBuilderOpen ? 'Close SFX Builder' : 'Build SFX'}
-										</button>
-									</div>
-								)}
-
-								{!isPlay && canCreateSubtrait && isSfxBuilderOpen && (
-									<div className="sfx-builder-card">
-										<div className="editor-field">
-											<label className="editor-sub-label" htmlFor="sfx-builder-name">
-												SFX Name
-											</label>
-											<input
-												id="sfx-builder-name"
-												type="text"
-												className={FOCUS_RING}
-												value={sfxBuilderName}
-												onChange={(e) => setSfxBuilderName(e.target.value)}
-												placeholder="Custom SFX name"
-												onClick={(e) => e.stopPropagation()}
-											/>
-										</div>
-										<div className="editor-grid-2">
-											<div className="editor-field">
-												<label className="editor-sub-label" htmlFor="sfx-builder-cost">
-													Cost
-												</label>
-												<select
-													id="sfx-builder-cost"
-													className={FOCUS_RING}
-													value={sfxBuilderCost}
-													onChange={(e) => setSfxBuilderCost(e.target.value)}
-													onClick={(e) => e.stopPropagation()}
-												>
-													{SFX_COSTS.map((c) => (
-														<option key={c.id} value={c.id}>
-															{c.label}
-														</option>
-													))}
-												</select>
-											</div>
-											<div className="editor-field">
-												<label className="editor-sub-label" htmlFor="sfx-builder-benefit">
-													Benefit
-												</label>
-												<select
-													id="sfx-builder-benefit"
-													className={FOCUS_RING}
-													value={sfxBuilderBenefit}
-													onChange={(e) => setSfxBuilderBenefit(e.target.value)}
-													onClick={(e) => e.stopPropagation()}
-												>
-													{SFX_BENEFITS.map((b) => (
-														<option key={b.id} value={b.id}>
-															{b.label}
-														</option>
-													))}
-												</select>
-											</div>
-										</div>
-										<div className="editor-field">
-											<label className="editor-sub-label" htmlFor="sfx-builder-cond">
-												Condition
-											</label>
-											<input
-												id="sfx-builder-cond"
-												type="text"
-												className={FOCUS_RING}
-												value={sfxBuilderCondition}
-												onChange={(e) => setSfxBuilderCondition(e.target.value)}
-												placeholder="Optional trigger"
-												onClick={(e) => e.stopPropagation()}
-											/>
-										</div>
-										<p className="sfx-builder-preview">{sfxBuilderPreview}</p>
-										<button
-											type="button"
-											className={cn('editor-button', FOCUS_RING)}
-											onClick={(e) => {
-												e.stopPropagation();
-												submitComposedSfx();
-											}}
-										>
-											<span>
-												<Plus className="size-[1em]" aria-hidden="true" /> Add SFX
-											</span>
-										</button>
-									</div>
+									<SfxComposerBar idPrefix="sfx-builder" onAddSfx={appendChildBlockTrait} />
 								)}
 							</div>
 						)}

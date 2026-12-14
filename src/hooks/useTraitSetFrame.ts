@@ -548,11 +548,13 @@ export function useTraitSetFrame(deps: UseTraitSetFrameDeps) {
 					f.span = [0, 360];
 					delete f.traitsSpan;
 				} else if (mode === 'arc') {
-					if (!f.shape || (f.shape as string) === 'block' || (f.shape as string) === 'line') {
-						f.shape = 'circle';
+					if ((f.shape as string) === 'block' || (f.shape as string) === 'line') {
+						f.shape = f.image?.url ? 'circle' : 'none';
+					} else if (!f.shape) {
+						f.shape = f.image?.url ? 'circle' : 'none';
 					}
 					if (!Array.isArray(f.traitsSpan) || f.traitsSpan.length < 2) {
-						f.traitsSpan = [45, 135];
+						f.traitsSpan = f.shape === 'none' ? [-55, 55] : [45, 135];
 					}
 					f.ring ??= {};
 					let a = Math.round((f.traitsSpan[0] + f.traitsSpan[1]) / 2 - 180);

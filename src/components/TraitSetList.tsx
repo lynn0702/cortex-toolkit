@@ -159,7 +159,7 @@ export function TraitSetList({ hideSetActions = false }: TraitSetListProps) {
 				className={cn(
 					'trait-list',
 					view?.style?.body === 'list' && 'trait-list-unrated',
-					Number(view?.traitColumns) > 1 && `trait-list-cols-${view?.traitColumns}`,
+					Number(view?.traitColumns) > 0 && `trait-list-cols-${view?.traitColumns}`,
 				)}
 			>
 				<div className="sr-only" aria-live="polite" role="status">

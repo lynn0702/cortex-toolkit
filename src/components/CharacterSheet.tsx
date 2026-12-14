@@ -691,6 +691,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 			if (ts.name?.trim()) names.add(ts.name.trim().toLowerCase());
 			if (ts.noun?.trim()) names.add(ts.noun.trim().toLowerCase());
 			for (const tr of ts.traits || []) {
+				if (getView(tr)?.part === 'block') continue;
 				if (tr?.name?.trim()) {
 					const n = tr.name.trim().toLowerCase();
 					names.add(n);

@@ -63,6 +63,7 @@ const STYLE_OPTIONS = [
 	{ id: 'portrait-ring', label: 'Portrait Ring' },
 	{ id: 'two-columns-compact', label: 'Compact Columns' },
 	{ id: 'two-columns-detailed', label: 'Detailed Columns' },
+	{ id: 'pill-grid', label: 'Pill Grid' },
 	{ id: 'pool-rows', label: 'Pool Rows' },
 	{ id: 'dice-count', label: 'Dice Count' },
 	{ id: 'subtrait-columns', label: 'Subtrait Columns' },
@@ -795,12 +796,29 @@ export function useTraitSetEditorState(props: TraitSetEditorProps) {
 		return list;
 	}, [character]);
 
+	const firstNonBlockTraitIdx = useMemo(() => {
+		const traits = traitSet?.traits;
+		if (!Array.isArray(traits) || traits.length === 0) return 0;
+		const withSubsIdx = traits.findIndex(
+			(tr) =>
+				tr &&
+				typeof tr === 'object' &&
+				getView(tr)?.part !== 'block' &&
+				Array.isArray(tr.traits) &&
+				tr.traits.length > 0,
+		);
+		if (withSubsIdx !== -1) return withSubsIdx;
+		const firstIdx = traits.findIndex((tr) => tr && typeof tr === 'object' && getView(tr)?.part !== 'block');
+		return firstIdx !== -1 ? firstIdx : 0;
+	}, [traitSet]);
+
 	const setSubtraits = useMemo<SetSubtraitItem[]>(() => {
 		const traits = traitSet?.traits;
 		if (!Array.isArray(traits) || traits.length === 0) return [];
+		const nonBlockTraits = traits.filter((tr) => tr && typeof tr === 'object' && getView(tr)?.part !== 'block');
+		if (nonBlockTraits.length === 0) return [];
 		const firstTrait =
-			traits.find((tr) => tr && typeof tr === 'object' && Array.isArray(tr.traits) && tr.traits.length > 0) ||
-			traits[0];
+			nonBlockTraits.find((tr) => Array.isArray(tr.traits) && tr.traits.length > 0) || nonBlockTraits[0];
 		const subs = firstTrait?.traits;
 		if (!Array.isArray(subs)) return [];
 		const result: SetSubtraitItem[] = [];
@@ -822,9 +840,9 @@ export function useTraitSetEditorState(props: TraitSetEditorProps) {
 		(item: number | SetSubtraitItem | { idx?: number }) => {
 			const targetItem = typeof item === 'number' ? setSubtraits[item] || { idx: item } : item;
 			const subIdx = targetItem?.idx ?? 0;
-			selectElement(['subtrait', propsRef.current.traitSetID, 0, subIdx]);
+			selectElement(['subtrait', propsRef.current.traitSetID, firstNonBlockTraitIdx, subIdx]);
 		},
-		[selectElement, setSubtraits],
+		[firstNonBlockTraitIdx, selectElement, setSubtraits],
 	);
 
 	const removeSetSubtrait = useCallback(
@@ -834,7 +852,9 @@ export function useTraitSetEditorState(props: TraitSetEditorProps) {
 			const subIdx = targetItem?.idx ?? 0;
 			withClonedSet((_nextChar, nextSet) => {
 				if (!Array.isArray(nextSet.traits)) return false;
-				const firstTrait = nextSet.traits[0];
+				const firstTrait =
+					nextSet.traits.find((tr) => tr && typeof tr === 'object' && getView(tr)?.part !== 'block') ??
+					nextSet.traits[0];
 				const firstSubs = firstTrait?.traits;
 				const target: Trait | null = Array.isArray(firstSubs) ? (firstSubs[subIdx] ?? null) : null;
 				const targetRating = target ? resolveRating(target, [firstTrait, nextSet]) : undefined;
@@ -848,7 +868,7 @@ export function useTraitSetEditorState(props: TraitSetEditorProps) {
 					.trim()
 					.toLowerCase();
 				nextSet.traits.forEach((tr) => {
-					if (!tr || typeof tr !== 'object' || !Array.isArray(tr.traits)) return;
+					if (!tr || typeof tr !== 'object' || getView(tr)?.part === 'block' || !Array.isArray(tr.traits)) return;
 					if (targetIsBlock && targetNameKey) {
 						const nameHit = tr.traits.findIndex(
 							(st) =>
@@ -885,7 +905,7 @@ export function useTraitSetEditorState(props: TraitSetEditorProps) {
 					}
 				});
 				const hasRemainingBlock = nextSet.traits.some(
-					(tr) => characterCurioFunctions.blockChildren(tr, nextSet).length > 0,
+					(tr) => getView(tr)?.part !== 'block' && characterCurioFunctions.blockChildren(tr, nextSet).length > 0,
 				);
 				if (!hasRemainingBlock) {
 					const v = getView(nextSet);
@@ -913,17 +933,23 @@ export function useTraitSetEditorState(props: TraitSetEditorProps) {
 	const allowsTraitColumns = !['subtrait-columns', 'die-rows', 'dice-count', 'name'].includes(styleBody);
 
 	const createSubtrait = useCallback(() => {
+		let targetTraitIdx = 0;
 		let targetSubIdx = 0;
 		withClonedSet((_nextChar, nextSet) => {
 			if (!Array.isArray(nextSet.traits)) {
 				nextSet.traits = [];
 			}
-			if (nextSet.traits.length === 0) {
+			const hasNonBlock = nextSet.traits.some((tr) => tr && typeof tr === 'object' && getView(tr)?.part !== 'block');
+			if (!hasNonBlock) {
 				const baseTrait = structuredClone(characterCurioFunctions.defaultTrait) as Trait;
 				baseTrait.name = 'New ' + (nextSet.noun || 'Trait');
 				nextSet.traits.push(baseTrait);
 			}
-			const firstTrait = nextSet.traits[0];
+			const firstNonBlockIdx = nextSet.traits.findIndex(
+				(tr) => tr && typeof tr === 'object' && getView(tr)?.part !== 'block',
+			);
+			targetTraitIdx = firstNonBlockIdx !== -1 ? firstNonBlockIdx : 0;
+			const firstTrait = nextSet.traits[targetTraitIdx];
 			const existingSubs = Array.isArray(firstTrait?.traits) ? firstTrait.traits : [];
 			const curTrackLabel =
 				typeof getView(nextSet)?.labels?.track === 'string'
@@ -953,7 +979,7 @@ export function useTraitSetEditorState(props: TraitSetEditorProps) {
 				}
 			}
 			nextSet.traits.forEach((tr, tIdx: number) => {
-				if (!tr || typeof tr !== 'object') return;
+				if (!tr || typeof tr !== 'object' || getView(tr)?.part === 'block') return;
 				if (!Array.isArray(tr.traits)) tr.traits = [];
 				const subScale = characterCurioFunctions.getSubtraitRatings(nextSet);
 				const subDie = subScale.includes(8) ? 8 : subScale[0] || 8;
@@ -966,7 +992,7 @@ export function useTraitSetEditorState(props: TraitSetEditorProps) {
 					traits: [],
 				};
 				tr.traits.push(sub);
-				if (tIdx === 0) targetSubIdx = tr.traits.length - 1;
+				if (tIdx === targetTraitIdx) targetSubIdx = tr.traits.length - 1;
 			});
 			const body = getView(nextSet)?.style?.body || 'default';
 			const setAllowsCols = !['subtrait-columns', 'die-rows', 'dice-count', 'name'].includes(body);
@@ -984,8 +1010,66 @@ export function useTraitSetEditorState(props: TraitSetEditorProps) {
 				}) as unknown as CharacterCurioCustom['parts'];
 			}
 		});
-		selectElement(['subtrait', propsRef.current.traitSetID, 0, targetSubIdx]);
+		selectElement(['subtrait', propsRef.current.traitSetID, targetTraitIdx, targetSubIdx]);
 	}, [currentPartRatingPlacement, partsSpec, selectElement, withClonedSet]);
+
+	const setSfxItems = useMemo<Array<{ idx: number; sfx: Trait }>>(() => {
+		const traits = traitSet?.traits;
+		if (!Array.isArray(traits)) return [];
+		const list: Array<{ idx: number; sfx: Trait }> = [];
+		traits.forEach((tr, idx) => {
+			if (tr && typeof tr === 'object' && getView(tr)?.part === 'block') {
+				list.push({ idx, sfx: tr });
+			}
+		});
+		return list;
+	}, [traitSet]);
+
+	const addSetSfx = useCallback(
+		(sfxTrait: Trait) => {
+			withClonedSet((_nextChar, nextSet) => {
+				if (!Array.isArray(nextSet.traits)) {
+					nextSet.traits = [];
+				}
+				const entry = structuredClone(sfxTrait);
+				if (!String(entry.name || '').trim()) {
+					entry.name = 'New SFX';
+				}
+				ensureView(entry).part = 'block';
+				nextSet.traits.push(entry);
+			});
+		},
+		[withClonedSet],
+	);
+
+	const updateSetSfx = useCallback(
+		(idx: number, patch: { name?: string; description?: string }) => {
+			withClonedSet((_nextChar, nextSet) => {
+				const target = nextSet.traits?.[idx];
+				if (!target || typeof target !== 'object' || getView(target)?.part !== 'block') return false;
+				if (patch.name !== undefined) {
+					target.name = patch.name;
+				}
+				if (patch.description !== undefined) {
+					target.description = patch.description;
+				}
+				return true;
+			});
+		},
+		[withClonedSet],
+	);
+
+	const removeSetSfx = useCallback(
+		(idx: number) => {
+			withClonedSet((_nextChar, nextSet) => {
+				const target = nextSet.traits?.[idx];
+				if (!target || typeof target !== 'object' || getView(target)?.part !== 'block') return false;
+				nextSet.traits!.splice(idx, 1);
+				return true;
+			});
+		},
+		[withClonedSet],
+	);
 
 	const ratingDisplay: 'track' | 'rating' = useMemo(() => {
 		const v = getView(traitSet);
@@ -1568,6 +1652,10 @@ export function useTraitSetEditorState(props: TraitSetEditorProps) {
 		openSetSubtrait,
 		removeSetSubtrait,
 		createSubtrait,
+		setSfxItems,
+		addSetSfx,
+		updateSetSfx,
+		removeSetSfx,
 		trackLabel,
 		setTrackLabel,
 		ratingDisplay,

@@ -408,7 +408,10 @@ export interface AltRollOption {
  */
 export function resolveAltRoll(trait: unknown, traitSet?: unknown): AltRollOption | null {
 	const rec = (trait && typeof trait === 'object' ? trait : undefined) as Record<string, unknown> | undefined;
-	if (rec && Array.isArray(rec.traits)) {
+	if (!rec || getView(rec)?.part === 'block' || resolvePpDelta(rec) !== 0) {
+		return null;
+	}
+	if (Array.isArray(rec.traits)) {
 		for (const child of rec.traits) {
 			if (!child || typeof child !== 'object') continue;
 			if (resolveVisibility(child) === 'hidden') continue;
@@ -426,7 +429,7 @@ export function resolveAltRoll(trait: unknown, traitSet?: unknown): AltRollOptio
 			}
 		}
 	}
-	const alt = (getView(trait)?.altRoll ?? getView(traitSet)?.altRoll) as AltRollConfig | undefined;
+	const alt = getView(trait)?.altRoll as AltRollConfig | undefined;
 	if (
 		alt &&
 		typeof alt === 'object' &&
@@ -441,6 +444,45 @@ export function resolveAltRoll(trait: unknown, traitSet?: unknown): AltRollOptio
 			die: Math.trunc(alt.die),
 			ppDelta: Math.trunc(alt.ppDelta),
 			label: typeof alt.label === 'string' ? alt.label.trim() : '',
+		};
+	}
+	const tsRec = (traitSet && typeof traitSet === 'object' ? traitSet : undefined) as
+		Record<string, unknown> | undefined;
+	if (tsRec && Array.isArray(tsRec.traits) && ratingDice(resolveRating(rec, [traitSet])).length > 0) {
+		for (const child of tsRec.traits) {
+			if (!child || typeof child !== 'object') continue;
+			if (child === rec) continue;
+			if (getView(child)?.part !== 'block') continue;
+			if (resolveVisibility(child) === 'hidden') continue;
+			const ppDelta = resolvePpDelta(child);
+			if (ppDelta === 0) continue;
+			const dice = ratingDice(resolveRating(child, [traitSet]));
+			if (dice.length > 0 && dice[0] > 0) {
+				const childRec = child as Record<string, unknown>;
+				return {
+					die: dice[0],
+					ppDelta,
+					label: String(childRec.name || childRec.noun || 'Alt').trim() || 'Alt',
+					child: child as Trait,
+				};
+			}
+		}
+	}
+	const setAlt = getView(traitSet)?.altRoll as AltRollConfig | undefined;
+	if (
+		setAlt &&
+		typeof setAlt === 'object' &&
+		typeof setAlt.die === 'number' &&
+		Number.isFinite(setAlt.die) &&
+		setAlt.die > 0 &&
+		typeof setAlt.ppDelta === 'number' &&
+		Number.isFinite(setAlt.ppDelta) &&
+		setAlt.ppDelta !== 0
+	) {
+		return {
+			die: Math.trunc(setAlt.die),
+			ppDelta: Math.trunc(setAlt.ppDelta),
+			label: typeof setAlt.label === 'string' ? setAlt.label.trim() : '',
 		};
 	}
 	return null;

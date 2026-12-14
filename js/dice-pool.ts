@@ -1,5 +1,5 @@
 // dice-pool — dice pool model (CortexPal-compatible). TypeScript leaf.
-import { resolveAltRoll, resolvePpDelta, resolveRating, type AltRollOption } from './model.ts';
+import { getView, resolveAltRoll, resolvePpDelta, resolveRating, type AltRollOption } from './model.ts';
 
 export const DIE_EXPRESSION = /(\d*(d|D))?(4|6|8|10|12)/;
 export const DIE_SIZES = [4, 6, 8, 10, 12];
@@ -324,7 +324,8 @@ export function flattenCharacterTraits(character: unknown): FlattenedTraitSugges
 		const traits = Array.isArray(ts.traits) ? (ts.traits as TraitLikeNode[]) : [];
 		for (let tIdx = 0; tIdx < traits.length; tIdx++) {
 			const tr = traits[tIdx];
-			if (!tr || typeof tr !== 'object' || tr.spent === true || tr.id === 'plotPoints') continue;
+			if (!tr || typeof tr !== 'object' || tr.spent === true || tr.id === 'plotPoints' || getView(tr)?.part === 'block')
+				continue;
 
 			const trDice = extractValidDice(resolveRating(tr, [ts]));
 			const children = Array.isArray(tr.traits) ? (tr.traits as TraitLikeNode[]) : [];

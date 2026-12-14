@@ -2700,6 +2700,25 @@
 	font-size: var(--diecon-size);
 }
 
+.character-sheet.print-sheet .portrait.portrait-arc-ribbon {
+	width: 100%;
+	max-width: 100%;
+	break-inside: avoid;
+}
+
+.character-sheet.print-sheet .arc-ribbon-grid .ring-trait-inner {
+	background: var(--paper-surface-card);
+}
+
+.character-sheet.print-sheet .trait-set-style-pill-grid .trait {
+	break-inside: avoid;
+}
+
+.character-sheet.print-sheet .trait-set-style-pill-grid .trait-inner {
+	border-color: var(--paper-ink-black);
+	background: var(--paper-surface-card);
+}
+
 /* The print tab must keep the desktop sheet layout at any zoom (browser zoom */
 /* shrinks the CSS viewport, which was tripping the <=768px mobile collapse). */
 /* Lock the sheet to the page width and let the page scroll left/right instead. */

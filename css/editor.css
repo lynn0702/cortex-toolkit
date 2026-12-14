@@ -3874,6 +3874,37 @@ dialog.trait-set-mini-dialog {
 	color: var(--text-main);
 }
 
+.editor-set-sfx-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+	margin-top: 0.35rem;
+}
+
+.editor-set-sfx-item {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	padding: 0.45rem 0.5rem;
+	border-radius: 0.5rem;
+	border: 1px solid var(--border-subtle);
+	background: var(--bg-surface-muted);
+}
+
+.editor-set-sfx-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.15rem 0.45rem;
+	border-radius: 999rem;
+	border: 1px solid var(--border-subtle);
+	background: var(--bg-surface-elevated);
+	color: var(--text-secondary);
+	font-family: var(--font-ui);
+	font-size: 0.72rem;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
 @media screen {
 	:is([data-theme='dark'], .theme-dark, .dark) :is(.editor, dialog.trait-set-mini-dialog) {
 		color-scheme: dark;

@@ -556,6 +556,7 @@ export function useTraitSetState(props: TraitSetProps) {
 			(frameCfg?.shape === 'ring' || bodyStyle === 'portrait-ring') && !frameCfg?.image?.url && !hasExplicitRingTraits;
 		const isName = isNameSet(traitSetArg);
 		const listTraitsCount = traitsAll.filter((t: Trait) => {
+			if (getView(t)?.part === 'block') return false;
 			if (getView(t)?.ring) return false;
 			if (isPureRingWithoutImage) return false;
 			if (isName && isNameIdentitySlotTrait(t)) return false;
@@ -600,6 +601,7 @@ export function useTraitSetState(props: TraitSetProps) {
 			const visible = existingAll
 				.map((t: Trait, idx: number) => ({ trait: t, originalIndex: idx, isPlaceholder: false }))
 				.filter(({ trait }: { trait: Trait }) => {
+					if (getView(trait)?.part === 'block') return false;
 					if (getView(trait)?.ring) return false;
 					if (isPureRingWithoutImage) return false;
 					if (isName && isNameIdentitySlotTrait(trait)) return false;
@@ -2179,6 +2181,7 @@ export function useTraitSetState(props: TraitSetProps) {
 		const diceToAdd: StagedDiePayload[] = [];
 		const poolName = traitSetArg.name || propsRef.current.character.name || 'Challenge Pool';
 		for (const tr of traitSetArg.traits || []) {
+			if (getView(tr)?.part === 'block') continue;
 			const dice = availableDice(tr, [traitSetArg]);
 			const hitches = resolveHitches(tr, [traitSetArg]);
 			const keep = keepsExtraDice(tr);

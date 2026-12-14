@@ -29,8 +29,9 @@ const BESIDE_RIGHT_ZONE_RATIO = 0.52;
 export function isMultiColumnTraitSet(ts: TraitSet | null | undefined): boolean {
 	const view = getView(ts);
 	if (!view) return false;
-	if (Number(view.traitColumns) > 1) return true;
 	const body = view.style?.body;
+	if (body === 'pill-grid') return Number(view.traitColumns) !== 1;
+	if (Number(view.traitColumns) > 1) return true;
 	return body === 'two-columns-compact' || body === 'two-columns-detailed';
 }
 
@@ -439,9 +440,13 @@ export function useTraitDrag(options: UseTraitDragOptions) {
 				const nextChar = structuredClone(opts.character);
 				const nextSet = nextChar.traitSets[setIdx];
 				const view = ensureView(nextSet);
-				delete view.traitColumns;
-				if (view.style?.body === 'two-columns-compact' || view.style?.body === 'two-columns-detailed') {
-					view.style.body = 'default';
+				if (view.style?.body === 'pill-grid') {
+					view.traitColumns = 1;
+				} else {
+					delete view.traitColumns;
+					if (view.style?.body === 'two-columns-compact' || view.style?.body === 'two-columns-detailed') {
+						view.style.body = 'default';
+					}
 				}
 				optionsRef.current = { ...opts, character: nextChar, traitSet: nextSet };
 				opts.onUpdateCharacter(nextChar);

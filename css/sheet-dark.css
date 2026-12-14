@@ -182,6 +182,18 @@
 			color: var(--text-main);
 		}
 
+		.trait-set-style-pill-grid .trait-inner {
+			background: var(--bg-surface-elevated);
+			border-color: var(--border-strong);
+			color: var(--text-main);
+
+			&:hover,
+			&.selected {
+				border-color: var(--color-interactive);
+				background: color-mix(in oklab, var(--color-interactive) 14%, var(--bg-surface-elevated));
+			}
+		}
+
 		.trait-set-style-sfx-rows :is(.trait-name, .trait-title-name) {
 			color: var(--text-main);
 		}

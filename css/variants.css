@@ -307,6 +307,77 @@
 	}
 }
 
+.trait-set-style-pill-grid {
+	.trait-list {
+		flex: 1 1 0;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.5rem 0.65rem;
+		align-items: start;
+		position: relative;
+
+		&.trait-list-cols-1 {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		&.trait-list-cols-3 {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
+	.trait {
+		min-width: 0;
+		margin: 0;
+
+		&:has(
+			.inline-style-bar,
+			.inline-rating-bar,
+			.trait-description,
+			.trait-sfx,
+			.trait-subtraits,
+			.attached-stress-track
+		) {
+			grid-column: 1 / -1;
+		}
+	}
+
+	.trait-inner {
+		padding: 0.35rem 0.7rem;
+		border: 1.5px solid var(--border-strong);
+		border-radius: 999px;
+		background: var(--bg-surface-elevated);
+		transition:
+			border-color 0.15s ease,
+			background-color 0.15s ease;
+
+		&:hover,
+		&.selected {
+			border-color: var(--color-interactive);
+			background: color-mix(in srgb, var(--color-interactive) 10%, var(--bg-surface-elevated));
+		}
+
+		&:has(
+			.inline-style-bar,
+			.inline-rating-bar,
+			.trait-description,
+			.trait-sfx,
+			.trait-subtraits,
+			.attached-stress-track
+		) {
+			border-radius: 0.85rem;
+		}
+	}
+
+	.trait-title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin: 0;
+		min-height: 1.75rem;
+	}
+}
+
 .trait-set-style-two-columns-detailed {
 	.trait-title {
 		display: flex;
@@ -1999,6 +2070,7 @@
 @container trait-set-body (inline-size < 20rem) {
 	.trait-list.trait-list-cols-2,
 	.trait-list.trait-list-cols-3,
+	.trait-set-style-pill-grid .trait-list,
 	.trait-set-style-two-columns-detailed .trait-list,
 	.trait-set-style-two-columns-compact .trait-list {
 		grid-template-columns: minmax(0, 1fr);
