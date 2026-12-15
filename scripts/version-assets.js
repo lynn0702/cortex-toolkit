@@ -150,7 +150,6 @@ if (stampHtml) {
 			'./index.html',
 			'./manifest.webmanifest',
 			`./css/fonts.css?v=${fontsHash}`,
-			'./css/fontawesome.css',
 			`./css/app.min.css?v=${cssHash}`,
 			`./js/app.min.js?v=${appHash}`,
 			`./js/templates.bundle.js?v=${tplHash}`,

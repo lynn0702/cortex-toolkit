@@ -35,12 +35,18 @@ export interface PreferencesRecord {
 	characters: Record<string, CharacterPreferences>;
 }
 
+export type PlayViewMode = 'split' | 'tabs' | 'compact';
+
+export function normalizePlayViewMode(mode: unknown): PlayViewMode {
+	return mode === 'tabs' || mode === 'compact' ? mode : 'split';
+}
+
 export interface StorageRecord {
 	v: number;
 	savedAt: string;
 	characters: Record<string, unknown>[];
 	openCharacterIDs: string[];
-	playViewMode: 'split' | 'tabs';
+	playViewMode: PlayViewMode;
 	rollerPosition: 'left' | 'right';
 	templates: SheetTemplateRecord[];
 	presets: CustomSetPresetRecord[];
@@ -50,7 +56,7 @@ export interface StorageRecord {
 export interface StorageState {
 	characters: Record<string, unknown>[];
 	openCharacterIDs: string[];
-	playViewMode: 'split' | 'tabs';
+	playViewMode: PlayViewMode;
 	rollerPosition: 'left' | 'right';
 	templates: SheetTemplateRecord[];
 	presets: CustomSetPresetRecord[];
@@ -66,7 +72,7 @@ export interface SaveChanges {
 	remove: string[];
 	session: {
 		openCharacterIDs: string[];
-		playViewMode: 'split' | 'tabs';
+		playViewMode: PlayViewMode;
 		rollerPosition: 'left' | 'right';
 		templates: unknown[];
 		presets?: unknown[];
@@ -505,7 +511,7 @@ export const characterCurioStorage: CharacterCurioStorage = {
 			return {
 				characters: this.normalizeCharacters(record.characters),
 				openCharacterIDs: Array.isArray(record.openCharacterIDs) ? record.openCharacterIDs : [],
-				playViewMode: record.playViewMode === 'tabs' ? 'tabs' : 'split',
+				playViewMode: normalizePlayViewMode(record.playViewMode),
 				rollerPosition: record.rollerPosition === 'right' ? 'right' : 'left',
 				templates: this.normalizeTemplates(record.templates),
 				presets: this.normalizePresets(record.presets),
@@ -569,7 +575,7 @@ export const characterCurioStorage: CharacterCurioStorage = {
 				savedAt: new Date().toISOString(),
 				characters: this.applyChanges(base, upsert, remove),
 				openCharacterIDs: Array.isArray(session.openCharacterIDs) ? session.openCharacterIDs : [],
-				playViewMode: session.playViewMode === 'tabs' ? 'tabs' : 'split',
+				playViewMode: normalizePlayViewMode(session.playViewMode),
 				rollerPosition: session.rollerPosition === 'right' ? 'right' : 'left',
 				templates: this.mergeTemplates(
 					current && Array.isArray(current.templates) ? current.templates : [],

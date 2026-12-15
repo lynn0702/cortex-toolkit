@@ -6,6 +6,7 @@ import {
 	LayoutGrid,
 	Lightbulb,
 	Link,
+	PanelTop,
 	Plus,
 	Save,
 	Settings,
@@ -152,6 +153,7 @@ export function SessionNav({
 								<button
 									type="button"
 									className={cn('rounded-md transition-colors', FOCUS_RING, playViewMode === 'split' && 'active')}
+									aria-pressed={playViewMode === 'split'}
 									title="Side-by-side view (all open characters)"
 									onClick={(e) => {
 										e.stopPropagation();
@@ -162,14 +164,27 @@ export function SessionNav({
 								</button>
 								<button
 									type="button"
+									className={cn('rounded-md transition-colors', FOCUS_RING, playViewMode === 'compact' && 'active')}
+									aria-pressed={playViewMode === 'compact'}
+									title="Compact table view (all open curiosities)"
+									onClick={(e) => {
+										e.stopPropagation();
+										onSetPlayView?.('compact');
+									}}
+								>
+									<LayoutGrid size={14} strokeWidth={2} aria-hidden="true" /> Compact
+								</button>
+								<button
+									type="button"
 									className={cn('rounded-md transition-colors', FOCUS_RING, playViewMode === 'tabs' && 'active')}
+									aria-pressed={playViewMode === 'tabs'}
 									title="Single sheet tabbed view"
 									onClick={(e) => {
 										e.stopPropagation();
 										onSetPlayView?.('tabs');
 									}}
 								>
-									<LayoutGrid size={14} strokeWidth={2} aria-hidden="true" /> Tabbed
+									<PanelTop size={14} strokeWidth={2} aria-hidden="true" /> Tabbed
 								</button>
 							</div>
 						</div>

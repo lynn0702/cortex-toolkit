@@ -341,6 +341,94 @@ export function remapBundleCuriosityIds(list: Character[], existingIds: Readonly
 	return copies;
 }
 
+export function countMatchingSharedIds(existingList: Character[], incomingList: Character[]): number {
+	const existingIds = new Set(existingList.map((c) => (typeof c?.id === 'string' ? c.id.trim() : '')).filter(Boolean));
+	let count = 0;
+	for (const inc of incomingList) {
+		const id = typeof inc?.id === 'string' ? inc.id.trim() : '';
+		if (id && existingIds.has(id)) count++;
+	}
+	return count;
+}
+
+export function mergeSharedCharacters(
+	existingList: Character[],
+	incomingList: Character[],
+	mode: 'update' | 'copy',
+): {
+	nextCharacters: Character[];
+	openedIds: string[];
+	updatedCount: number;
+	addedCount: number;
+} {
+	const existingIds = new Set(existingList.map((c) => (typeof c?.id === 'string' ? c.id.trim() : '')).filter(Boolean));
+	const now = new Date().toISOString();
+
+	if (mode === 'copy') {
+		const copies = remapBundleCuriosityIds(incomingList, existingIds).map((copy) => {
+			characterCurioFunctions.ensureTraitSetIds(copy);
+			characterCurioFunctions.assignLids(copy);
+			copy.dateModified = now;
+			copy.dateTouched = now;
+			return copy;
+		});
+		return {
+			nextCharacters: [...existingList, ...copies],
+			openedIds: copies.map((c) => String(c.id)),
+			updatedCount: 0,
+			addedCount: copies.length,
+		};
+	}
+
+	const nextCharacters = existingList.slice();
+	const indexById = new Map<string, number>();
+	for (let i = 0; i < nextCharacters.length; i++) {
+		const id = typeof nextCharacters[i]?.id === 'string' ? nextCharacters[i].id.trim() : '';
+		if (id) indexById.set(id, i);
+	}
+
+	const openedIds: string[] = [];
+	const seenOpened = new Set<string>();
+	let updatedCount = 0;
+	let addedCount = 0;
+
+	for (const item of incomingList) {
+		const copy = structuredClone(item) as Character;
+		let id = typeof copy.id === 'string' ? copy.id.trim() : '';
+		if (!id) {
+			id = characterCurioFunctions.generateUUID();
+			copy.id = id;
+		}
+		characterCurioFunctions.ensureTraitSetIds(copy);
+		characterCurioFunctions.assignLids(copy);
+		if (!copy.dateCreated) copy.dateCreated = now;
+		copy.dateModified = now;
+		copy.dateTouched = now;
+
+		const existingIdx = indexById.get(id);
+		if (existingIdx !== undefined) {
+			nextCharacters[existingIdx] = copy;
+			updatedCount++;
+		} else {
+			indexById.set(id, nextCharacters.length);
+			nextCharacters.push(copy);
+			addedCount++;
+		}
+
+		if (!seenOpened.has(id)) {
+			seenOpened.add(id);
+			openedIds.push(id);
+		}
+	}
+
+	return {
+		nextCharacters,
+		openedIds,
+		updatedCount,
+		addedCount,
+	};
+}
+
 export function buildShareEnvelope(
 	ch: Character,
 	asBlankTemplate = false,

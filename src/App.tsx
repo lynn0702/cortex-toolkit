@@ -56,6 +56,7 @@ import type { ImportedCharacterRecord } from '@/components/Roster.tsx';
 const Roster = lazy(() => import('@/components/Roster.tsx'));
 const AddCharacterModal = lazy(() => import('@/components/AddCharacterModal.tsx'));
 const CommandPalette = lazy(() => import('@/components/CommandPalette.tsx'));
+const CompactTableView = lazy(() => import('@/components/CompactTableView.tsx'));
 const StudioPanel = lazy(() => import('@/components/StudioPanel.tsx'));
 const NameEditor = lazy(() => import('@/components/NameEditor.tsx'));
 const TraitSetEditor = lazy(() => import('@/components/TraitSetEditor.tsx'));
@@ -323,6 +324,11 @@ export function App() {
 	const [pendingSharedBundle, setPendingSharedBundle] = useState<{
 		title: string;
 		characters: CharacterModel[];
+	} | null>(null);
+	const [pendingSharedCharacter, setPendingSharedCharacter] = useState<{
+		title: string;
+		character: CharacterModel;
+		template: SheetTemplate;
 	} | null>(null);
 
 	const [colorSchemePref, setColorSchemePref] = useState<'light' | 'dark' | 'system'>(readStoredColorScheme);
@@ -1103,6 +1109,8 @@ export function App() {
 	setModeRef.current = setMode;
 
 	const closePreview = useCallback(() => {
+		setPendingSharedBundle(null);
+		setPendingSharedCharacter(null);
 		setPreviewCharacterSync(null);
 		setPreviewTemplateEntrySync(null);
 		setCharacterIDSync(null);
@@ -1286,6 +1294,8 @@ export function App() {
 
 	const usePreviewTemplate = useCallback(() => {
 		const target = previewTemplateEntryRef.current || (DREAMER_ARCHITECT_SHOWCASE as SheetTemplate);
+		setPendingSharedBundle(null);
+		setPendingSharedCharacter(null);
 		setPreviewCharacterSync(null);
 		setPreviewTemplateEntrySync(null);
 		setPreviewDismissedSync(true);
@@ -1293,6 +1303,8 @@ export function App() {
 	}, [createFromLibrary, setPreviewCharacterSync, setPreviewDismissedSync, setPreviewTemplateEntrySync]);
 
 	const startBlankFromPreview = useCallback(() => {
+		setPendingSharedBundle(null);
+		setPendingSharedCharacter(null);
 		setPreviewCharacterSync(null);
 		setPreviewTemplateEntrySync(null);
 		setPreviewDismissedSync(true);
@@ -1339,11 +1351,25 @@ export function App() {
 					return;
 				}
 				if (parsed.kind === 'bundle' && parsed.characters && parsed.characters.length > 0) {
+					setPendingSharedCharacter(null);
 					setPendingSharedBundle({ title: parsed.title, characters: parsed.characters });
 					openPreview(parsed.template);
 					showToast(`Loaded shared pack: ${parsed.title} (${parsed.characters.length} sheets)`);
 					return;
 				}
+				if (parsed.kind === 'character' && parsed.character) {
+					setPendingSharedBundle(null);
+					setPendingSharedCharacter({
+						title: parsed.title,
+						character: parsed.character,
+						template: parsed.template,
+					});
+					openPreview(parsed.template);
+					showToast(`Loaded shared curiosity: ${parsed.title}`);
+					return;
+				}
+				setPendingSharedBundle(null);
+				setPendingSharedCharacter(null);
 				openPreview(parsed.template);
 				showToast(`Loaded shared ${parsed.kind}: ${parsed.title}`);
 			} catch (err) {
@@ -1378,44 +1404,119 @@ export function App() {
 		setPendingThemePatch(null);
 	}, []);
 
-	const importPendingSharedBundle = useCallback(async () => {
-		const pack = pendingSharedBundle;
-		if (!pack || !pack.characters.length) return;
-		setPendingSharedBundle(null);
-		setPreviewCharacterSync(null);
-		setPreviewTemplateEntrySync(null);
-		setPreviewDismissedSync(true);
+	const importPendingSharedBundle = useCallback(
+		async (mergeMode: 'update' | 'copy' = 'update') => {
+			const pack = pendingSharedBundle;
+			if (!pack || !pack.characters.length) return;
+			setPendingSharedBundle(null);
+			setPendingSharedCharacter(null);
+			setPreviewCharacterSync(null);
+			setPreviewTemplateEntrySync(null);
+			setPreviewDismissedSync(true);
 
-		const { remapBundleCuriosityIds } = await import('@engine/share.ts');
-		const existingIds = new Set(charactersRef.current.map((c) => String(c.id || '')));
-		const remapped = remapBundleCuriosityIds(pack.characters, existingIds);
-		const importedIds = remapped.map((c) => c.id);
-		const nextChars = [...charactersRef.current, ...remapped];
-		if (importedIds.length > 0) {
-			setCharactersSync(nextChars);
-			setOpenCharacterIDsSync(importedIds.slice());
-			setCharacterIDSync(importedIds[0]);
-			void persistRef.current({
-				charactersOverride: nextChars,
-				openCharacterIDsOverride: importedIds.slice(),
-			});
-			setMode('character', 'play', true);
-			showToast(`Imported pack: ${pack.title} (${importedIds.length} curiosities)`);
-		}
-	}, [
-		pendingSharedBundle,
-		setCharacterIDSync,
-		setCharactersSync,
-		setMode,
-		setOpenCharacterIDsSync,
-		setPreviewCharacterSync,
-		setPreviewDismissedSync,
-		setPreviewTemplateEntrySync,
-		showToast,
-	]);
+			const { mergeSharedCharacters } = await import('@engine/share.ts');
+			const { nextCharacters, openedIds, updatedCount, addedCount } = mergeSharedCharacters(
+				charactersRef.current,
+				pack.characters,
+				mergeMode,
+			);
+			if (openedIds.length > 0) {
+				setCharactersSync(nextCharacters);
+				setOpenCharacterIDsSync(openedIds.slice());
+				setCharacterIDSync(openedIds[0]);
+				for (const c of nextCharacters) {
+					if (c && c.id != null && openedIds.includes(String(c.id))) {
+						baselineCharactersRef.current.set(String(c.id), JSON.stringify(c));
+					}
+				}
+				const openList = nextCharacters.filter((c) => openedIds.includes(String(c.id)));
+				syncSessionPools(openedIds[0], openList);
+				void persistRef.current({
+					charactersOverride: nextCharacters,
+					openCharacterIDsOverride: openedIds.slice(),
+					allowSessionCharacterSave: true,
+				});
+				setMode('character', 'play', true);
+				if (mergeMode === 'update' && updatedCount > 0) {
+					showToast(`Updated ${updatedCount}, imported ${addedCount} from ${pack.title}`);
+				} else {
+					showToast(`Imported pack: ${pack.title} (${openedIds.length} curiosities)`);
+				}
+			}
+		},
+		[
+			pendingSharedBundle,
+			setCharacterIDSync,
+			setCharactersSync,
+			setMode,
+			setOpenCharacterIDsSync,
+			setPreviewCharacterSync,
+			setPreviewDismissedSync,
+			setPreviewTemplateEntrySync,
+			showToast,
+			syncSessionPools,
+		],
+	);
 
 	const dismissPendingSharedBundle = useCallback(() => {
 		setPendingSharedBundle(null);
+	}, []);
+
+	const importPendingSharedCharacter = useCallback(
+		async (mergeMode: 'update' | 'copy') => {
+			const shared = pendingSharedCharacter;
+			if (!shared?.character) return;
+			setPendingSharedCharacter(null);
+			setPendingSharedBundle(null);
+			setPreviewCharacterSync(null);
+			setPreviewTemplateEntrySync(null);
+			setPreviewDismissedSync(true);
+
+			const { mergeSharedCharacters } = await import('@engine/share.ts');
+			const { nextCharacters, openedIds, updatedCount } = mergeSharedCharacters(
+				charactersRef.current,
+				[shared.character],
+				mergeMode,
+			);
+			const targetId = openedIds[0];
+			if (!targetId) return;
+			const nextOpenIds = [...new Set([...openCharacterIDsRef.current, targetId])].filter((id) =>
+				nextCharacters.some((c) => String(c.id) === String(id)),
+			);
+			setCharactersSync(nextCharacters);
+			setOpenCharacterIDsSync(nextOpenIds);
+			setCharacterIDSync(targetId);
+			for (const c of nextCharacters) {
+				if (c && c.id != null && String(c.id) === targetId) {
+					baselineCharactersRef.current.set(targetId, JSON.stringify(c));
+				}
+			}
+			const openList = nextCharacters.filter((c) => nextOpenIds.includes(String(c.id)));
+			syncSessionPools(targetId, openList);
+			void persistRef.current({
+				charactersOverride: nextCharacters,
+				openCharacterIDsOverride: nextOpenIds,
+				allowSessionCharacterSave: true,
+			});
+			setMode('character', 'play', true);
+			showToast(mergeMode === 'update' && updatedCount > 0 ? `Updated ${shared.title}` : `Imported ${shared.title}`);
+		},
+		[
+			pendingSharedCharacter,
+			setCharacterIDSync,
+			setCharactersSync,
+			setMode,
+			setOpenCharacterIDsSync,
+			setPreviewCharacterSync,
+			setPreviewDismissedSync,
+			setPreviewTemplateEntrySync,
+			showToast,
+			syncSessionPools,
+		],
+	);
+
+	const dismissPendingSharedCharacter = useCallback(() => {
+		setPendingSharedCharacter(null);
 	}, []);
 
 	const handleExportOpenPack = useCallback(async () => {
@@ -3102,43 +3203,148 @@ export function App() {
 							)}
 
 							{/* SHARED PACK IMPORT BANNER */}
-							{pendingSharedBundle && (
-								<div className="template-update-banner template-preview-banner shadow-sm ring-1 ring-border/50">
-									<span className="template-banner-label">
-										<span className="template-banner-badge">Pack</span>
-										<span className="template-banner-title">
-											{pendingSharedBundle.title} ({pendingSharedBundle.characters.length} curiosities)
-										</span>
-									</span>
-									<div className="template-banner-actions">
-										<Button
-											variant="interactive"
-											size="sm"
-											className="btn-update-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-											onClick={(e) => {
-												e.stopPropagation();
-												void importPendingSharedBundle();
-											}}
-										>
-											Import &amp; Open Pack
-										</Button>
-										<Button
-											variant="outline"
-											size="sm"
-											className="btn-update-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-											onClick={(e) => {
-												e.stopPropagation();
-												dismissPendingSharedBundle();
-											}}
-										>
-											Dismiss
-										</Button>
-									</div>
-								</div>
-							)}
+							{pendingSharedBundle &&
+								(() => {
+									const existingIds = new Set(characters.map((c) => String(c.id || '').trim()).filter(Boolean));
+									const matchingCount = pendingSharedBundle.characters.filter((inc) =>
+										existingIds.has(String(inc?.id || '').trim()),
+									).length;
+									return (
+										<div className="template-update-banner template-preview-banner shadow-sm ring-1 ring-border/50">
+											<span className="template-banner-label">
+												<span className="template-banner-badge">Pack</span>
+												<span className="template-banner-title">
+													{pendingSharedBundle.title} ({pendingSharedBundle.characters.length} curiosities)
+												</span>
+											</span>
+											<div className="template-banner-actions">
+												{matchingCount > 0 ? (
+													<>
+														<Button
+															variant="interactive"
+															size="sm"
+															className="btn-update-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+															onClick={(e) => {
+																e.stopPropagation();
+																void importPendingSharedBundle('update');
+															}}
+														>
+															Update Matching ({matchingCount})
+														</Button>
+														<Button
+															variant="outline"
+															size="sm"
+															className="btn-update-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+															onClick={(e) => {
+																e.stopPropagation();
+																void importPendingSharedBundle('copy');
+															}}
+														>
+															Import as Copies
+														</Button>
+													</>
+												) : (
+													<Button
+														variant="interactive"
+														size="sm"
+														className="btn-update-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+														onClick={(e) => {
+															e.stopPropagation();
+															void importPendingSharedBundle('update');
+														}}
+													>
+														Import &amp; Open Pack
+													</Button>
+												)}
+												<Button
+													variant="outline"
+													size="sm"
+													className="btn-update-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+													onClick={(e) => {
+														e.stopPropagation();
+														dismissPendingSharedBundle();
+													}}
+												>
+													Dismiss
+												</Button>
+											</div>
+										</div>
+									);
+								})()}
+
+							{/* SHARED CURIOSITY SMART IMPORT BANNER */}
+							{pendingSharedCharacter &&
+								!pendingSharedBundle &&
+								(() => {
+									const incomingId = String(pendingSharedCharacter.character.id || '').trim();
+									const match = characters.find((c) => String(c.id || '').trim() === incomingId) ?? null;
+									return (
+										<div className="template-update-banner template-preview-banner shadow-sm ring-1 ring-border/50">
+											<span className="template-banner-label">
+												<span className="template-banner-badge">Shared</span>
+												<span className="template-banner-title">
+													{match
+														? `${pendingSharedCharacter.title} · matches "${match.name || 'Unnamed'}"`
+														: pendingSharedCharacter.title}
+												</span>
+											</span>
+											<div className="template-banner-actions">
+												{match ? (
+													<>
+														<Button
+															variant="interactive"
+															size="sm"
+															className="btn-update-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+															onClick={(e) => {
+																e.stopPropagation();
+																void importPendingSharedCharacter('update');
+															}}
+														>
+															Update Existing
+														</Button>
+														<Button
+															variant="outline"
+															size="sm"
+															className="btn-update-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+															onClick={(e) => {
+																e.stopPropagation();
+																void importPendingSharedCharacter('copy');
+															}}
+														>
+															Import as Copy
+														</Button>
+													</>
+												) : (
+													<Button
+														variant="interactive"
+														size="sm"
+														className="btn-update-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+														onClick={(e) => {
+															e.stopPropagation();
+															void importPendingSharedCharacter('update');
+														}}
+													>
+														Import Curiosity
+													</Button>
+												)}
+												<Button
+													variant="outline"
+													size="sm"
+													className="btn-update-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+													onClick={(e) => {
+														e.stopPropagation();
+														dismissPendingSharedCharacter();
+													}}
+												>
+													Dismiss
+												</Button>
+											</div>
+										</div>
+									);
+								})()}
 
 							{/* TEMPLATE PREVIEW BANNER */}
-							{isPreview && !pendingSharedBundle && (
+							{isPreview && !pendingSharedBundle && !pendingSharedCharacter && (
 								<div className="template-update-banner template-preview-banner shadow-sm ring-1 ring-border/50">
 									<span className="template-banner-label">
 										<span className="template-banner-badge">Preview</span>
@@ -3250,6 +3456,28 @@ export function App() {
 										onDeleteSheetTemplate={deleteSheetTemplate}
 										onCreateFromLibrary={createFromLibrary}
 										onPreviewTemplate={openPreview}
+									/>
+								</Suspense>
+							) : mode === 'character' &&
+							  submode === 'play' &&
+							  playViewMode === 'compact' &&
+							  openCharacters.length > 1 ? (
+								<Suspense fallback={null}>
+									<CompactTableView
+										openCharacters={openCharacters}
+										activeCharacterId={characterID}
+										onFocusCharacter={focusCharacter}
+										onOpenFullSheet={(id, targetSub) => {
+											focusCharacter(id);
+											if (targetSub && targetSub !== 'play') {
+												setModeForChar(id, targetSub);
+											} else {
+												setPlayViewMode('tabs');
+											}
+										}}
+										onCloseCharacter={closeOpenCharacter}
+										onUpdateCharacter={updateCharacter}
+										onAddDieToRoller={addDieToRoller}
 									/>
 								</Suspense>
 							) : mode === 'character' &&

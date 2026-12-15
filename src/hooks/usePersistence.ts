@@ -2,7 +2,13 @@ import { useCallback, useRef } from 'react';
 import { cloneDeep } from '@engine/clone-deep.ts';
 import { characterCurioFunctions, type SetPresetEntry } from '@engine/functions.ts';
 import type { Character, SheetTemplate } from '@engine/model.ts';
-import { characterCurioStorage, type CustomSetPresetRecord, type PreferencesRecord } from '@engine/storage.ts';
+import {
+	characterCurioStorage,
+	normalizePlayViewMode,
+	type CustomSetPresetRecord,
+	type PlayViewMode,
+	type PreferencesRecord,
+} from '@engine/storage.ts';
 import type { ToastOptions } from './useToast.tsx';
 
 export interface PersistOptions {
@@ -67,10 +73,6 @@ export interface PersistenceDeps {
 	cancelDeferredSave: () => void;
 	showToast: (msg: string, options?: ToastOptions) => void;
 	getLatestState?: () => PersistenceLatestState;
-}
-
-function normalizePlayViewMode(mode: unknown): 'split' | 'tabs' {
-	return mode === 'tabs' ? 'tabs' : 'split';
 }
 
 export function usePersistence(deps: PersistenceDeps) {
@@ -183,7 +185,7 @@ export function usePersistence(deps: PersistenceDeps) {
 			let remove: string[] = [];
 			let session: {
 				openCharacterIDs: string[];
-				playViewMode: 'split' | 'tabs';
+				playViewMode: PlayViewMode;
 				rollerPosition: 'left' | 'right';
 				templates: unknown[];
 				presets: CustomSetPresetRecord[];
