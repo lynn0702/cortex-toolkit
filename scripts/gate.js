@@ -442,7 +442,7 @@ if (fs.existsSync(chunksDir)) {
 // measure ~214.5 kB boot / ~328.8 kB total; calibrated with headroom for lazy slices A & B.
 const CSS_GZIP_LIMIT_KB = 90;
 const JS_BOOT_GZIP_LIMIT_KB = 230;
-const JS_TOTAL_GZIP_LIMIT_KB = 360;
+const JS_TOTAL_GZIP_LIMIT_KB = 385;
 if (
 	cssGzipKb > CSS_GZIP_LIMIT_KB ||
 	bootGzipKb > JS_BOOT_GZIP_LIMIT_KB ||

@@ -15868,7 +15868,7 @@ const characterCurioLibraryTemplates = [
 				customFonts: [
 					{
 						name: 'Curio Display SC',
-						url: 'https://characters.lynnjones.rocks/fonts/alegreya-sans-sc-normal-700-latin.woff2',
+						url: 'https://curio.emberlite.net/fonts/alegreya-sans-sc-normal-700-latin.woff2',
 					},
 				],
 				listing: {

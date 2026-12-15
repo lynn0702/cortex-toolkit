@@ -19,8 +19,8 @@ function createMockKV(): KVNamespaceLike & { store: Map<string, string> } {
 
 function makeEnv(withKv = true): Env {
 	return {
-		APP_ORIGIN: 'https://characters.lynnjones.rocks',
-		API_ORIGIN: 'https://api.characters.lynnjones.rocks',
+		APP_ORIGIN: 'https://curio.emberlite.net',
+		API_ORIGIN: 'https://api.curio.emberlite.net',
 		...(withKv ? { CURIO_SHARE_KV: createMockKV() } : {}),
 	};
 }
@@ -56,7 +56,7 @@ const VALID_TEMPLATE = {
 
 describe('Character Curio Share API Worker', () => {
 	it('returns healthy status on GET /v1/health', async () => {
-		const res = await worker.fetch(new Request('https://api.characters.lynnjones.rocks/v1/health'), makeEnv(true));
+		const res = await worker.fetch(new Request('https://api.curio.emberlite.net/v1/health'), makeEnv(true));
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as { ok: boolean; kvConfigured: boolean };
 		expect(body.ok).toBe(true);
@@ -64,7 +64,7 @@ describe('Character Curio Share API Worker', () => {
 	});
 
 	it('handles CORS preflight OPTIONS cleanly', async () => {
-		const req = new Request('https://api.characters.lynnjones.rocks/v1/share', {
+		const req = new Request('https://api.curio.emberlite.net/v1/share', {
 			method: 'OPTIONS',
 			headers: { Origin: 'https://lynn0702.github.io' },
 		});
@@ -76,7 +76,7 @@ describe('Character Curio Share API Worker', () => {
 	it('validates schema 0.2 templates and rejects legacy payloads on POST /v1/validate', async () => {
 		const env = makeEnv(true);
 		const okRes = await worker.fetch(
-			new Request('https://api.characters.lynnjones.rocks/v1/validate', {
+			new Request('https://api.curio.emberlite.net/v1/validate', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(VALID_TEMPLATE),
@@ -90,7 +90,7 @@ describe('Character Curio Share API Worker', () => {
 		expect(okBody.summary.setCount).toBe(1);
 
 		const badRes = await worker.fetch(
-			new Request('https://api.characters.lynnjones.rocks/v1/validate', {
+			new Request('https://api.curio.emberlite.net/v1/validate', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ schema: '0.1', name: 'Legacy' }),
@@ -106,7 +106,7 @@ describe('Character Curio Share API Worker', () => {
 	it('creates a short share link in KV and retrieves it via GET /v1/share/:id', async () => {
 		const env = makeEnv(true);
 		const createRes = await worker.fetch(
-			new Request('https://api.characters.lynnjones.rocks/v1/share', {
+			new Request('https://api.curio.emberlite.net/v1/share', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(VALID_TEMPLATE),
@@ -117,29 +117,23 @@ describe('Character Curio Share API Worker', () => {
 		const created = (await createRes.json()) as SharePayloadResponse;
 		expect(created.shareId).toMatch(/^[A-Za-z0-9_-]{8}$/);
 		expect(created.storedInKv).toBe(true);
-		expect(created.shareUrl).toBe(`https://characters.lynnjones.rocks/#/share/${created.shareId}`);
-		expect(created.previewUrl).toBe(`https://api.characters.lynnjones.rocks/v1/preview/${created.shareId}`);
+		expect(created.shareUrl).toBe(`https://curio.emberlite.net/#/share/${created.shareId}`);
+		expect(created.previewUrl).toBe(`https://api.curio.emberlite.net/v1/preview/${created.shareId}`);
 		expect(created.statelessHashUrl).toContain('#/share/data/');
 
-		const getRes = await worker.fetch(
-			new Request(`https://api.characters.lynnjones.rocks/v1/share/${created.shareId}`),
-			env,
-		);
+		const getRes = await worker.fetch(new Request(`https://api.curio.emberlite.net/v1/share/${created.shareId}`), env);
 		expect(getRes.status).toBe(200);
 		const fetched = (await getRes.json()) as typeof VALID_TEMPLATE;
 		expect(fetched.listing.title).toBe('Crimson Tide');
 
-		const missingRes = await worker.fetch(
-			new Request('https://api.characters.lynnjones.rocks/v1/share/missing99'),
-			env,
-		);
+		const missingRes = await worker.fetch(new Request('https://api.curio.emberlite.net/v1/share/missing99'), env);
 		expect(missingRes.status).toBe(404);
 	});
 
 	it('falls back to stateless hash URL when KV is not configured', async () => {
 		const env = makeEnv(false);
 		const res = await worker.fetch(
-			new Request('https://api.characters.lynnjones.rocks/v1/share', {
+			new Request('https://api.curio.emberlite.net/v1/share', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(VALID_TEMPLATE),
@@ -168,7 +162,7 @@ describe('Character Curio Share API Worker', () => {
 			},
 		};
 		const createRes = await worker.fetch(
-			new Request('https://api.characters.lynnjones.rocks/v1/share', {
+			new Request('https://api.curio.emberlite.net/v1/share', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(xssTemplate),
@@ -179,7 +173,7 @@ describe('Character Curio Share API Worker', () => {
 		const created = (await createRes.json()) as SharePayloadResponse;
 
 		const htmlRes = await worker.fetch(
-			new Request(`https://api.characters.lynnjones.rocks/v1/preview/${created.shareId}`),
+			new Request(`https://api.curio.emberlite.net/v1/preview/${created.shareId}`),
 			env,
 		);
 		expect(htmlRes.status).toBe(200);
@@ -190,7 +184,7 @@ describe('Character Curio Share API Worker', () => {
 		expect(html).not.toContain('<script>alert("xss")</script>');
 
 		const svgRes = await worker.fetch(
-			new Request(`https://api.characters.lynnjones.rocks/v1/preview/${created.shareId}.svg`),
+			new Request(`https://api.curio.emberlite.net/v1/preview/${created.shareId}.svg`),
 			env,
 		);
 		expect(svgRes.status).toBe(200);
@@ -210,7 +204,7 @@ describe('Character Curio Share API Worker', () => {
 			characters: [VALID_TEMPLATE.character, { ...VALID_TEMPLATE.character, name: 'Starlance' }],
 		};
 		const valRes = await worker.fetch(
-			new Request('https://api.characters.lynnjones.rocks/v1/validate', {
+			new Request('https://api.curio.emberlite.net/v1/validate', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(pack),
@@ -224,7 +218,7 @@ describe('Character Curio Share API Worker', () => {
 		expect(valBody.summary.setCount).toBe(2);
 
 		const shareRes = await worker.fetch(
-			new Request('https://api.characters.lynnjones.rocks/v1/share', {
+			new Request('https://api.curio.emberlite.net/v1/share', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(pack),
@@ -234,7 +228,7 @@ describe('Character Curio Share API Worker', () => {
 		expect(shareRes.status).toBe(201);
 		const shared = (await shareRes.json()) as SharePayloadResponse;
 		const svgRes = await worker.fetch(
-			new Request(`https://api.characters.lynnjones.rocks/v1/preview/${shared.shareId}.svg`),
+			new Request(`https://api.curio.emberlite.net/v1/preview/${shared.shareId}.svg`),
 			env,
 		);
 		expect(svgRes.status).toBe(200);

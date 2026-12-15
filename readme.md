@@ -2,7 +2,7 @@
 
 Character Curio is a browser-based Cortex Prime character sheet builder, multi-pool dice roller, and connected curiosity workspace built with Vue 3, TypeScript, and Vite.
 
-Live app: https://characters.lynnjones.rocks/
+Live app: https://curio.emberlite.net/
 
 ## Features
 

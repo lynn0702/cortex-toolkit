@@ -5,6 +5,7 @@ import {
 	Copy,
 	Dices,
 	Download,
+	HardDrive,
 	Layers,
 	Lightbulb,
 	Moon,
@@ -12,6 +13,7 @@ import {
 	Pencil,
 	Plus,
 	Printer,
+	RefreshCw,
 	Search,
 	Sun,
 	Trash2,
@@ -54,7 +56,9 @@ type PaletteIconKind =
 	| 'users'
 	| 'trash'
 	| 'sun'
-	| 'moon';
+	| 'moon'
+	| 'storage'
+	| 'sync';
 
 function PaletteIcon({ kind }: { kind: PaletteIconKind }) {
 	switch (kind) {
@@ -84,6 +88,10 @@ function PaletteIcon({ kind }: { kind: PaletteIconKind }) {
 			return <Sun className="size-4" aria-hidden="true" />;
 		case 'moon':
 			return <Moon className="size-4" aria-hidden="true" />;
+		case 'storage':
+			return <HardDrive className="size-4" aria-hidden="true" />;
+		case 'sync':
+			return <RefreshCw className="size-4" aria-hidden="true" />;
 	}
 }
 
@@ -131,6 +139,9 @@ export interface CommandPaletteProps {
 	onDuplicateCharacter?: (characterID: string) => void;
 	onExportCharacter?: (id: string) => void;
 	onToggleTheme?: () => void;
+	vaultConnected?: boolean;
+	onOpenStorageHub?: () => void;
+	onSyncVaultNow?: () => void;
 }
 
 function normalizeTags(raw: unknown): string[] {
@@ -201,6 +212,9 @@ export function CommandPalette({
 	onDuplicateCharacter,
 	onExportCharacter,
 	onToggleTheme,
+	vaultConnected,
+	onOpenStorageHub,
+	onSyncVaultNow,
 }: CommandPaletteProps) {
 	const [query, setQuery] = useState('');
 	const [activeIndex, setActiveIndex] = useState(0);
@@ -528,6 +542,29 @@ export function CommandPalette({
 			}
 		}
 		items.push(
+			makeAction('open-storage', 'storage', 'Data & Storage', 'Sync vault, export backup, and inspect storage', [
+				'storage',
+				'sync',
+				'drive',
+				'github',
+				'folder',
+				'backup',
+				'export',
+				'data',
+			]),
+		);
+		if (vaultConnected && onSyncVaultNow) {
+			items.push(
+				makeAction('sync-vault', 'sync', 'Sync Vault', 'Push and pull changes with connected vault', [
+					'sync',
+					'vault',
+					'drive',
+					'github',
+					'folder',
+				]),
+			);
+		}
+		items.push(
 			makeAction(
 				'toggle-theme',
 				isDarkMode ? 'sun' : 'moon',
@@ -538,7 +575,18 @@ export function CommandPalette({
 		);
 
 		return items;
-	}, [character, characters, mode, submode, activePoolSide, totalPoolCount, isDarkMode, formatAltNotation]);
+	}, [
+		character,
+		characters,
+		mode,
+		submode,
+		activePoolSide,
+		totalPoolCount,
+		isDarkMode,
+		vaultConnected,
+		onSyncVaultNow,
+		formatAltNotation,
+	]);
 
 	const filteredItems = useMemo<PaletteItem[]>(() => {
 		const raw = query.trim().toLowerCase();
@@ -662,7 +710,9 @@ export function CommandPalette({
 				requestAnimationFrame(() => {
 					onSelectElement?.([target]);
 				});
-			} else if (item.actionId === 'toggle-theme') onToggleTheme?.();
+			} else if (item.actionId === 'open-storage') onOpenStorageHub?.();
+			else if (item.actionId === 'sync-vault') onSyncVaultNow?.();
+			else if (item.actionId === 'toggle-theme') onToggleTheme?.();
 			if (!keepOpen) onClose?.();
 			return;
 		}

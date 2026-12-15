@@ -21,8 +21,8 @@ import {
 	Dices,
 	Download,
 	Eye,
-	FileDown,
 	FolderOpen,
+	HardDrive,
 	LayoutGrid,
 	Lightbulb,
 	Loader2,
@@ -119,6 +119,9 @@ export interface RosterProps {
 	onDeleteSheetTemplate?: (id: string) => void;
 	onImportCharacter?: (character: ImportedCharacterRecord) => void;
 	onDeleteCustomPreset?: (id: string) => void;
+	onOpenStorageHub?: (tab?: 'vault' | 'backup' | 'storage') => void;
+	vaultStatusLabel?: string | null;
+	vaultNeedsAttention?: boolean;
 }
 
 const FOCUS_RING = 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
@@ -342,6 +345,9 @@ export function Roster({
 	onDeleteSheetTemplate,
 	onImportCharacter,
 	onDeleteCustomPreset,
+	onOpenStorageHub,
+	vaultStatusLabel,
+	vaultNeedsAttention,
 }: RosterProps) {
 	const { showToast } = useToast();
 
@@ -363,7 +369,6 @@ export function Roster({
 
 	const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 	const [characterToDelete, setCharacterToDelete] = useState<Character | null>(null);
-	const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
 	const [showLibrary, setShowLibrary] = useState(false);
 	const [showTraitSetMini, setShowTraitSetMini] = useState(false);
 	const [editingCustomPreset, setEditingCustomPreset] = useState<SetPresetEntry | null>(null);
@@ -696,11 +701,6 @@ export function Roster({
 		}
 		setCharacterToDelete(null);
 		setShowDeleteConfirm(false);
-	}
-
-	function confirmDeleteAll() {
-		setShowDeleteAllConfirm(false);
-		onDeleteAllCharacters?.();
 	}
 
 	function resetRosterFilters() {
@@ -1042,38 +1042,29 @@ export function Roster({
 								</span>
 							</Button>
 
-							{(characters.length > 0 || (effectiveCustomPresets && effectiveCustomPresets.length > 0)) && (
+							{(onOpenStorageHub ||
+								onExportAllCharacters ||
+								characters.length > 0 ||
+								(effectiveCustomPresets && effectiveCustomPresets.length > 0)) && (
 								<Button
 									variant="outline"
 									className={cn(
-										'roster-button roster-button-export h-auto min-h-10 px-4 py-2 text-xs font-bold tracking-wider uppercase',
+										'roster-button roster-button-storage h-auto min-h-10 px-4 py-2 text-xs font-bold tracking-wider uppercase',
 										FOCUS_RING,
 									)}
 									onClick={(e) => {
 										e.stopPropagation();
-										onExportAllCharacters?.();
+										if (onOpenStorageHub) onOpenStorageHub();
+										else onExportAllCharacters?.();
 									}}
 								>
 									<span>
-										<FileDown className="size-4" aria-hidden="true" /> Export All
-									</span>
-								</Button>
-							)}
-
-							{characters.length > 0 && (
-								<Button
-									variant="outline"
-									className={cn(
-										'roster-button roster-button-delete-all h-auto min-h-10 px-4 py-2 text-xs font-bold tracking-wider uppercase text-destructive border-destructive/35 hover:bg-destructive/10 hover:text-destructive',
-										FOCUS_RING,
-									)}
-									onClick={(e) => {
-										e.stopPropagation();
-										setShowDeleteAllConfirm(true);
-									}}
-								>
-									<span>
-										<Trash2 className="size-4" aria-hidden="true" /> Delete All
+										<HardDrive className="size-4" aria-hidden="true" /> Data &amp; Storage
+										{vaultStatusLabel && (
+											<span className={cn('roster-storage-badge', vaultNeedsAttention && 'is-overdue')}>
+												{vaultStatusLabel}
+											</span>
+										)}
 									</span>
 								</Button>
 							)}
@@ -1890,69 +1881,6 @@ export function Roster({
 									onClick={(e) => {
 										e.stopPropagation();
 										cancelDeleteCharacter();
-									}}
-								>
-									<span>
-										<X className="size-4" aria-hidden="true" /> Cancel
-									</span>
-								</Button>
-							</div>
-						</div>
-					</div>
-				</ModalDialog>
-			)}
-
-			{/* DELETE ALL CHARACTERS CONFIRMATION MODAL */}
-			{showDeleteAllConfirm && (
-				<ModalDialog
-					open={showDeleteAllConfirm}
-					label="Delete all characters"
-					dialogClass="modal-confirm"
-					onClose={() => setShowDeleteAllConfirm(false)}
-				>
-					<button
-						type="button"
-						className={cn(
-							'modal-close inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
-							FOCUS_RING,
-						)}
-						aria-label="Close"
-						onClick={(e) => {
-							e.preventDefault();
-							setShowDeleteAllConfirm(false);
-						}}
-					>
-						<X className="size-5" aria-hidden="true" />
-					</button>
-					<div className="modal-inner">
-						<p>
-							Are you sure you want to delete <strong>all {characters.length} characters and templates</strong>?
-						</p>
-						<p className="modal-warning-text inline-flex items-center justify-center gap-1.5">
-							<AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-							<span>This action cannot be undone. Consider exporting a backup first.</span>
-						</p>
-						<Separator decorative className="my-3 opacity-70" />
-						<div className="modal-button-container">
-							<div className="modal-button-container-inner">
-								<Button
-									variant="destructive"
-									className={cn('modal-button modal-button-primary modal-button-delete', FOCUS_RING)}
-									onClick={(e) => {
-										e.stopPropagation();
-										confirmDeleteAll();
-									}}
-								>
-									<span>
-										<Trash2 className="size-4" aria-hidden="true" /> Delete All
-									</span>
-								</Button>
-								<Button
-									variant="outline"
-									className={cn('modal-button modal-button-no', FOCUS_RING)}
-									onClick={(e) => {
-										e.stopPropagation();
-										setShowDeleteAllConfirm(false);
 									}}
 								>
 									<span>

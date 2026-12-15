@@ -1,6 +1,6 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$id": "https://characters.lynnjones.rocks/schema/0.2/sheet-template.schema.json",
+	"$id": "https://curio.emberlite.net/schema/0.2/sheet-template.schema.json",
 	"title": "Character Curio sheet template",
 	"description": "A reusable sheet layout: { id (static), version, updatedAt, character: {...} } with Library listing metadata stored on character.view.listing. Trait sets carry stable ids joining curiosity overrides to template layout. Imports dedupe by static id.",
 	"type": "object",

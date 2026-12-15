@@ -11,7 +11,7 @@ on:
 jobs:
   deploy-edge-api:
     runs-on: ubuntu-latest
-    name: Deploy to Cloudflare Workers (api.characters.lynnjones.rocks)
+    name: Deploy to Cloudflare Workers (curio.emberlite.net)
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

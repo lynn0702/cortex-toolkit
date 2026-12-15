@@ -524,7 +524,7 @@ export async function createShareLink(
 		opts.appOrigin ||
 		(typeof window !== 'undefined'
 			? `${window.location.origin}${window.location.pathname}`
-			: 'https://characters.lynnjones.rocks/');
+			: 'https://curio.emberlite.net/');
 	const normalizedBase = originBase.endsWith('/') ? originBase : originBase;
 	const statelessHashUrl = `${normalizedBase}#/share/data/${token}`;
 

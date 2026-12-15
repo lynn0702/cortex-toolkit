@@ -26,6 +26,8 @@ import {
 } from '@engine/curiosity-graph.ts';
 import { DREAMER_ARCHITECT_SHOWCASE } from '@engine/showcase-templates.ts';
 import type { ShareHashRoute, ThemeDeepLinkPatch } from '@engine/share.ts';
+import type { GitHubRepoConfig } from '@engine/byos-providers.ts';
+import type { VaultConflict } from '@engine/byos-sync.ts';
 import {
 	getCuriosityGame,
 	getCuriosityThumbnailUrl,
@@ -52,11 +54,13 @@ import { CharacterSheet, type CharacterSheetHandle, type TraitSetMiniSlotProps }
 import type { RollerOutcomeSnapshot } from '@/components/DiceRoller.tsx';
 import type { StudioPanelHandle, StudioPropertiesContext } from '@/components/StudioPanel.tsx';
 import type { ImportedCharacterRecord } from '@/components/Roster.tsx';
+import type { StorageHubTab } from '@/components/StorageHubModal.tsx';
 
 const Roster = lazy(() => import('@/components/Roster.tsx'));
 const AddCharacterModal = lazy(() => import('@/components/AddCharacterModal.tsx'));
 const CommandPalette = lazy(() => import('@/components/CommandPalette.tsx'));
 const CompactTableView = lazy(() => import('@/components/CompactTableView.tsx'));
+const StorageHubModal = lazy(() => import('@/components/StorageHubModal.tsx'));
 const StudioPanel = lazy(() => import('@/components/StudioPanel.tsx'));
 const NameEditor = lazy(() => import('@/components/NameEditor.tsx'));
 const TraitSetEditor = lazy(() => import('@/components/TraitSetEditor.tsx'));
@@ -248,6 +252,65 @@ function isMobilePlayViewport(): boolean {
 	return readIsMobileViewport();
 }
 
+function readByosSummarySync(hasLocalData: boolean): {
+	connected: boolean;
+	provider: 'googledrive' | 'filesystem' | 'github' | null;
+	label: string;
+	autoSync: boolean;
+	backupOverdue: boolean;
+	footerText: string | null;
+	rosterText: string | null;
+} {
+	let activeProvider: 'googledrive' | 'filesystem' | 'github' | null = null;
+	let autoSync = false;
+	let lastBackupAt: string | null = null;
+	try {
+		if (typeof localStorage !== 'undefined') {
+			const raw = localStorage.getItem('characterCurioByosConfig');
+			if (raw) {
+				const parsed = JSON.parse(raw) as {
+					activeProvider?: unknown;
+					autoSync?: unknown;
+					lastBackupAt?: unknown;
+				} | null;
+				if (
+					parsed?.activeProvider === 'googledrive' ||
+					parsed?.activeProvider === 'filesystem' ||
+					parsed?.activeProvider === 'github'
+				) {
+					activeProvider = parsed.activeProvider;
+				}
+				autoSync = Boolean(parsed?.autoSync);
+				if (typeof parsed?.lastBackupAt === 'string') lastBackupAt = parsed.lastBackupAt;
+			}
+		}
+	} catch {
+		// Ignore restricted storage
+	}
+	const label =
+		activeProvider === 'googledrive'
+			? 'Drive'
+			: activeProvider === 'filesystem'
+				? 'Folder'
+				: activeProvider === 'github'
+					? 'GitHub'
+					: 'Local';
+	let backupOverdue = false;
+	if (hasLocalData && !activeProvider) {
+		const ts = lastBackupAt ? Date.parse(lastBackupAt) : NaN;
+		backupOverdue = !Number.isFinite(ts) || Date.now() - ts > 7 * 24 * 60 * 60 * 1000;
+	}
+	return {
+		connected: activeProvider !== null,
+		provider: activeProvider,
+		label,
+		autoSync,
+		backupOverdue,
+		footerText: activeProvider ? label : null,
+		rosterText: activeProvider ? label : backupOverdue ? 'Backup' : null,
+	};
+}
+
 export function App() {
 	// ---- core state + synchronous ref mirrors ----
 	const [localData] = useState<Record<string, unknown>>({});
@@ -287,6 +350,15 @@ export function App() {
 	const [hasOpenedAddModal, setHasOpenedAddModal] = useState(false);
 	const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 	const [hasOpenedPalette, setHasOpenedPalette] = useState(false);
+	const [storageHubOpen, setStorageHubOpen] = useState(false);
+	const [hasOpenedStorageHub, setHasOpenedStorageHub] = useState(false);
+	const [storageHubTab, setStorageHubTab] = useState<StorageHubTab>('vault');
+	const [byosEpoch, setByosEpoch] = useState(0);
+	const [vaultConflicts, setVaultConflicts] = useState<VaultConflict[]>([]);
+	const [isVaultSyncing, setIsVaultSyncing] = useState(false);
+	const isVaultSyncingRef = useRef(false);
+	const autoSyncInitialDoneRef = useRef(false);
+	const [vaultSyncMessage, setVaultSyncMessage] = useState<string | null>(null);
 	const [hasOpenedJson, setHasOpenedJson] = useState(false);
 	const [sessionCharacterSearch, setSessionCharacterSearch] = useState('');
 
@@ -1586,6 +1658,329 @@ export function App() {
 		},
 		[getActiveCharacterFromRefs, showToast],
 	);
+
+	// ---- BYOS vault sync & Storage Hub ----
+	const refreshByosSummary = useCallback(() => {
+		setByosEpoch((n) => n + 1);
+	}, []);
+
+	const byosSummary = useMemo(() => {
+		void byosEpoch;
+		return readByosSummarySync(characters.length > 0 || customSetPresets.length > 0);
+	}, [byosEpoch, characters.length, customSetPresets.length]);
+
+	const openStorageHub = useCallback((tab: StorageHubTab = 'vault') => {
+		setStorageHubTab(tab);
+		setHasOpenedStorageHub(true);
+		setStorageHubOpen(true);
+		setVaultSyncMessage(null);
+	}, []);
+
+	const applyVaultStateUpdate = useCallback(
+		(nextCharacters: CharacterModel[], nextPresets?: SetPresetEntry[]) => {
+			setCharactersSync(nextCharacters);
+			for (const c of nextCharacters) {
+				if (c && c.id != null) {
+					baselineCharactersRef.current.set(String(c.id), JSON.stringify(c));
+				}
+			}
+			const nextOpenIds = openCharacterIDsRef.current.filter((id) =>
+				nextCharacters.some((c) => String(c.id) === String(id)),
+			);
+			setOpenCharacterIDsSync(nextOpenIds);
+			if (characterIDRef.current && !nextCharacters.some((c) => String(c.id) === String(characterIDRef.current))) {
+				const fallbackId = nextOpenIds[0] || nextCharacters[0]?.id || null;
+				setCharacterIDSync(fallbackId);
+			}
+			if (nextPresets) {
+				setCustomSetPresetsSync(nextPresets);
+				characterCurioFunctions.setCustomSetPresets(nextPresets, { notify: false });
+			}
+			void persistRef.current({
+				charactersOverride: nextCharacters,
+				...(nextPresets ? { presetsOverride: nextPresets } : {}),
+				openCharacterIDsOverride: nextOpenIds,
+				allowSessionCharacterSave: true,
+			});
+		},
+		[setCharacterIDSync, setCharactersSync, setCustomSetPresetsSync, setOpenCharacterIDsSync],
+	);
+
+	const runVaultSyncWithProvider = useCallback(
+		async (
+			provider: import('@engine/byos-providers.ts').StorageProvider,
+			providerKey: string,
+			opts?: { silent?: boolean },
+		) => {
+			if (isVaultSyncingRef.current) return;
+			isVaultSyncingRef.current = true;
+			setIsVaultSyncing(true);
+			if (!opts?.silent) setVaultSyncMessage(null);
+			try {
+				const [{ readByosConfig, writeByosConfig }, { syncWithVault }] = await Promise.all([
+					import('@engine/byos-providers.ts'),
+					import('@engine/byos-sync.ts'),
+				]);
+				const res = await syncWithVault({
+					provider,
+					providerKey,
+					localCharacters: charactersRef.current,
+					localPresets: customSetPresetsRef.current,
+				});
+				applyVaultStateUpdate(res.nextCharacters, res.nextPresets);
+				const curCfg = readByosConfig();
+				writeByosConfig({ ...curCfg, lastSyncedAt: new Date().toISOString() });
+				refreshByosSummary();
+				setVaultConflicts(res.conflicts);
+
+				if (res.conflicts.length > 0) {
+					setStorageHubTab('vault');
+					setHasOpenedStorageHub(true);
+					setStorageHubOpen(true);
+					setVaultSyncMessage(
+						`${res.conflicts.length} sync conflict${res.conflicts.length === 1 ? '' : 's'} need resolution.`,
+					);
+				} else {
+					const changes = res.pushed + res.pulled + res.deletedLocal + res.deletedRemote;
+					const msg = changes > 0 ? `Synced (${res.pushed} pushed, ${res.pulled} pulled)` : 'Vault is up to date';
+					setVaultSyncMessage(msg);
+					if (!opts?.silent || changes > 0) {
+						showToast(msg);
+					}
+				}
+			} catch (err) {
+				const msg = err instanceof Error ? err.message : 'Vault sync failed.';
+				setVaultSyncMessage(msg);
+				if (!opts?.silent) showToast(msg, { tone: 'error' });
+			} finally {
+				isVaultSyncingRef.current = false;
+				setIsVaultSyncing(false);
+			}
+		},
+		[applyVaultStateUpdate, refreshByosSummary, showToast],
+	);
+
+	const resolveActiveVaultProvider = useCallback(async () => {
+		const {
+			FileSystemVaultProvider,
+			GitHubRepoVaultProvider,
+			GoogleDriveVaultProvider,
+			getDriveToken,
+			getGitHubToken,
+			readByosConfig,
+		} = await import('@engine/byos-providers.ts');
+		const cfg = readByosConfig();
+		if (cfg.activeProvider === 'googledrive') {
+			if (!getDriveToken()) throw new Error('Google Drive session expired. Reconnect in Data & Storage.');
+			return { provider: new GoogleDriveVaultProvider(), providerKey: 'googledrive' };
+		}
+		if (cfg.activeProvider === 'filesystem') {
+			const provider = new FileSystemVaultProvider();
+			const ok = await provider.ensurePermission(false);
+			if (!ok) throw new Error('Local folder access needs permission. Click Reconnect Folder in Data & Storage.');
+			return { provider, providerKey: 'filesystem' };
+		}
+		if (cfg.activeProvider === 'github') {
+			if (!getGitHubToken() || !cfg.github.owner || !cfg.github.repo) {
+				throw new Error('GitHub repo configuration is incomplete.');
+			}
+			return {
+				provider: new GitHubRepoVaultProvider(cfg.github),
+				providerKey: `github:${cfg.github.owner}/${cfg.github.repo}:${cfg.github.branch}:${cfg.github.folder}`,
+			};
+		}
+		throw new Error('No vault provider connected.');
+	}, []);
+
+	const runVaultSyncNow = useCallback(
+		async (opts?: { silent?: boolean }) => {
+			const resolved = await resolveActiveVaultProvider();
+			await runVaultSyncWithProvider(resolved.provider, resolved.providerKey, opts);
+		},
+		[resolveActiveVaultProvider, runVaultSyncWithProvider],
+	);
+
+	const connectDriveAndSync = useCallback(
+		async (customClientId?: string) => {
+			const { GoogleDriveVaultProvider, readByosConfig, writeByosConfig } = await import('@engine/byos-providers.ts');
+			const provider = new GoogleDriveVaultProvider();
+			await provider.connect(customClientId);
+			writeByosConfig({ ...readByosConfig(), activeProvider: 'googledrive' });
+			refreshByosSummary();
+			await runVaultSyncWithProvider(provider, 'googledrive');
+		},
+		[refreshByosSummary, runVaultSyncWithProvider],
+	);
+
+	const connectFolderAndSync = useCallback(
+		async (reconnectOnly = false) => {
+			const { FileSystemVaultProvider, readByosConfig, writeByosConfig } = await import('@engine/byos-providers.ts');
+			const provider = new FileSystemVaultProvider();
+			if (reconnectOnly) {
+				const ok = await provider.ensurePermission(true);
+				if (!ok) throw new Error('Folder permission was not granted.');
+			} else {
+				await provider.promptForDirectory();
+			}
+			writeByosConfig({ ...readByosConfig(), activeProvider: 'filesystem' });
+			refreshByosSummary();
+			await runVaultSyncWithProvider(provider, 'filesystem');
+		},
+		[refreshByosSummary, runVaultSyncWithProvider],
+	);
+
+	const connectGitHubAndSync = useCallback(
+		async (ghConfig: GitHubRepoConfig, token: string) => {
+			const { GitHubRepoVaultProvider, readByosConfig, writeByosConfig } = await import('@engine/byos-providers.ts');
+			const provider = new GitHubRepoVaultProvider(ghConfig, token);
+			await provider.verifyRepoAccess();
+			writeByosConfig({ ...readByosConfig(), activeProvider: 'github', github: ghConfig });
+			refreshByosSummary();
+			const key = `github:${ghConfig.owner}/${ghConfig.repo}:${ghConfig.branch}:${ghConfig.folder}`;
+			await runVaultSyncWithProvider(provider, key);
+		},
+		[refreshByosSummary, runVaultSyncWithProvider],
+	);
+
+	const disconnectVault = useCallback(async () => {
+		const { readByosConfig, writeByosConfig } = await import('@engine/byos-providers.ts');
+		writeByosConfig({ ...readByosConfig(), activeProvider: null, autoSync: false });
+		setVaultConflicts([]);
+		setVaultSyncMessage(null);
+		refreshByosSummary();
+		showToast('Disconnected vault');
+	}, [refreshByosSummary, showToast]);
+
+	const resolveVaultConflictAction = useCallback(
+		async (conflict: VaultConflict, resolution: 'local' | 'remote' | 'both') => {
+			const resolved = await resolveActiveVaultProvider();
+			const { resolveVaultConflict } = await import('@engine/byos-sync.ts');
+			const res = await resolveVaultConflict({
+				conflict,
+				resolution,
+				provider: resolved.provider,
+				providerKey: resolved.providerKey,
+				localCharacters: charactersRef.current,
+			});
+			applyVaultStateUpdate(res.nextCharacters);
+			setVaultConflicts((prev) => prev.filter((item) => item.id !== conflict.id));
+			showToast(`Resolved conflict for ${conflict.title}`);
+		},
+		[applyVaultStateUpdate, resolveActiveVaultProvider, showToast],
+	);
+
+	const handleExportAllWithBackup = useCallback(async () => {
+		await exportAllCharacters();
+		const { recordLastBackup } = await import('@engine/byos-providers.ts');
+		recordLastBackup();
+		refreshByosSummary();
+	}, [exportAllCharacters, refreshByosSummary]);
+
+	const handleShareBackupFile = useCallback(async () => {
+		if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+			await handleExportAllWithBackup();
+			return;
+		}
+		await ensureLibraryTemplates();
+		const out = (charactersRef.current || []).map((c) => {
+			const entry = sheetTemplateForExport(c);
+			const o = characterCurioFunctions.stripCharacterForExport(c, entry);
+			const filePrefs = characterCurioFunctions.prefsForExport(
+				prefsRef.current && prefsRef.current.characters ? prefsRef.current.characters[c.id] : null,
+				c,
+			);
+			if (filePrefs) o.prefs = filePrefs;
+			return characterCurioFunctions.orderCharacterKeys(o);
+		});
+		const exportedPresets = characterCurioStorage.normalizePresets(customSetPresetsRef.current);
+		const bundle = {
+			version: '0.2',
+			type: 'bundle',
+			dateExported: new Date().toISOString(),
+			count: out.length,
+			characters: out,
+			presets: cloneDeep(exportedPresets),
+		};
+		const filename = `Character_Curio_${new Date().toISOString().slice(0, 10)}.bundle.curio.json`;
+		const file = new File([JSON.stringify(bundle, null, 2)], filename, { type: 'application/json' });
+		await navigator.share({ files: [file], title: 'Character Curio Backup' });
+		const { recordLastBackup } = await import('@engine/byos-providers.ts');
+		recordLastBackup();
+		refreshByosSummary();
+	}, [ensureLibraryTemplates, handleExportAllWithBackup, refreshByosSummary, sheetTemplateForExport]);
+
+	const handleImportBackupFiles = useCallback(
+		(rawFiles: FileList | File[]) => {
+			const list = Array.from(rawFiles || []);
+			for (const file of list) {
+				const reader = new FileReader();
+				reader.onload = () => {
+					try {
+						const data = JSON.parse(String(reader.result || '')) as Record<string, unknown>;
+						if (data && !Array.isArray(data) && data.format === 'character-curio-set' && data.traitSet) {
+							importSetPresets([data as unknown as SetPresetEntry]);
+							return;
+						}
+						if (data && !Array.isArray(data) && Array.isArray(data.presets) && data.presets.length > 0) {
+							importSetPresets(data.presets as SetPresetEntry[]);
+						}
+						const candidates: unknown[] = Array.isArray(data)
+							? data
+							: data && Array.isArray(data.characters)
+								? data.characters
+								: [data];
+						let importedCount = 0;
+						for (const candidate of candidates) {
+							if (!characterCurioFunctions.isValidCurrentCharacter(candidate)) continue;
+							if (characterCurioFunctions.isSheetTemplateFile(candidate)) {
+								importSheetTemplate(candidate as unknown as SheetTemplate);
+								importedCount++;
+							} else {
+								const clean = characterCurioFunctions.sanitizeImportedCharacter(candidate);
+								if (clean) {
+									importCharacter(clean as ImportedCharacterRecord);
+									importedCount++;
+								}
+							}
+						}
+						if (importedCount > 0) {
+							showToast(`Imported from ${file.name}`);
+						}
+					} catch {
+						showToast(`Could not import ${file.name}`, { tone: 'error' });
+					}
+				};
+				reader.readAsText(file);
+			}
+		},
+		[importCharacter, importSetPresets, importSheetTemplate, showToast],
+	);
+
+	// Opt-in vault auto-sync (initial pull on ready + debounced push on local changes)
+	useEffect(() => {
+		if (!storeReady || previewCharacter || !byosSummary.connected || !byosSummary.autoSync) return;
+		if (vaultConflicts.length > 0) return;
+
+		if (!autoSyncInitialDoneRef.current) {
+			autoSyncInitialDoneRef.current = true;
+			void runVaultSyncNow({ silent: true }).catch(() => {});
+			return;
+		}
+
+		const timer = setTimeout(() => {
+			void runVaultSyncNow({ silent: true }).catch(() => {});
+		}, 2500);
+		return () => clearTimeout(timer);
+	}, [
+		storeReady,
+		previewCharacter,
+		byosSummary.connected,
+		byosSummary.autoSync,
+		characters,
+		customSetPresets,
+		vaultConflicts.length,
+		runVaultSyncNow,
+	]);
 
 	// ---- route hash parsing ----
 	const parseRouteHash = useCallback(() => {
@@ -3446,7 +3841,7 @@ export function App() {
 											void exportCharacter(id);
 										}}
 										onExportAllCharacters={() => {
-											void exportAllCharacters();
+											void handleExportAllWithBackup();
 										}}
 										onDeleteCharacter={deleteCharacter}
 										onDeleteAllCharacters={deleteAllCharacters}
@@ -3456,6 +3851,9 @@ export function App() {
 										onDeleteSheetTemplate={deleteSheetTemplate}
 										onCreateFromLibrary={createFromLibrary}
 										onPreviewTemplate={openPreview}
+										onOpenStorageHub={(tab) => openStorageHub(tab ?? 'vault')}
+										vaultStatusLabel={byosSummary.rosterText}
+										vaultNeedsAttention={byosSummary.backupOverdue}
 									/>
 								</Suspense>
 							) : mode === 'character' &&
@@ -3830,6 +4228,38 @@ export function App() {
 								void exportCharacter(id);
 							}}
 							onToggleTheme={toggleDarkMode}
+							vaultConnected={byosSummary.connected}
+							onOpenStorageHub={() => openStorageHub('vault')}
+							onSyncVaultNow={() => {
+								void runVaultSyncNow();
+							}}
+						/>
+					</Suspense>
+				)}
+
+				{(hasOpenedStorageHub || storageHubOpen) && (
+					<Suspense fallback={null}>
+						<StorageHubModal
+							open={storageHubOpen}
+							initialTab={storageHubTab}
+							characters={characters}
+							customPresets={customSetPresets}
+							conflicts={vaultConflicts}
+							isSyncing={isVaultSyncing}
+							syncMessage={vaultSyncMessage}
+							onClose={() => setStorageHubOpen(false)}
+							onConfigChanged={refreshByosSummary}
+							onConnectDriveAndSync={connectDriveAndSync}
+							onConnectFolderAndSync={connectFolderAndSync}
+							onConnectGitHubAndSync={connectGitHubAndSync}
+							onSyncNow={() => runVaultSyncNow()}
+							onDisconnectVault={disconnectVault}
+							onResolveConflict={resolveVaultConflictAction}
+							onExportAll={handleExportAllWithBackup}
+							onShareBackupFile={handleShareBackupFile}
+							onImportFiles={handleImportBackupFiles}
+							onDeleteAll={deleteAllCharacters}
+							onOpenCharacter={(id) => loadCharacter(id, 'edit')}
 						/>
 					</Suspense>
 				)}
@@ -3959,6 +4389,9 @@ export function App() {
 					plotPointsLabel={activePlayPlotPointsLabel}
 					onNavigate={setMode}
 					onAdjustPlotPoints={handleSettlePP}
+					onOpenStorageHub={() => openStorageHub('vault')}
+					vaultBadgeText={byosSummary.footerText}
+					vaultConnected={byosSummary.connected}
 				/>
 			</CuriosityGraphProvider>
 		</ToastProvider>

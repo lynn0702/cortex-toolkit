@@ -700,15 +700,15 @@ describe('Character Curio Branding & Resolution Suite', () => {
 			expect(bundle.presets).toHaveLength(1);
 			expect(bundle.presets?.[0].id).toBe('voidcraft-systems');
 
-			// Roster shows Export All when customPresets is populated with 0 characters
+			// Roster shows Data & Storage button when customPresets is populated with 0 characters
 			const emptyRoster = render(
 				createElement(Roster, {
 					characters: [],
 					customPresets: bundle.presets,
 				}),
 			);
-			const exportBtn = emptyRoster.container.querySelector('.roster-button-export');
-			expect(exportBtn).not.toBeNull();
+			const storageBtn = emptyRoster.container.querySelector('.roster-button-storage');
+			expect(storageBtn).not.toBeNull();
 			const rosterAxe = await axe.run(emptyRoster.container.firstElementChild as HTMLElement);
 			expect(rosterAxe.violations).toHaveLength(0);
 			emptyRoster.unmount();

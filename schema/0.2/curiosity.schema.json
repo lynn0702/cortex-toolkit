@@ -1,6 +1,6 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$id": "https://characters.lynnjones.rocks/schema/0.2/curiosity.schema.json",
+	"$id": "https://curio.emberlite.net/schema/0.2/curiosity.schema.json",
 	"title": "Character Curio curiosity",
 	"description": "A JSON schema for a Character Curio curiosity (character, GMC, location, vehicle, item, or adventure bundle).",
 	"type": "object",

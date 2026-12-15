@@ -1,4 +1,4 @@
-import { HelpCircle, Minus, Plus } from 'lucide-react';
+import { HardDrive, HelpCircle, Minus, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const FOCUS_RING = 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
@@ -11,6 +11,9 @@ export interface AppFooterProps {
 	plotPointsLabel?: string;
 	onNavigate?: (mode: string, submode: string | null) => void;
 	onAdjustPlotPoints?: (delta: number) => void;
+	onOpenStorageHub?: () => void;
+	vaultBadgeText?: string | null;
+	vaultConnected?: boolean;
 }
 
 export function AppFooter({
@@ -21,6 +24,9 @@ export function AppFooter({
 	plotPointsLabel,
 	onNavigate,
 	onAdjustPlotPoints,
+	onOpenStorageHub,
+	vaultBadgeText,
+	vaultConnected,
 }: AppFooterProps) {
 	const currentPP = plotPoints ?? 0;
 
@@ -90,6 +96,24 @@ export function AppFooter({
 
 				<nav className="footer-nav" aria-label="App navigation">
 					<ul>
+						{onOpenStorageHub && (
+							<li>
+								<button
+									type="button"
+									className={cn('footer-storage-btn transition-colors', FOCUS_RING)}
+									data-connected={vaultConnected ? 'true' : undefined}
+									title="Data & Storage"
+									aria-label={vaultBadgeText ? `Storage: ${vaultBadgeText}` : 'Storage'}
+									onClick={(e) => {
+										e.stopPropagation();
+										onOpenStorageHub();
+									}}
+								>
+									<HardDrive className="size-3.5" aria-hidden="true" />
+									<span>{vaultBadgeText || 'Storage'}</span>
+								</button>
+							</li>
+						)}
 						<li className={cn(mode === 'about' && 'active')}>
 							<button
 								type="button"

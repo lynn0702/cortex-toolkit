@@ -2,7 +2,7 @@ import { errorResponse, jsonResponse } from '../utils/cors.ts';
 import { MAX_PAYLOAD_BYTES, validateCurioPayload } from '../utils/validate.ts';
 import type { Env, SharePayloadRequest, SharePayloadResponse } from '../types.ts';
 
-const DEFAULT_APP_ORIGIN = 'https://characters.lynnjones.rocks';
+const DEFAULT_APP_ORIGIN = 'https://curio.emberlite.net';
 const DEFAULT_API_ORIGIN = 'https://character-curio-edge-api.lynn-jones-0702.workers.dev';
 const MAX_TTL_SECONDS = 2592000; // 30 days
 

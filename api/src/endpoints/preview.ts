@@ -2,7 +2,7 @@ import { errorResponse, textResponse } from '../utils/cors.ts';
 import { validateCurioPayload } from '../utils/validate.ts';
 import type { Env, ValidationSummary } from '../types.ts';
 
-const DEFAULT_APP_ORIGIN = 'https://characters.lynnjones.rocks';
+const DEFAULT_APP_ORIGIN = 'https://curio.emberlite.net';
 const DEFAULT_API_ORIGIN = 'https://character-curio-edge-api.lynn-jones-0702.workers.dev';
 
 function escapeXml(str: string): string {
@@ -49,7 +49,7 @@ export function renderPreviewSvg(summary: ValidationSummary): string {
 	<line x1="72" y1="318" x2="1128" y2="318" stroke="${accent}" stroke-opacity="0.4" stroke-width="2" />
 	<text x="72" y="362" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" letter-spacing="1.4">${summary.genre === 'Bundle' ? 'CURIOSITIES' : 'TRAIT SETS'} (${summary.setCount})</text>
 	${pillsSvg}
-	<text x="72" y="552" fill="#64748b" font-family="system-ui, -apple-system, sans-serif" font-size="18">characters.lynnjones.rocks</text>
+	<text x="72" y="552" fill="#64748b" font-family="system-ui, -apple-system, sans-serif" font-size="18">curio.emberlite.net</text>
 </svg>`;
 }
 

@@ -242,19 +242,19 @@ describe('createShareLink & fetchSharedById', () => {
 				ok: true,
 				json: async () => ({
 					shareId: 'abc12345',
-					shareUrl: 'https://characters.lynnjones.rocks/#/share/abc12345',
+					shareUrl: 'https://curio.emberlite.net/#/share/abc12345',
 				}),
 			})),
 		);
 
 		const res = await createShareLink(makeSampleCharacter(), {
 			apiBase: 'https://api.example.test',
-			appOrigin: 'https://characters.lynnjones.rocks/',
+			appOrigin: 'https://curio.emberlite.net/',
 		});
 
 		expect(res.viaApi).toBe(true);
 		expect(res.shareId).toBe('abc12345');
-		expect(res.shareUrl).toBe('https://characters.lynnjones.rocks/#/share/abc12345');
+		expect(res.shareUrl).toBe('https://curio.emberlite.net/#/share/abc12345');
 		expect(res.statelessHashUrl).toContain('#/share/data/');
 	});
 
@@ -268,12 +268,12 @@ describe('createShareLink & fetchSharedById', () => {
 
 		const res = await createShareLink(makeSampleCharacter(), {
 			apiBase: 'https://api.example.test',
-			appOrigin: 'https://characters.lynnjones.rocks/',
+			appOrigin: 'https://curio.emberlite.net/',
 		});
 
 		expect(res.viaApi).toBe(false);
 		expect(res.shareUrl).toBe(res.statelessHashUrl);
-		expect(res.shareUrl).toContain('https://characters.lynnjones.rocks/#/share/data/');
+		expect(res.shareUrl).toContain('https://curio.emberlite.net/#/share/data/');
 	});
 
 	it('validates share ID format before fetching', async () => {

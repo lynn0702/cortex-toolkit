@@ -6,8 +6,8 @@ workers_dev = true
 
 # Uncomment once a Cloudflare-managed custom domain is ready:
 # [[routes]]
-# pattern = "api.characters.lynnjones.rocks"
-# zone_name = "lynnjones.rocks"
+# pattern = "api.curio.emberlite.net"
+# zone_name = "emberlite.net"
 # custom_domain = true
 
 [[kv_namespaces]]
