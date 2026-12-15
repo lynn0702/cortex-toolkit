@@ -128,6 +128,7 @@ function computeSettingsHash(settings: PortableWorkspaceSettings): string {
 			rosterGroupBy: norm.rosterGroupBy ?? null,
 			playPillars: norm.playPillars ?? null,
 			combineSeparate: norm.combineSeparate ?? null,
+			sheetZoom: norm.sheetZoom ?? null,
 			communityFeeds: norm.communityFeeds ?? [],
 		}),
 	);
@@ -138,7 +139,8 @@ function hasAnyPortableSetting(settings: PortableWorkspaceSettings): boolean {
 		(settings.communityFeeds && settings.communityFeeds.length > 0) ||
 		(settings.rosterGroupBy && settings.rosterGroupBy !== 'none') ||
 		settings.playPillars === true ||
-		settings.combineSeparate === true,
+		settings.combineSeparate === true ||
+		(settings.sheetZoom !== undefined && settings.sheetZoom !== 1),
 	);
 }
 

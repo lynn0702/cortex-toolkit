@@ -20,7 +20,14 @@ import {
 	type TraitSet,
 } from '@engine/model.ts';
 import { characterCurioFunctions } from '@engine/functions.ts';
-import { Image, Plus, Settings, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Image, Plus, Settings, Trash2, X } from 'lucide-react';
+import {
+	CANVAS_WIDTH_PRESETS,
+	canNudgeTraitSetColumn,
+	getTraitSetWidthPresetId,
+	nudgeTraitSetColumn,
+	setTraitSetWidthPreset,
+} from '@engine/sheet-grid.ts';
 import type { EditingPath } from '@/hooks/useHistory.ts';
 import { usePillarContext } from '@/hooks/useSheetContexts.ts';
 import { TraitSetProvider, useTraitSetState, type StagedDiePayload, type TraitSetProps } from '@/hooks/useTraitSet.tsx';
@@ -44,6 +51,7 @@ export interface TraitSetBlockProps {
 	editing?: EditingPath | null;
 	viewY?: number | null;
 	printBlank?: boolean;
+	isPillarPlay?: boolean;
 	style?: CSSProperties;
 	className?: string;
 	onSelectElement?: (selector: EditingPath) => void;
@@ -73,6 +81,7 @@ export function TraitSetBlock({
 	editing,
 	viewY,
 	printBlank,
+	isPillarPlay = false,
 	style,
 	className,
 	onSelectElement = NOOP,
@@ -534,12 +543,17 @@ export function TraitSetBlock({
 
 	const mergedSectionStyle: CSSProperties | undefined =
 		traitSetFrameStyle || style ? { ...traitSetFrameStyle, ...style } : undefined;
+	const showCanvasScaffold = curSubmode === 'edit' && !isName && !isPillarPlay;
+	const activeWidthPreset = showCanvasScaffold ? getTraitSetWidthPresetId(traitSet) : '100';
+	const canNudgeLeft = showCanvasScaffold && activeWidthPreset !== '100' && canNudgeTraitSetColumn(curChar, s, -1);
+	const canNudgeRight = showCanvasScaffold && activeWidthPreset !== '100' && canNudgeTraitSetColumn(curChar, s, 1);
+	const isSetSelected = isSelected(['traitSet', s]);
 
 	return (
 		<TraitSetProvider value={ts}>
 			<section
 				ref={setRootRef}
-				className={cn(getTraitSetClasses(traitSet), className)}
+				className={cn(getTraitSetClasses(traitSet), isSetSelected && 'is-set-selected', className)}
 				style={mergedSectionStyle}
 				data-set-index={s}
 				data-set-name={traitSet.name || undefined}
@@ -862,6 +876,67 @@ export function TraitSetBlock({
 				</div>
 
 				{hasHeader && headerMode === 'bottom' && <div className="trait-set-header">{renderHeaderInner(true)}</div>}
+
+				{showCanvasScaffold && curChar && (
+					<div
+						className="canvas-layout-scaffold font-ui"
+						role="group"
+						aria-label={`Column width for ${traitSet.name || 'set'}`}
+						onClick={(e) => e.stopPropagation()}
+					>
+						{CANVAS_WIDTH_PRESETS.map((preset) => {
+							const active = activeWidthPreset === preset.id;
+							return (
+								<button
+									key={preset.id}
+									type="button"
+									className={cn('canvas-scaffold-btn', active && 'active')}
+									aria-pressed={active}
+									title={`Set width ${preset.label}`}
+									onMouseDown={(e) => e.preventDefault()}
+									onClick={(e) => {
+										e.stopPropagation();
+										updateCharacter(setTraitSetWidthPreset(curChar, s, preset.pct));
+									}}
+								>
+									{preset.label}
+								</button>
+							);
+						})}
+						{activeWidthPreset !== '100' && (
+							<>
+								<button
+									type="button"
+									className="canvas-scaffold-btn canvas-scaffold-nudge"
+									disabled={!canNudgeLeft}
+									title="Move set left"
+									aria-label="Move set left"
+									onMouseDown={(e) => e.preventDefault()}
+									onClick={(e) => {
+										e.stopPropagation();
+										updateCharacter(nudgeTraitSetColumn(curChar, s, -1));
+									}}
+								>
+									<ArrowLeft className="size-3.5" aria-hidden="true" />
+								</button>
+								<button
+									type="button"
+									className="canvas-scaffold-btn canvas-scaffold-nudge"
+									disabled={!canNudgeRight}
+									title="Move set right"
+									aria-label="Move set right"
+									onMouseDown={(e) => e.preventDefault()}
+									onClick={(e) => {
+										e.stopPropagation();
+										updateCharacter(nudgeTraitSetColumn(curChar, s, 1));
+									}}
+								>
+									<ArrowRight className="size-3.5" aria-hidden="true" />
+								</button>
+							</>
+						)}
+					</div>
+				)}
 			</section>
 		</TraitSetProvider>
 	);

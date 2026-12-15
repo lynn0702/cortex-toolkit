@@ -59,6 +59,14 @@ function normalizeCommunityFeedRecord(raw: unknown): CommunityCatalogFeedRecord 
 	};
 }
 
+export const SHEET_ZOOM_LEVELS = [0.8, 0.9, 1, 1.1] as const;
+
+export function normalizeSheetZoom(raw: unknown): number | undefined {
+	if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+	const match = SHEET_ZOOM_LEVELS.find((lvl) => Math.abs(lvl - raw) < 0.01);
+	return match;
+}
+
 export function normalizePortableSettings(raw: unknown): PortableWorkspaceSettings {
 	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
 	const src = raw as Record<string, unknown>;
@@ -71,6 +79,10 @@ export function normalizePortableSettings(raw: unknown): PortableWorkspaceSettin
 	}
 	if (typeof src.combineSeparate === 'boolean') {
 		out.combineSeparate = src.combineSeparate;
+	}
+	const zoom = normalizeSheetZoom(src.sheetZoom);
+	if (zoom !== undefined && zoom !== 1) {
+		out.sheetZoom = zoom;
 	}
 	if (Array.isArray(src.communityFeeds)) {
 		const feeds: CommunityCatalogFeedRecord[] = [];
@@ -115,6 +127,9 @@ export function mergePortableSettings(
 		? (r.combineSeparate ?? l.combineSeparate)
 		: (l.combineSeparate ?? r.combineSeparate);
 	if (combineSeparate !== undefined) out.combineSeparate = combineSeparate;
+
+	const sheetZoom = preferRemoteScalars ? (r.sheetZoom ?? l.sheetZoom) : (l.sheetZoom ?? r.sheetZoom);
+	if (sheetZoom !== undefined && sheetZoom !== 1) out.sheetZoom = sheetZoom;
 
 	const feedByUrl = new Map<string, CommunityCatalogFeedRecord>();
 	const stampOf = (f: CommunityCatalogFeedRecord) => Date.parse(f.lastSyncedAt || f.addedAt || '') || 0;

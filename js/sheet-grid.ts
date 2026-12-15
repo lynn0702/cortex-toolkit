@@ -9,7 +9,7 @@
 // trait parts (name, rating, description, block, subtraits, trackLabel,
 // track) as cells in the trait's grid, percent of the set.
 import type { Character, TraitSet } from './model.ts';
-import { getView, isHiddenIn, resolveVisibility } from './model.ts';
+import { ensureView, getView, isHiddenIn, resolveVisibility } from './model.ts';
 
 // ---------- place primitives ----------
 
@@ -277,6 +277,277 @@ export function findPlaceOverlaps(entries: { index: number; place: ParsedPlace }
 		}
 	}
 	return out;
+}
+
+// ---------- on-canvas layout scaffolding ----------
+
+export type CanvasWidthPresetId = '33' | '50' | '67' | '100' | 'custom';
+
+export const CANVAS_WIDTH_PRESETS: ReadonlyArray<{ id: '33' | '50' | '67' | '100'; label: string; pct: number }> = [
+	{ id: '33', label: '⅓', pct: 33.333 },
+	{ id: '50', label: '½', pct: 50 },
+	{ id: '67', label: '⅔', pct: 66.667 },
+	{ id: '100', label: 'Full', pct: 100 },
+];
+
+export function getTraitSetWidthPresetId(traitSet: TraitSet | null | undefined): CanvasWidthPresetId {
+	if (!traitSet) return '100';
+	const p = placeOf(traitSet);
+	if (!p || p.width >= 99) return '100';
+	if (Math.abs(p.width - 33.333) <= 2) return '33';
+	if (Math.abs(p.width - 50) <= 2) return '50';
+	if (Math.abs(p.width - 66.667) <= 2) return '67';
+	return 'custom';
+}
+
+function collectPlacedOnPage(
+	character: Character,
+	page: number,
+	excludeIndex: number,
+): { index: number; place: ParsedPlace }[] {
+	const out: { index: number; place: ParsedPlace }[] = [];
+	(character.traitSets || []).forEach((ts, idx) => {
+		if (idx === excludeIndex || !ts) return;
+		const p = Number(getView(ts)?.page) || 1;
+		if (p !== page) return;
+		const pl = placeOf(ts);
+		if (pl) out.push({ index: idx, place: pl });
+	});
+	return out;
+}
+
+function overlapsPlaced(cand: ParsedPlace, others: { index: number; place: ParsedPlace }[]): boolean {
+	for (const o of others) {
+		const b = o.place;
+		const h = cand.left < b.left + b.width - 1e-6 && b.left < cand.left + cand.width - 1e-6;
+		const v = cand.top < b.top + b.height && b.top < cand.top + cand.height;
+		if (h && v) return true;
+	}
+	return false;
+}
+
+/**
+ * Sets a trait set's width preset on the sheet canvas grid (`⅓`, `½`, `⅔`, or `Full`).
+ * Setting `pct >= 100` removes `view.place` for sparse full-width stacking.
+ */
+export function setTraitSetWidthPreset(character: Character, setIndex: number, pct: number): Character {
+	const nextChar = structuredClone(character);
+	const ts = nextChar.traitSets?.[setIndex];
+	if (!ts || typeof ts !== 'object') return nextChar;
+	const view = ensureView(ts);
+
+	if (pct >= 100) {
+		delete view.place;
+		return nextChar;
+	}
+
+	const page = Number(view.page) || 1;
+	const curPlace = placeOf(ts);
+	const others = collectPlacedOnPage(nextChar, page, setIndex);
+	const clampedWidth = Math.max(10, Math.min(100, round3(pct)));
+	const maxLeft = round3(100 - clampedWidth);
+
+	if (curPlace) {
+		const candidateStarts = [
+			Math.max(0, Math.min(maxLeft, curPlace.left)),
+			0,
+			...others
+				.filter((o) => o.place.top < curPlace.top + curPlace.height && curPlace.top < o.place.top + o.place.height)
+				.map((o) => round3(o.place.left + o.place.width)),
+			maxLeft,
+		];
+		for (const leftCand of candidateStarts) {
+			if (leftCand < 0 || leftCand > maxLeft + 1e-6) continue;
+			const cand: ParsedPlace = {
+				left: round3(leftCand),
+				top: curPlace.top,
+				width: clampedWidth,
+				height: curPlace.height,
+			};
+			if (!overlapsPlaced(cand, others)) {
+				view.place = {
+					left: formatPct(cand.left),
+					top: cand.top,
+					width: formatPct(cand.width),
+					height: cand.height,
+				};
+				return nextChar;
+			}
+		}
+		const maxBottom = others.reduce((m, o) => Math.max(m, o.place.top + o.place.height), 0);
+		view.place = {
+			left: '0%',
+			top: maxBottom,
+			width: formatPct(clampedWidth),
+			height: curPlace.height,
+		};
+		return nextChar;
+	}
+
+	// Unplaced set: pair beside an adjacent placed sibling if space permits, otherwise next clean row.
+	const prevSet = setIndex > 0 ? nextChar.traitSets?.[setIndex - 1] : undefined;
+	if (prevSet && (Number(getView(prevSet)?.page) || 1) === page) {
+		const prevPlace = placeOf(prevSet);
+		if (prevPlace) {
+			const candidateLeft = round3(prevPlace.left + prevPlace.width);
+			if (candidateLeft + clampedWidth <= 100 + 1e-6) {
+				const cand: ParsedPlace = {
+					left: candidateLeft,
+					top: prevPlace.top,
+					width: clampedWidth,
+					height: prevPlace.height,
+				};
+				if (!overlapsPlaced(cand, others)) {
+					view.place = {
+						left: formatPct(cand.left),
+						top: cand.top,
+						width: formatPct(cand.width),
+						height: cand.height,
+					};
+					return nextChar;
+				}
+			}
+		}
+	}
+
+	const nextSet = setIndex + 1 < (nextChar.traitSets?.length || 0) ? nextChar.traitSets?.[setIndex + 1] : undefined;
+	if (nextSet && (Number(getView(nextSet)?.page) || 1) === page) {
+		const nextPlace = placeOf(nextSet);
+		if (nextPlace && nextPlace.left >= clampedWidth - 1e-6) {
+			const cand: ParsedPlace = {
+				left: 0,
+				top: nextPlace.top,
+				width: clampedWidth,
+				height: nextPlace.height,
+			};
+			if (!overlapsPlaced(cand, others)) {
+				view.place = {
+					left: formatPct(cand.left),
+					top: cand.top,
+					width: formatPct(cand.width),
+					height: cand.height,
+				};
+				return nextChar;
+			}
+		}
+	}
+
+	const nextFreeTop = others.reduce((m, o) => Math.max(m, o.place.top + o.place.height), 0);
+	view.place = {
+		left: '0%',
+		top: nextFreeTop,
+		width: formatPct(clampedWidth),
+		height: 1,
+	};
+	return nextChar;
+}
+
+function computeNudgeResult(
+	character: Character,
+	setIndex: number,
+	dir: -1 | 1,
+): { nextLeft: number; swapIndex?: number; swapLeft?: number } | null {
+	const ts = character.traitSets?.[setIndex];
+	if (!ts) return null;
+	const curPlace = placeOf(ts);
+	if (!curPlace || curPlace.width >= 99) return null;
+	const page = Number(getView(ts)?.page) || 1;
+	const others = collectPlacedOnPage(character, page, setIndex);
+	const sameRow = others
+		.filter((o) => o.place.top < curPlace.top + curPlace.height && curPlace.top < o.place.top + o.place.height)
+		.sort((a, b) => a.place.left - b.place.left);
+
+	// 1. Swap horizontally with immediate same-row neighbor in `dir`
+	const leftNeighbors = sameRow.filter((o) => o.place.left + o.place.width <= curPlace.left + 1e-6);
+	const rightNeighbors = sameRow.filter((o) => o.place.left >= curPlace.left + curPlace.width - 1e-6);
+	const immediate = dir === -1 ? leftNeighbors.at(-1) : rightNeighbors[0];
+	if (immediate) {
+		const sib = immediate.place;
+		const othersWithoutSib = others.filter((o) => o.index !== immediate.index);
+		if (dir === -1) {
+			const gap = Math.max(0, round3(curPlace.left - (sib.left + sib.width)));
+			const nextLeft = sib.left;
+			const swapLeft = round3(nextLeft + curPlace.width + gap);
+			if (
+				nextLeft >= 0 &&
+				swapLeft + sib.width <= 100 + 1e-6 &&
+				!overlapsPlaced({ ...curPlace, left: nextLeft }, othersWithoutSib) &&
+				!overlapsPlaced({ ...sib, left: swapLeft }, othersWithoutSib)
+			) {
+				return { nextLeft, swapIndex: immediate.index, swapLeft };
+			}
+		} else {
+			const gap = Math.max(0, round3(sib.left - (curPlace.left + curPlace.width)));
+			const swapLeft = curPlace.left;
+			const nextLeft = round3(swapLeft + sib.width + gap);
+			if (
+				swapLeft >= 0 &&
+				nextLeft + curPlace.width <= 100 + 1e-6 &&
+				!overlapsPlaced({ ...curPlace, left: nextLeft }, othersWithoutSib) &&
+				!overlapsPlaced({ ...sib, left: swapLeft }, othersWithoutSib)
+			) {
+				return { nextLeft, swapIndex: immediate.index, swapLeft };
+			}
+		}
+	}
+
+	// 2. Otherwise move into nearest legal open horizontal slot along the row
+	const maxLeft = round3(100 - curPlace.width);
+	const stops = Array.from(
+		new Set([0, 16.667, 25, 33.333, 50, 66.667, maxLeft].map(round3).filter((x) => x >= 0 && x <= maxLeft + 1e-6)),
+	).sort((a, b) => a - b);
+
+	const ordered =
+		dir === -1 ? stops.filter((x) => x < curPlace.left - 0.5).reverse() : stops.filter((x) => x > curPlace.left + 0.5);
+
+	for (const candLeft of ordered) {
+		if (!overlapsPlaced({ ...curPlace, left: candLeft }, others)) {
+			return { nextLeft: candLeft };
+		}
+	}
+	return null;
+}
+
+export function canNudgeTraitSetColumn(
+	character: Character | null | undefined,
+	setIndex: number,
+	dir: -1 | 1,
+): boolean {
+	if (!character) return false;
+	return computeNudgeResult(character, setIndex, dir) !== null;
+}
+
+/**
+ * Nudges a placed trait set horizontally along its grid row (or swaps with an adjacent sibling).
+ */
+export function nudgeTraitSetColumn(character: Character, setIndex: number, dir: -1 | 1): Character {
+	const res = computeNudgeResult(character, setIndex, dir);
+	if (!res) return structuredClone(character);
+	const nextChar = structuredClone(character);
+	const ts = nextChar.traitSets?.[setIndex];
+	const curPlace = ts ? placeOf(ts) : null;
+	if (!ts || !curPlace) return nextChar;
+
+	ensureView(ts).place = {
+		left: formatPct(res.nextLeft),
+		top: curPlace.top,
+		width: formatPct(curPlace.width),
+		height: curPlace.height,
+	};
+
+	if (res.swapIndex !== undefined && res.swapLeft !== undefined) {
+		const sibTs = nextChar.traitSets?.[res.swapIndex];
+		const sibPlace = sibTs ? placeOf(sibTs) : null;
+		if (sibTs && sibPlace) {
+			ensureView(sibTs).place = {
+				left: formatPct(res.swapLeft),
+				top: sibPlace.top,
+				width: formatPct(sibPlace.width),
+				height: sibPlace.height,
+			};
+		}
+	}
+	return nextChar;
 }
 
 // ---------- trait parts ----------

@@ -54,6 +54,7 @@ export interface PortableWorkspaceSettings {
 	rosterGroupBy?: 'none' | 'game' | 'tag';
 	playPillars?: boolean;
 	combineSeparate?: boolean;
+	sheetZoom?: number;
 	communityFeeds?: CommunityCatalogFeedRecord[];
 }
 

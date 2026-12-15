@@ -158,7 +158,7 @@ export default defineConfig(({ mode, command }) => ({
 							norm,
 						) ||
 						/\/src\/components\/ui\/(?:badge|button|input|label|separator)\.tsx$/.test(norm) ||
-						/\/src\/components\/(?:ModalDialog|VisibilityEye|InlineRatingBar|PresetGalleryCard|PortraitRing|TraitRowTitle|TraitRowRating|TraitRowPart|TraitSetFrame|TraitSetBlock|TraitSetName|TraitSetPips|TraitSetList|TraitSetImage|TraitSetDieRows|TraitSetDiceCount|TraitSetSubtraitColumns|TraitSetCuriosity)\.tsx$/.test(
+						/\/src\/components\/(?:ModalDialog|VisibilityEye|InlineRatingBar|PortraitRing|TraitRowTitle|TraitRowRating|TraitRowPart|TraitSetFrame|TraitSetBlock|TraitSetName|TraitSetPips|TraitSetList|TraitSetImage|TraitSetDieRows|TraitSetDiceCount|TraitSetSubtraitColumns|TraitSetCuriosity)\.tsx$/.test(
 							norm,
 						)
 					) {

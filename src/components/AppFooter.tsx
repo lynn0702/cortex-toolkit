@@ -9,6 +9,8 @@ export interface AppFooterProps {
 	showPlotPoints?: boolean;
 	plotPoints?: number;
 	plotPointsLabel?: string;
+	sheetZoom?: number;
+	onChangeSheetZoom?: (zoom: number) => void;
 	onNavigate?: (mode: string, submode: string | null) => void;
 	onAdjustPlotPoints?: (delta: number) => void;
 	onOpenStorageHub?: () => void;
@@ -16,12 +18,16 @@ export interface AppFooterProps {
 	vaultConnected?: boolean;
 }
 
+const FOOTER_ZOOM_STEPS = [0.8, 0.9, 1, 1.1] as const;
+
 export function AppFooter({
 	mode,
 	year: _year,
 	showPlotPoints,
 	plotPoints,
 	plotPointsLabel,
+	sheetZoom = 1,
+	onChangeSheetZoom,
 	onNavigate,
 	onAdjustPlotPoints,
 	onOpenStorageHub,
@@ -29,6 +35,12 @@ export function AppFooter({
 	vaultConnected,
 }: AppFooterProps) {
 	const currentPP = plotPoints ?? 0;
+	const zoomIdx = Math.max(
+		0,
+		FOOTER_ZOOM_STEPS.findIndex((lvl) => Math.abs(lvl - sheetZoom) < 0.01),
+	);
+	const canZoomOut = zoomIdx > 0;
+	const canZoomIn = zoomIdx < FOOTER_ZOOM_STEPS.length - 1;
 
 	return (
 		<footer
@@ -96,6 +108,50 @@ export function AppFooter({
 
 				<nav className="footer-nav" aria-label="App navigation">
 					<ul>
+						{onChangeSheetZoom && (
+							<li className="footer-zoom-item">
+								<div className="footer-zoom-control" role="group" aria-label="Sheet zoom">
+									<button
+										type="button"
+										className={cn('footer-zoom-btn', FOCUS_RING)}
+										disabled={!canZoomOut}
+										title="Zoom out"
+										aria-label="Zoom out"
+										onClick={(e) => {
+											e.stopPropagation();
+											if (canZoomOut) onChangeSheetZoom(FOOTER_ZOOM_STEPS[zoomIdx - 1]);
+										}}
+									>
+										<Minus className="size-3" aria-hidden="true" />
+									</button>
+									<button
+										type="button"
+										className={cn('footer-zoom-readout', FOCUS_RING)}
+										title="Reset zoom to 100%"
+										aria-label={`Sheet zoom ${Math.round(sheetZoom * 100)}%, reset to 100%`}
+										onClick={(e) => {
+											e.stopPropagation();
+											onChangeSheetZoom(1);
+										}}
+									>
+										{Math.round(sheetZoom * 100)}%
+									</button>
+									<button
+										type="button"
+										className={cn('footer-zoom-btn', FOCUS_RING)}
+										disabled={!canZoomIn}
+										title="Zoom in"
+										aria-label="Zoom in"
+										onClick={(e) => {
+											e.stopPropagation();
+											if (canZoomIn) onChangeSheetZoom(FOOTER_ZOOM_STEPS[zoomIdx + 1]);
+										}}
+									>
+										<Plus className="size-3" aria-hidden="true" />
+									</button>
+								</div>
+							</li>
+						)}
 						{onOpenStorageHub && (
 							<li>
 								<button

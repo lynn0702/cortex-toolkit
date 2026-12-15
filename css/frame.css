@@ -619,6 +619,61 @@
 	}
 }
 
+.footer-zoom-item {
+	display: none;
+
+	@media screen and (min-width: 48.0625rem) {
+		display: inline-flex;
+		align-items: center;
+	}
+}
+
+.footer-zoom-control {
+	display: inline-flex;
+	align-items: center;
+	border-radius: 999rem;
+	border: 1px solid var(--border-subtle);
+	background: var(--bg-surface-card);
+	overflow: hidden;
+}
+
+.footer-zoom-btn,
+.footer-zoom-readout {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	background: transparent;
+	color: var(--text-secondary);
+	font-family: var(--font-ui);
+	font-size: 0.75rem;
+	font-weight: 600;
+	cursor: pointer;
+	min-block-size: 1.75rem;
+
+	&:hover:not(:disabled) {
+		color: var(--text-main);
+		background: color-mix(in oklab, var(--text-main) 6%, transparent);
+	}
+
+	&:disabled {
+		opacity: 0.35;
+		cursor: not-allowed;
+	}
+}
+
+.footer-zoom-btn {
+	min-inline-size: 1.65rem;
+	padding: 0 0.25rem;
+}
+
+.footer-zoom-readout {
+	min-inline-size: 2.8rem;
+	padding: 0 0.35rem;
+	font-variant-numeric: tabular-nums;
+	border-inline: 1px solid var(--border-subtle);
+}
+
 .about {
 	margin-inline: auto;
 	max-width: 36rem;
@@ -703,6 +758,61 @@
 	@media (pointer: coarse) {
 		min-block-size: 2.75rem;
 	}
+}
+
+.footer-zoom-item {
+	display: none;
+
+	@media screen and (min-width: 48.0625rem) {
+		display: inline-flex;
+		align-items: center;
+	}
+}
+
+.footer-zoom-control {
+	display: inline-flex;
+	align-items: center;
+	border-radius: 999rem;
+	border: 1px solid var(--border-subtle);
+	background: var(--bg-surface-card);
+	overflow: hidden;
+}
+
+.footer-zoom-btn,
+.footer-zoom-readout {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	background: transparent;
+	color: var(--text-secondary);
+	font-family: var(--font-ui);
+	font-size: 0.75rem;
+	font-weight: 600;
+	cursor: pointer;
+	min-block-size: 1.75rem;
+
+	&:hover:not(:disabled) {
+		color: var(--text-main);
+		background: color-mix(in oklab, var(--text-main) 6%, transparent);
+	}
+
+	&:disabled {
+		opacity: 0.35;
+		cursor: not-allowed;
+	}
+}
+
+.footer-zoom-btn {
+	min-inline-size: 1.65rem;
+	padding: 0 0.25rem;
+}
+
+.footer-zoom-readout {
+	min-inline-size: 2.8rem;
+	padding: 0 0.35rem;
+	font-variant-numeric: tabular-nums;
+	border-inline: 1px solid var(--border-subtle);
 }
 
 .about-guide-grid {

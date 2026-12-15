@@ -3900,9 +3900,98 @@ dialog.trait-set-mini-dialog {
 	background: var(--bg-surface-elevated);
 	color: var(--text-secondary);
 	font-family: var(--font-ui);
-	font-size: 0.72rem;
+	font-size: 0.75rem;
 	font-weight: 700;
 	white-space: nowrap;
+}
+
+.style-kit-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.4rem;
+}
+
+.style-kit-btn {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	padding: 0.45rem 0.5rem;
+	min-block-size: 2.5rem;
+	border-radius: 0.5rem;
+	border: 1px solid color-mix(in oklab, currentColor 22%, transparent);
+	background: color-mix(in oklab, currentColor 7%, transparent);
+	color: inherit;
+	cursor: pointer;
+	text-align: left;
+
+	&:hover {
+		border-color: color-mix(in oklab, currentColor 42%, transparent);
+		background: color-mix(in oklab, currentColor 13%, transparent);
+	}
+
+	&.active {
+		border-color: var(--color-interactive);
+		background: color-mix(in oklab, var(--color-interactive) 16%, transparent);
+		box-shadow: 0 0 0 1px var(--color-interactive);
+	}
+}
+
+.style-kit-meta {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1;
+	gap: 0.05rem;
+}
+
+.style-kit-name {
+	font-size: 0.875rem;
+	font-weight: 700;
+	line-height: 1.2;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.style-kit-fonts {
+	font-size: 0.75rem;
+	color: var(--studio-text-muted);
+	line-height: 1.2;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.editor-disclosure {
+	border-top: 1px solid color-mix(in oklab, currentColor 12%, transparent);
+	padding-top: 0.65rem;
+	margin-top: 0.25rem;
+}
+
+.editor-disclosure::details-content {
+	interpolate-size: allow-keywords;
+	overflow: clip;
+	contain: layout;
+}
+
+.editor-disclosure:not([open])::details-content {
+	block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.editor-disclosure::details-content {
+		transition:
+			block-size 0.22s ease-in-out,
+			content-visibility 0.22s ease-in-out;
+		transition-behavior: allow-discrete;
+	}
+}
+
+@media (pointer: coarse) {
+	.style-kit-btn,
+	.editor-disclosure > .editor-group-title {
+		min-block-size: 2.75rem;
+	}
 }
 
 @media screen {

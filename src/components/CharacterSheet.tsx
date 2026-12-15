@@ -54,10 +54,11 @@ import { TraitSetBlock } from './TraitSetBlock.tsx';
 import { notifyLocalInlineOpen, subscribeLocalInlineOpen } from '@/hooks/useTraitSet.tsx';
 import { parseCssTextToStyle } from './TraitSetList.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
-import { PresetGalleryCard } from './PresetGalleryCard.tsx';
 import { cn } from '@/lib/utils';
+import { Plus, Trash2 } from 'lucide-react';
 
 const PrintToolbar = lazy(() => import('./PrintToolbar.tsx'));
+const PresetGalleryCard = lazy(() => import('./PresetGalleryCard.tsx'));
 
 export interface TraitSetMiniSlotProps {
 	initialSet?: TraitSet | null;
@@ -76,6 +77,7 @@ export interface CharacterSheetProps {
 	viewY?: number | null;
 	dicePool?: DicePool | { items?: DiceItem[] } | null;
 	isDesktopPillars?: boolean;
+	sheetZoom?: number;
 	sheetTemplates?: SheetTemplate[] | null;
 	traitSetMiniComponent?: ComponentType<TraitSetMiniSlotProps>;
 	onSelectElement?: (selector: EditingPath) => void;
@@ -122,6 +124,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		viewY = null,
 		dicePool = null,
 		isDesktopPillars,
+		sheetZoom = 1,
 		sheetTemplates = null,
 		traitSetMiniComponent: TraitSetMiniComp,
 		onSelectElement,
@@ -447,6 +450,30 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 		return maxPage;
 	}, [character]);
 
+	const [activePage, setActivePage] = useState(1);
+	const pageTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+	useEffect(() => {
+		setActivePage(1);
+	}, [character?.id]);
+
+	useEffect(() => {
+		setActivePage((prev) => {
+			if (prev > pageCount) return pageCount;
+			if (prev < 1) return 1;
+			return prev;
+		});
+	}, [pageCount]);
+
+	useEffect(() => {
+		if (!editing || editing[0] !== 'traitSet') return;
+		const idx = Number(editing[1]);
+		const ts = characterRef.current?.traitSets?.[idx];
+		if (!ts) return;
+		const tsPage = Math.max(1, Math.min(pageCount, Number(getView(ts)?.page) || 1));
+		setActivePage(tsPage);
+	}, [editing, pageCount]);
+
 	const isPrintSubmode = submode === 'print';
 	const effectivePrintBW = isPrintSubmode && printBW;
 	const effectivePrintBlank = isPrintSubmode && printBlank;
@@ -459,17 +486,83 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 	})();
 	const isLandscape = pageOrientation === 'landscape';
 
+	const showPageTabs = !isPillarPlay && (submode === 'edit' || (submode === 'play' && pageCount > 1));
+
 	const printPages = useMemo(() => {
 		if (isPillarPlay) return [1];
-		if (submode === 'print' && printPageView !== 'all') {
-			return [Number(printPageView)];
+		if (submode === 'print') {
+			if (printPageView !== 'all') {
+				return [Number(printPageView)];
+			}
+			const pages: number[] = [];
+			for (let i = 1; i <= pageCount; i++) {
+				pages.push(i);
+			}
+			return pages;
+		}
+		if (showPageTabs) {
+			return [Math.max(1, Math.min(pageCount, activePage))];
 		}
 		const pages: number[] = [];
 		for (let i = 1; i <= pageCount; i++) {
 			pages.push(i);
 		}
 		return pages;
-	}, [isPillarPlay, submode, printPageView, pageCount]);
+	}, [isPillarPlay, submode, printPageView, pageCount, showPageTabs, activePage]);
+
+	const pageNumbers = useMemo(() => {
+		const nums: number[] = [];
+		for (let i = 1; i <= pageCount; i++) {
+			nums.push(i);
+		}
+		return nums;
+	}, [pageCount]);
+
+	const handleAddPage = useCallback(() => {
+		const cur = characterRef.current;
+		if (!cur || pageCount >= 3) return;
+		const nextCount = pageCount + 1;
+		const nextChar = structuredClone(cur);
+		ensureView(nextChar).pageCount = nextCount;
+		updateCharacter(nextChar);
+		setActivePage(nextCount);
+	}, [pageCount, updateCharacter]);
+
+	const handleRemoveActivePage = useCallback(() => {
+		const cur = characterRef.current;
+		if (!cur || pageCount <= 1 || activePage <= 1) return;
+		const nextChar = structuredClone(cur);
+		const nextCount = pageCount - 1;
+		for (const ts of nextChar.traitSets || []) {
+			if (!ts) continue;
+			const p = Number(getView(ts)?.page) || 1;
+			if (p === activePage) {
+				ensureView(ts).page = activePage - 1;
+			} else if (p > activePage) {
+				ensureView(ts).page = p - 1;
+			}
+		}
+		ensureView(nextChar).pageCount = nextCount;
+		updateCharacter(nextChar);
+		setActivePage(activePage - 1);
+	}, [activePage, pageCount, updateCharacter]);
+
+	const handlePageTabKeyDown = useCallback(
+		(event: ReactKeyboardEvent<HTMLButtonElement>, idx: number) => {
+			let nextIdx = -1;
+			if (event.key === 'ArrowRight') nextIdx = (idx + 1) % pageCount;
+			else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + pageCount) % pageCount;
+			else if (event.key === 'Home') nextIdx = 0;
+			else if (event.key === 'End') nextIdx = pageCount - 1;
+			if (nextIdx >= 0) {
+				event.preventDefault();
+				event.stopPropagation();
+				setActivePage(nextIdx + 1);
+				pageTabRefs.current[nextIdx]?.focus();
+			}
+		},
+		[pageCount],
+	);
 
 	const hasAnyWatermark = (() => {
 		const wm = getView(character)?.watermark;
@@ -1421,30 +1514,32 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 										<i className="fas fa-th-large" aria-hidden="true" /> Set Builder
 									</button>
 								</div>
-								<div className="preset-gallery-grid">
-									{PLAY_BUILT_IN_PRESETS.map((preset) => (
-										<PresetGalleryCard
-											key={`play-builtin-${preset.id}`}
-											preset={preset}
-											diceConfig={getView(character)?.diceConfig}
-											onAdd={() => addPresetSet(preset)}
-										/>
-									))}
-									{playCustomPresets.map((preset) => (
-										<PresetGalleryCard
-											key={`play-custom-${preset.id}`}
-											preset={preset}
-											diceConfig={getView(character)?.diceConfig}
-											editable
-											editLabel="Edit saved preset"
-											deletable
-											deleteLabel="Delete saved preset"
-											onAdd={() => addPresetSet(preset)}
-											onEdit={() => editCustomPreset(preset, 'play')}
-											onDelete={() => removeCustomPreset(preset.id)}
-										/>
-									))}
-								</div>
+								<Suspense fallback={null}>
+									<div className="preset-gallery-grid">
+										{PLAY_BUILT_IN_PRESETS.map((preset) => (
+											<PresetGalleryCard
+												key={`play-builtin-${preset.id}`}
+												preset={preset}
+												diceConfig={getView(character)?.diceConfig}
+												onAdd={() => addPresetSet(preset)}
+											/>
+										))}
+										{playCustomPresets.map((preset) => (
+											<PresetGalleryCard
+												key={`play-custom-${preset.id}`}
+												preset={preset}
+												diceConfig={getView(character)?.diceConfig}
+												editable
+												editLabel="Edit saved preset"
+												deletable
+												deleteLabel="Delete saved preset"
+												onAdd={() => addPresetSet(preset)}
+												onEdit={() => editCustomPreset(preset, 'play')}
+												onDelete={() => removeCustomPreset(preset.id)}
+											/>
+										))}
+									</div>
+								</Suspense>
 							</div>
 						</ModalDialog>
 						{showPlayMini && TraitSetMiniComp && (
@@ -1494,30 +1589,32 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 					</button>
 				</div>
 			</div>
-			<div className="preset-gallery-grid">
-				{INLINE_BUILT_IN_PRESETS.map((preset) => (
-					<PresetGalleryCard
-						key={`builtin-${preset.id}`}
-						preset={preset}
-						diceConfig={getView(character)?.diceConfig}
-						onAdd={() => addPresetSet(preset, targetPage)}
-					/>
-				))}
-				{inlineCustomPresets.map((preset) => (
-					<PresetGalleryCard
-						key={`custom-${preset.id}`}
-						preset={preset}
-						diceConfig={getView(character)?.diceConfig}
-						editable
-						editLabel="Edit saved preset"
-						deletable
-						deleteLabel="Delete saved preset"
-						onAdd={() => addPresetSet(preset, targetPage)}
-						onEdit={() => editCustomPreset(preset, 'edit')}
-						onDelete={() => removeCustomPreset(preset.id)}
-					/>
-				))}
-			</div>
+			<Suspense fallback={null}>
+				<div className="preset-gallery-grid">
+					{INLINE_BUILT_IN_PRESETS.map((preset) => (
+						<PresetGalleryCard
+							key={`builtin-${preset.id}`}
+							preset={preset}
+							diceConfig={getView(character)?.diceConfig}
+							onAdd={() => addPresetSet(preset, targetPage)}
+						/>
+					))}
+					{inlineCustomPresets.map((preset) => (
+						<PresetGalleryCard
+							key={`custom-${preset.id}`}
+							preset={preset}
+							diceConfig={getView(character)?.diceConfig}
+							editable
+							editLabel="Edit saved preset"
+							deletable
+							deleteLabel="Delete saved preset"
+							onAdd={() => addPresetSet(preset, targetPage)}
+							onEdit={() => editCustomPreset(preset, 'edit')}
+							onDelete={() => removeCustomPreset(preset.id)}
+						/>
+					))}
+				</div>
+			</Suspense>
 		</div>
 	);
 
@@ -1536,6 +1633,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 						hasAnyWatermark && 'has-watermark',
 						isPillarPlay && 'pillar-deck-view',
 					)}
+					data-sheet-zoom={!isPrintSubmode && !isPillarPlay && sheetZoom !== 1 ? String(sheetZoom) : undefined}
 					style={characterSheetStyle}
 				>
 					{submode === 'print' && (
@@ -1555,10 +1653,77 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 						</Suspense>
 					)}
 
+					{showPageTabs && (
+						<div className="sheet-page-bar font-ui" onClick={(e) => e.stopPropagation()}>
+							<div className="sheet-page-tablist" role="tablist" aria-label="Sheet pages">
+								{pageNumbers.map((p, idx) => {
+									const isCurrent = activePage === p;
+									return (
+										<button
+											key={`sheet-page-tab-${p}`}
+											ref={(el) => {
+												pageTabRefs.current[idx] = el;
+											}}
+											id={`sheet-page-tab-${p}`}
+											type="button"
+											role="tab"
+											aria-selected={isCurrent}
+											tabIndex={isCurrent ? 0 : -1}
+											className="sheet-page-tab"
+											onClick={(e) => {
+												e.stopPropagation();
+												setActivePage(p);
+											}}
+											onKeyDown={(e) => handlePageTabKeyDown(e, idx)}
+										>
+											Page {p}
+										</button>
+									);
+								})}
+							</div>
+							{submode === 'edit' && (
+								<div className="sheet-page-actions">
+									{pageCount < 3 && (
+										<button
+											type="button"
+											className="sheet-page-action-btn"
+											title="Add page"
+											aria-label="Add page"
+											onClick={(e) => {
+												e.stopPropagation();
+												handleAddPage();
+											}}
+										>
+											<Plus className="size-3.5" aria-hidden="true" />
+											<span>Page</span>
+										</button>
+									)}
+									{pageCount > 1 && activePage > 1 && (
+										<button
+											type="button"
+											className="sheet-page-action-btn sheet-page-remove-btn"
+											title={`Remove Page ${activePage}`}
+											aria-label={`Remove Page ${activePage}`}
+											onClick={(e) => {
+												e.stopPropagation();
+												handleRemoveActivePage();
+											}}
+										>
+											<Trash2 className="size-3.5" aria-hidden="true" />
+										</button>
+									)}
+								</div>
+							)}
+						</div>
+					)}
+
 					<div className={cn('pages', `orientation-${pageOrientation}`)}>
 						{printPages.map((pageIndex) => (
 							<div
 								key={`page-${pageIndex}`}
+								id={showPageTabs ? `sheet-page-panel-${pageIndex}` : undefined}
+								role={showPageTabs ? 'tabpanel' : undefined}
+								aria-labelledby={showPageTabs ? `sheet-page-tab-${pageIndex}` : undefined}
 								className={cn(
 									'page',
 									`page-${pageIndex}`,
@@ -1756,6 +1921,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 																editing={editing}
 																viewY={viewY}
 																printBlank={effectivePrintBlank}
+																isPillarPlay={true}
 																onSelectElement={selectElement}
 																onUpdateCharacter={updateCharacter}
 																onRemoveTrait={removeTrait}
@@ -1849,6 +2015,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 																		editing={editing}
 																		viewY={viewY}
 																		printBlank={effectivePrintBlank}
+																		isPillarPlay={false}
 																		style={parseCssTextToStyle(section.cells[setIdx]?.style)}
 																		className={getView(tsItem)?.flex === false ? 'trait-set-content' : undefined}
 																		onSelectElement={selectElement}

@@ -52,8 +52,6 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { AppHeader } from '@/components/AppHeader.tsx';
 import { AppFooter } from '@/components/AppFooter.tsx';
-import { SessionNav } from '@/components/SessionNav.tsx';
-import { CuriosityWebBar } from '@/components/CuriosityWebBar.tsx';
 import { ModalDialog } from '@/components/ModalDialog.tsx';
 import { CharacterSheet, type CharacterSheetHandle, type TraitSetMiniSlotProps } from '@/components/CharacterSheet.tsx';
 import type { RollerOutcomeSnapshot } from '@/components/DiceRoller.tsx';
@@ -73,6 +71,8 @@ const TraitSetEditor = lazy(() => import('@/components/TraitSetEditor.tsx'));
 const TraitEditor = lazy(() => import('@/components/TraitEditor.tsx'));
 const TraitSetMini = lazy(() => import('@/components/TraitSetMini.tsx'));
 const JsonEditor = lazy(() => import('@/components/JsonEditor.tsx'));
+const SessionNav = lazy(() => import('@/components/SessionNav.tsx'));
+const CuriosityWebBar = lazy(() => import('@/components/CuriosityWebBar.tsx'));
 
 function LazyTraitSetMiniSlot(props: TraitSetMiniSlotProps) {
 	return (
@@ -608,6 +608,10 @@ export function App() {
 	}, [isDarkMode]);
 
 	const isDesktopPillars = Boolean(prefs.global?.playPillars);
+	const sheetZoom = (() => {
+		const raw = prefs.global?.sheetZoom;
+		return typeof raw === 'number' && (raw === 0.8 || raw === 0.9 || raw === 1 || raw === 1.1) ? raw : 1;
+	})();
 	const portableRosterGroupBy =
 		prefs.global?.rosterGroupBy === 'game' || prefs.global?.rosterGroupBy === 'tag'
 			? prefs.global.rosterGroupBy
@@ -652,6 +656,26 @@ export function App() {
 	const toggleDesktopPillars = useCallback(() => {
 		updateGlobalPrefs({ playPillars: !Boolean(prefsRef.current?.global?.playPillars) });
 	}, [updateGlobalPrefs]);
+
+	const setSheetZoom = useCallback(
+		(nextZoom: number) => {
+			const clamped = nextZoom === 0.8 || nextZoom === 0.9 || nextZoom === 1 || nextZoom === 1.1 ? nextZoom : 1;
+			const cur = prefsRef.current || { version: 1, global: {}, characters: {} };
+			const nextGlobal: Record<string, unknown> = { ...(cur.global || {}) };
+			if (clamped === 1) {
+				delete nextGlobal.sheetZoom;
+			} else {
+				nextGlobal.sheetZoom = clamped;
+			}
+			const nextPrefs: PreferencesRecord = {
+				...cur,
+				global: nextGlobal,
+			};
+			setPrefsSync(nextPrefs);
+			void persistRef.current({ prefsOverride: nextPrefs });
+		},
+		[setPrefsSync],
+	);
 
 	const setSplitCharacterRef = useCallback((id: string, el: CharacterSheetHandle | null) => {
 		if (el) {
@@ -1799,6 +1823,7 @@ export function App() {
 				delete nextGlobal.rosterGroupBy;
 				delete nextGlobal.playPillars;
 				delete nextGlobal.combineSeparate;
+				delete nextGlobal.sheetZoom;
 				delete nextGlobal.communityFeeds;
 				prefsOverride = {
 					...cur,
@@ -1828,19 +1853,15 @@ export function App() {
 			setIsVaultSyncing(true);
 			if (!opts?.silent) setVaultSyncMessage(null);
 			try {
-				const [{ readByosConfig, writeByosConfig }, { syncWithVault }, { extractPortableSettings }] = await Promise.all(
-					[import('@engine/byos-providers.ts'), import('@engine/byos-sync.ts'), import('@engine/portable-settings.ts')],
-				);
-				const res = await syncWithVault({
+				const { runVaultSyncAction } = await import('@engine/byos-actions.ts');
+				const res = await runVaultSyncAction({
 					provider,
 					providerKey,
 					localCharacters: charactersRef.current,
 					localPresets: customSetPresetsRef.current,
-					localSettings: extractPortableSettings(prefsRef.current),
+					prefs: prefsRef.current,
 				});
 				applyVaultStateUpdate(res.nextCharacters, res.nextPresets, res.settingsChanged ? res.nextSettings : undefined);
-				const curCfg = readByosConfig();
-				writeByosConfig({ ...curCfg, lastSyncedAt: new Date().toISOString() });
 				refreshByosSummary();
 				setVaultConflicts(res.conflicts);
 
@@ -1871,52 +1892,19 @@ export function App() {
 		[applyVaultStateUpdate, refreshByosSummary, showToast],
 	);
 
-	const resolveActiveVaultProvider = useCallback(async () => {
-		const {
-			FileSystemVaultProvider,
-			GitHubRepoVaultProvider,
-			GoogleDriveVaultProvider,
-			getDriveToken,
-			getGitHubToken,
-			readByosConfig,
-		} = await import('@engine/byos-providers.ts');
-		const cfg = readByosConfig();
-		if (cfg.activeProvider === 'googledrive') {
-			if (!getDriveToken()) throw new Error('Google Drive session expired. Reconnect in Data & Storage.');
-			return { provider: new GoogleDriveVaultProvider(), providerKey: 'googledrive' };
-		}
-		if (cfg.activeProvider === 'filesystem') {
-			const provider = new FileSystemVaultProvider();
-			const ok = await provider.ensurePermission(false);
-			if (!ok) throw new Error('Local folder access needs permission. Click Reconnect Folder in Data & Storage.');
-			return { provider, providerKey: 'filesystem' };
-		}
-		if (cfg.activeProvider === 'github') {
-			if (!getGitHubToken() || !cfg.github.owner || !cfg.github.repo) {
-				throw new Error('GitHub repo configuration is incomplete.');
-			}
-			return {
-				provider: new GitHubRepoVaultProvider(cfg.github),
-				providerKey: `github:${cfg.github.owner}/${cfg.github.repo}:${cfg.github.branch}:${cfg.github.folder}`,
-			};
-		}
-		throw new Error('No vault provider connected.');
-	}, []);
-
 	const runVaultSyncNow = useCallback(
 		async (opts?: { silent?: boolean }) => {
+			const { resolveActiveVaultProvider } = await import('@engine/byos-actions.ts');
 			const resolved = await resolveActiveVaultProvider();
 			await runVaultSyncWithProvider(resolved.provider, resolved.providerKey, opts);
 		},
-		[resolveActiveVaultProvider, runVaultSyncWithProvider],
+		[runVaultSyncWithProvider],
 	);
 
 	const connectDriveAndSync = useCallback(
 		async (customClientId?: string) => {
-			const { GoogleDriveVaultProvider, readByosConfig, writeByosConfig } = await import('@engine/byos-providers.ts');
-			const provider = new GoogleDriveVaultProvider();
-			await provider.connect(customClientId);
-			writeByosConfig({ ...readByosConfig(), activeProvider: 'googledrive' });
+			const { connectDriveVault } = await import('@engine/byos-actions.ts');
+			const provider = await connectDriveVault(customClientId);
 			refreshByosSummary();
 			await runVaultSyncWithProvider(provider, 'googledrive');
 		},
@@ -1925,15 +1913,8 @@ export function App() {
 
 	const connectFolderAndSync = useCallback(
 		async (reconnectOnly = false) => {
-			const { FileSystemVaultProvider, readByosConfig, writeByosConfig } = await import('@engine/byos-providers.ts');
-			const provider = new FileSystemVaultProvider();
-			if (reconnectOnly) {
-				const ok = await provider.ensurePermission(true);
-				if (!ok) throw new Error('Folder permission was not granted.');
-			} else {
-				await provider.promptForDirectory();
-			}
-			writeByosConfig({ ...readByosConfig(), activeProvider: 'filesystem' });
+			const { connectFolderVault } = await import('@engine/byos-actions.ts');
+			const provider = await connectFolderVault(reconnectOnly);
 			refreshByosSummary();
 			await runVaultSyncWithProvider(provider, 'filesystem');
 		},
@@ -1942,20 +1923,17 @@ export function App() {
 
 	const connectGitHubAndSync = useCallback(
 		async (ghConfig: GitHubRepoConfig, token: string) => {
-			const { GitHubRepoVaultProvider, readByosConfig, writeByosConfig } = await import('@engine/byos-providers.ts');
-			const provider = new GitHubRepoVaultProvider(ghConfig, token);
-			await provider.verifyRepoAccess();
-			writeByosConfig({ ...readByosConfig(), activeProvider: 'github', github: ghConfig });
+			const { connectGitHubVault } = await import('@engine/byos-actions.ts');
+			const { provider, providerKey } = await connectGitHubVault(ghConfig, token);
 			refreshByosSummary();
-			const key = `github:${ghConfig.owner}/${ghConfig.repo}:${ghConfig.branch}:${ghConfig.folder}`;
-			await runVaultSyncWithProvider(provider, key);
+			await runVaultSyncWithProvider(provider, providerKey);
 		},
 		[refreshByosSummary, runVaultSyncWithProvider],
 	);
 
 	const disconnectVault = useCallback(async () => {
-		const { readByosConfig, writeByosConfig } = await import('@engine/byos-providers.ts');
-		writeByosConfig({ ...readByosConfig(), activeProvider: null, autoSync: false });
+		const { disconnectVaultConfig } = await import('@engine/byos-actions.ts');
+		disconnectVaultConfig();
 		setVaultConflicts([]);
 		setVaultSyncMessage(null);
 		refreshByosSummary();
@@ -1964,26 +1942,19 @@ export function App() {
 
 	const resolveVaultConflictAction = useCallback(
 		async (conflict: VaultConflict, resolution: 'local' | 'remote' | 'both') => {
-			const resolved = await resolveActiveVaultProvider();
-			const { resolveVaultConflict } = await import('@engine/byos-sync.ts');
-			const res = await resolveVaultConflict({
-				conflict,
-				resolution,
-				provider: resolved.provider,
-				providerKey: resolved.providerKey,
-				localCharacters: charactersRef.current,
-			});
+			const { resolveConflictAction } = await import('@engine/byos-actions.ts');
+			const res = await resolveConflictAction(conflict, resolution, charactersRef.current);
 			applyVaultStateUpdate(res.nextCharacters);
 			setVaultConflicts((prev) => prev.filter((item) => item.id !== conflict.id));
 			showToast(`Resolved conflict for ${conflict.title}`);
 		},
-		[applyVaultStateUpdate, resolveActiveVaultProvider, showToast],
+		[applyVaultStateUpdate, showToast],
 	);
 
 	const handleExportAllWithBackup = useCallback(async () => {
 		await exportAllCharacters();
-		const { recordLastBackup } = await import('@engine/byos-providers.ts');
-		recordLastBackup();
+		const { recordLastBackupAction } = await import('@engine/byos-actions.ts');
+		recordLastBackupAction();
 		refreshByosSummary();
 	}, [exportAllCharacters, refreshByosSummary]);
 
@@ -1993,33 +1964,13 @@ export function App() {
 			return;
 		}
 		await ensureLibraryTemplates();
-		const out = (charactersRef.current || []).map((c) => {
-			const entry = sheetTemplateForExport(c);
-			const o = characterCurioFunctions.stripCharacterForExport(c, entry);
-			const filePrefs = characterCurioFunctions.prefsForExport(
-				prefsRef.current && prefsRef.current.characters ? prefsRef.current.characters[c.id] : null,
-				c,
-			);
-			if (filePrefs) o.prefs = filePrefs;
-			return characterCurioFunctions.orderCharacterKeys(o);
+		const { shareBackupBundleFile } = await import('@engine/byos-actions.ts');
+		await shareBackupBundleFile({
+			characters: charactersRef.current || [],
+			customSetPresets: customSetPresetsRef.current,
+			prefs: prefsRef.current,
+			sheetTemplateForExport,
 		});
-		const exportedPresets = characterCurioStorage.normalizePresets(customSetPresetsRef.current);
-		const { extractPortableSettings } = await import('@engine/portable-settings.ts');
-		const exportedSettings = extractPortableSettings(prefsRef.current);
-		const bundle = {
-			version: '0.2',
-			type: 'bundle',
-			dateExported: new Date().toISOString(),
-			count: out.length,
-			characters: out,
-			presets: cloneDeep(exportedPresets),
-			settings: exportedSettings,
-		};
-		const filename = `Character_Curio_${new Date().toISOString().slice(0, 10)}.bundle.curio.json`;
-		const file = new File([JSON.stringify(bundle, null, 2)], filename, { type: 'application/json' });
-		await navigator.share({ files: [file], title: 'Character Curio Backup' });
-		const { recordLastBackup } = await import('@engine/byos-providers.ts');
-		recordLastBackup();
 		refreshByosSummary();
 	}, [ensureLibraryTemplates, handleExportAllWithBackup, refreshByosSummary, sheetTemplateForExport]);
 
@@ -2029,43 +1980,36 @@ export function App() {
 			for (const file of list) {
 				const reader = new FileReader();
 				reader.onload = () => {
-					try {
-						const data = JSON.parse(String(reader.result || '')) as Record<string, unknown>;
-						if (data && !Array.isArray(data) && data.format === 'character-curio-set' && data.traitSet) {
-							importSetPresets([data as unknown as SetPresetEntry]);
-							return;
-						}
-						if (data && !Array.isArray(data) && Array.isArray(data.presets) && data.presets.length > 0) {
-							importSetPresets(data.presets as SetPresetEntry[]);
-						}
-						if (data && !Array.isArray(data) && data.settings && typeof data.settings === 'object') {
-							void importPortableSettings(data.settings);
-						}
-						const candidates: unknown[] = Array.isArray(data)
-							? data
-							: data && Array.isArray(data.characters)
-								? data.characters
-								: [data];
-						let importedCount = 0;
-						for (const candidate of candidates) {
-							if (!characterCurioFunctions.isValidCurrentCharacter(candidate)) continue;
-							if (characterCurioFunctions.isSheetTemplateFile(candidate)) {
-								importSheetTemplate(candidate as unknown as SheetTemplate);
-								importedCount++;
-							} else {
-								const clean = characterCurioFunctions.sanitizeImportedCharacter(candidate);
-								if (clean) {
-									importCharacter(clean as ImportedCharacterRecord);
-									importedCount++;
-								}
+					void (async () => {
+						try {
+							const { parseBackupFileText } = await import('@engine/byos-actions.ts');
+							const parsed = parseBackupFileText(String(reader.result || ''));
+							if (parsed.singlePreset) {
+								importSetPresets([parsed.singlePreset]);
+								return;
 							}
+							if (parsed.presets.length > 0) {
+								importSetPresets(parsed.presets);
+							}
+							if (parsed.settings) {
+								void importPortableSettings(parsed.settings);
+							}
+							let importedCount = 0;
+							for (const tpl of parsed.templates) {
+								importSheetTemplate(tpl);
+								importedCount++;
+							}
+							for (const ch of parsed.characters) {
+								importCharacter(ch as ImportedCharacterRecord);
+								importedCount++;
+							}
+							if (importedCount > 0) {
+								showToast(`Imported from ${file.name}`);
+							}
+						} catch {
+							showToast(`Could not import ${file.name}`, { tone: 'error' });
 						}
-						if (importedCount > 0) {
-							showToast(`Imported from ${file.name}`);
-						}
-					} catch {
-						showToast(`Could not import ${file.name}`, { tone: 'error' });
-					}
+					})();
 				};
 				reader.readAsText(file);
 			}
@@ -2906,7 +2850,7 @@ export function App() {
 		mouseDownInsideEditorRef.current = Boolean(
 			event?.target instanceof Element &&
 			event.target.closest(
-				'.header, .editor, .modal, .studio-panel, .sheet-bar-btn, .mobile-sheet-popover, .mobile-roller-pill-bar, .curiosity-web-bar',
+				'.header, .editor, .modal, .studio-panel, .sheet-bar-btn, .mobile-sheet-popover, .mobile-roller-pill-bar, .curiosity-web-bar, .quick-style-popover',
 			),
 		);
 	}, []);
@@ -2930,7 +2874,7 @@ export function App() {
 			if (
 				event?.target instanceof Element &&
 				event.target.closest(
-					'.header, .editor, .modal, .studio-panel, .sheet-bar-btn, .mobile-sheet-popover, .mobile-roller-pill-bar, .curiosity-web-bar',
+					'.header, .editor, .modal, .studio-panel, .sheet-bar-btn, .mobile-sheet-popover, .mobile-roller-pill-bar, .curiosity-web-bar, .quick-style-popover',
 				)
 			) {
 				return;
@@ -3607,33 +3551,35 @@ export function App() {
 					)}
 
 					<div className="sheet-column">
-						{mode === 'character' && submode !== 'print' && (
-							<SessionNav
-								openCharacters={openCharacters}
-								characterID={characterID}
-								submode={submode}
-								playViewMode={playViewMode}
-								isStudioPanelOpen={isStudioPanelOpen}
-								studioPanelTab={studioPanelTab}
-								rollerCount={totalStagedDiceCount}
-								isDesktopPillars={isDesktopPillars}
-								onFocus={focusCharacter}
-								onClose={closeOpenCharacter}
-								onAdd={() => setIsAddCharacterModalOpen(true)}
-								onSetPlayView={setPlayViewMode}
-								onToggleStudio={handleToggleStudio}
-								onSaveSession={() => {
-									void saveLocalData();
-								}}
-								onTogglePillars={toggleDesktopPillars}
-								onAddPlayCard={openActivePlayPresetPicker}
-								onExportPack={() => {
-									void handleExportOpenPack();
-								}}
-								onSharePack={() => {
-									void handleShareOpenPack();
-								}}
-							/>
+						{mode === 'character' && submode !== 'print' && openCharacters.length > 1 && (
+							<Suspense fallback={null}>
+								<SessionNav
+									openCharacters={openCharacters}
+									characterID={characterID}
+									submode={submode}
+									playViewMode={playViewMode}
+									isStudioPanelOpen={isStudioPanelOpen}
+									studioPanelTab={studioPanelTab}
+									rollerCount={totalStagedDiceCount}
+									isDesktopPillars={isDesktopPillars}
+									onFocus={focusCharacter}
+									onClose={closeOpenCharacter}
+									onAdd={() => setIsAddCharacterModalOpen(true)}
+									onSetPlayView={setPlayViewMode}
+									onToggleStudio={handleToggleStudio}
+									onSaveSession={() => {
+										void saveLocalData();
+									}}
+									onTogglePillars={toggleDesktopPillars}
+									onAddPlayCard={openActivePlayPresetPicker}
+									onExportPack={() => {
+										void handleExportOpenPack();
+									}}
+									onSharePack={() => {
+										void handleShareOpenPack();
+									}}
+								/>
+							</Suspense>
 						)}
 
 						<main
@@ -3649,19 +3595,21 @@ export function App() {
 						>
 							{/* CURIOSITY GRAPH WEB BAR */}
 							{showCuriosityWebBar && (
-								<CuriosityWebBar
-									activeNode={character}
-									hostRoot={activeHostRoot}
-									trail={webTrailCrumbs}
-									incomingBacklinks={incomingBacklinks}
-									outgoingLinks={outgoingLinks}
-									pullableCuriosities={pullableCuriosities}
-									submode={submode}
-									onNavigate={exploreCuriosity}
-									onPopOut={popOutCuriosity}
-									onPullIn={pullInCuriosity}
-									onSpawnPeer={spawnCuriosity}
-								/>
+								<Suspense fallback={null}>
+									<CuriosityWebBar
+										activeNode={character}
+										hostRoot={activeHostRoot}
+										trail={webTrailCrumbs}
+										incomingBacklinks={incomingBacklinks}
+										outgoingLinks={outgoingLinks}
+										pullableCuriosities={pullableCuriosities}
+										submode={submode}
+										onNavigate={exploreCuriosity}
+										onPopOut={popOutCuriosity}
+										onPullIn={pullInCuriosity}
+										onSpawnPeer={spawnCuriosity}
+									/>
+								</Suspense>
 							)}
 
 							{/* THEME DEEP-LINK BANNER */}
@@ -4081,6 +4029,7 @@ export function App() {
 													viewY={viewY}
 													dicePool={dicePool}
 													isDesktopPillars={isDesktopPillars}
+													sheetZoom={sheetZoom}
 													sheetTemplates={sheetTemplates}
 													traitSetMiniComponent={LazyTraitSetMiniSlot}
 													onSelectElement={selectElement}
@@ -4106,6 +4055,7 @@ export function App() {
 									viewY={viewY}
 									dicePool={dicePool}
 									isDesktopPillars={isDesktopPillars}
+									sheetZoom={sheetZoom}
 									sheetTemplates={sheetTemplates}
 									traitSetMiniComponent={LazyTraitSetMiniSlot}
 									onSelectElement={selectElement}
@@ -4505,6 +4455,12 @@ export function App() {
 					showPlotPoints={!isMobileViewport && showPlayPlotPoints}
 					plotPoints={activePlayPlotPoints}
 					plotPointsLabel={activePlayPlotPointsLabel}
+					sheetZoom={sheetZoom}
+					onChangeSheetZoom={
+						mode === 'character' && submode !== 'print' && !isMobileViewport && !isDesktopPillars
+							? setSheetZoom
+							: undefined
+					}
 					onNavigate={setMode}
 					onAdjustPlotPoints={handleSettlePP}
 					onOpenStorageHub={() => openStorageHub('vault')}

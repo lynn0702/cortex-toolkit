@@ -1,5 +1,5 @@
 import { Check, EyeOff, Lightbulb, Save, Trash2, Undo2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ratingDice, resolvePpDelta, resolveRating, type Character, type SheetTemplate } from '@engine/model.ts';
 import { useCuriosityGraph } from '@/hooks/useCuriosityGraph.tsx';
 import type { EditingPath } from '@/hooks/useHistory.ts';
@@ -128,6 +128,29 @@ export function TraitSetEditor({
 	const [isCustomPillar, setIsCustomPillar] = useState(false);
 
 	const graph = useCuriosityGraph(character, onUpdateCharacter);
+
+	const hasCustomLabels = Boolean(
+		noun.trim() ||
+		plural.trim() ||
+		ringNoun.trim() ||
+		(trackLabel.trim() && trackLabel.trim() !== 'Track') ||
+		counterLabel.trim() ||
+		['left', 'right', 'center', 'rating', 'dice', 'col1', 'col2', 'col3', 'slot0', 'slot1'].some((k) =>
+			styleLabel(k).trim(),
+		),
+	);
+	const [labelsDetailsOpen, setLabelsDetailsOpen] = useState(() => hasCustomLabels);
+	useEffect(() => {
+		if (hasCustomLabels) setLabelsDetailsOpen(true);
+	}, [hasCustomLabels]);
+
+	const hasDetailsOrPrint = Boolean(
+		(reservedSlots !== '' && reservedSlots != null) || description.trim() || tags.length > 0,
+	);
+	const [detailsPrintOpen, setDetailsPrintOpen] = useState(() => hasDetailsOrPrint);
+	useEffect(() => {
+		if (hasDetailsOrPrint) setDetailsPrintOpen(true);
+	}, [hasDetailsOrPrint]);
 
 	const currentSetRef = String(character?.traitSets?.[traitSetID]?.ref || '');
 	function setCurrentSetRef(val: string) {
@@ -563,75 +586,88 @@ export function TraitSetEditor({
 									</div>
 								)}
 
-								{styleBody !== 'pips' && !isName && (
-									<div className="editor-field">
-										<div className="editor-row-between">
-											<label htmlFor={`trait-set-reserved-slots-${traitSetID}`} className="m-0">
-												Print Slots
-											</label>
-											<div className="num-stepper">
-												<button
-													type="button"
-													className="btn-step"
-													onClick={(e) => {
-														e.stopPropagation();
-														setReservedSlots(Math.max(0, (reservedSlots === '' ? 1 : reservedSlots) - 1));
-													}}
-													disabled={reservedSlots === '' || reservedSlots <= 0}
-													title="Fewer reserved slots"
-													aria-label="Fewer reserved slots"
-												>
-													-
-												</button>
-												<input
-													type="number"
-													id={`trait-set-reserved-slots-${traitSetID}`}
-													name="reservedSlots"
-													min="0"
-													max="25"
-													value={reservedSlots}
-													onChange={(e) => {
-														const v = e.target.value;
-														setReservedSlots(v === '' ? '' : Number(v));
-													}}
-													placeholder="Auto"
-													inputMode="numeric"
-													aria-label="Reserved slots for print"
-												/>
-												<button
-													type="button"
-													className="btn-step"
-													onClick={(e) => {
-														e.stopPropagation();
-														setReservedSlots((reservedSlots === '' ? 0 : reservedSlots) + 1);
-													}}
-													title="More reserved slots"
-													aria-label="More reserved slots"
-												>
-													+
-												</button>
+								<details
+									className="editor-group editor-disclosure"
+									open={detailsPrintOpen}
+									onToggle={(e) => setDetailsPrintOpen(e.currentTarget.open)}
+								>
+									<summary className={cn('editor-group-title', FOCUS_RING)}>Details &amp; Print</summary>
+
+									{styleBody !== 'pips' && !isName && (
+										<div className="editor-field">
+											<div className="editor-row-between">
+												<label htmlFor={`trait-set-reserved-slots-${traitSetID}`} className="m-0">
+													Print Slots
+												</label>
+												<div className="num-stepper">
+													<button
+														type="button"
+														className="btn-step"
+														onClick={(e) => {
+															e.stopPropagation();
+															setReservedSlots(Math.max(0, (reservedSlots === '' ? 1 : reservedSlots) - 1));
+														}}
+														disabled={reservedSlots === '' || reservedSlots <= 0}
+														title="Fewer reserved slots"
+														aria-label="Fewer reserved slots"
+													>
+														-
+													</button>
+													<input
+														type="number"
+														id={`trait-set-reserved-slots-${traitSetID}`}
+														name="reservedSlots"
+														min="0"
+														max="25"
+														value={reservedSlots}
+														onChange={(e) => {
+															const v = e.target.value;
+															setReservedSlots(v === '' ? '' : Number(v));
+														}}
+														placeholder="Auto"
+														inputMode="numeric"
+														aria-label="Reserved slots for print"
+													/>
+													<button
+														type="button"
+														className="btn-step"
+														onClick={(e) => {
+															e.stopPropagation();
+															setReservedSlots((reservedSlots === '' ? 0 : reservedSlots) + 1);
+														}}
+														title="More reserved slots"
+														aria-label="More reserved slots"
+													>
+														+
+													</button>
+												</div>
 											</div>
 										</div>
-									</div>
-								)}
+									)}
 
-								<div className="editor-field">
-									<label htmlFor={`trait-set-desc-${traitSetID}`}>Description</label>
-									<Textarea
-										id={`trait-set-desc-${traitSetID}`}
-										name="traitSetDescription"
-										className={FOCUS_RING}
-										value={description}
-										onChange={(e) => setDescription(e.target.value)}
-										rows={2}
-									/>
-								</div>
-
-								{!isName && (
 									<div className="editor-field">
-										<TagEditor value={tags} onChange={setTags} inputId={`trait-set-tags-${traitSetID}`} label="Tags" />
+										<label htmlFor={`trait-set-desc-${traitSetID}`}>Description</label>
+										<Textarea
+											id={`trait-set-desc-${traitSetID}`}
+											name="traitSetDescription"
+											className={FOCUS_RING}
+											value={description}
+											onChange={(e) => setDescription(e.target.value)}
+											rows={2}
+										/>
 									</div>
-								)}
+
+									{!isName && (
+										<div className="editor-field">
+											<TagEditor
+												value={tags}
+												onChange={setTags}
+												inputId={`trait-set-tags-${traitSetID}`}
+												label="Tags"
+											/>
+										</div>
+									)}
+								</details>
 
 								{restorableTraitNames.length > 0 && (
 									<div className="editor-field">
@@ -658,7 +694,11 @@ export function TraitSetEditor({
 							</details>
 
 							{hasLabelContent && (
-								<details className="editor-group" open>
+								<details
+									className="editor-group editor-disclosure"
+									open={labelsDetailsOpen}
+									onToggle={(e) => setLabelsDetailsOpen(e.currentTarget.open)}
+								>
 									<summary className={cn('editor-group-title', FOCUS_RING)}>Labels</summary>
 
 									{styleBody === 'subtrait-columns' && (

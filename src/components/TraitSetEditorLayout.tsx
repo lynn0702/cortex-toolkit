@@ -42,6 +42,18 @@ export function TraitSetEditorLayout() {
 		setDashDraft(borderDash);
 	}, [borderDash]);
 
+	const hasCustomBorderStyle = Boolean(
+		borderCorner === 'cut' ||
+		(borderWidth && borderWidth !== '2px') ||
+		(borderColor && borderColor !== 'strong' && borderColor !== 'primary') ||
+		Boolean(frameTint.trim()) ||
+		Boolean(borderDash.trim()),
+	);
+	const [borderStyleOpen, setBorderStyleOpen] = useState(() => hasCustomBorderStyle);
+	useEffect(() => {
+		if (hasCustomBorderStyle) setBorderStyleOpen(true);
+	}, [hasCustomBorderStyle]);
+
 	if (isName) {
 		return null;
 	}
@@ -90,7 +102,12 @@ export function TraitSetEditorLayout() {
 			</div>
 
 			{borderShape !== 'none' && (
-				<>
+				<details
+					className="editor-group editor-disclosure"
+					open={borderStyleOpen}
+					onToggle={(e) => setBorderStyleOpen(e.currentTarget.open)}
+				>
+					<summary className="editor-group-title">Border Style</summary>
 					{borderShape === 'block' && (
 						<div className="editor-field">
 							<div className="editor-label">Corner</div>
@@ -176,7 +193,7 @@ export function TraitSetEditorLayout() {
 							}}
 						/>
 					</div>
-				</>
+				</details>
 			)}
 		</>
 	);

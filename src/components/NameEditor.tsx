@@ -176,6 +176,11 @@ export function NameEditor({
 		fontUrlFieldError,
 		dicePresets,
 		sheetThemePresets,
+		styleKits,
+		hasHarmonyOverrides,
+		rematchFromPrimary,
+		isStyleKitActive,
+		applyStyleKit,
 		rawAccentColor,
 		rawPrimaryColor,
 		rawSecondaryColor,
@@ -822,6 +827,33 @@ export function NameEditor({
 	);
 
 	const watermarkEnabled = Boolean(getView(character)?.watermark?.enabled);
+	const [watermarkDetailsOpen, setWatermarkDetailsOpen] = useState(() => watermarkEnabled);
+	useEffect(() => {
+		if (watermarkEnabled) setWatermarkDetailsOpen(true);
+	}, [watermarkEnabled]);
+
+	const hasCustomPaletteColors = Boolean(hasHarmonyOverrides || rawAccentColor || rawSecondaryColor);
+	const [paletteDetailsOpen, setPaletteDetailsOpen] = useState(() => hasCustomPaletteColors);
+	useEffect(() => {
+		if (hasCustomPaletteColors) setPaletteDetailsOpen(true);
+	}, [hasCustomPaletteColors]);
+
+	const [externalFontsDetailsOpen, setExternalFontsDetailsOpen] = useState(() => customFontEntries.length > 0);
+	useEffect(() => {
+		if (customFontEntries.length > 0) setExternalFontsDetailsOpen(true);
+	}, [customFontEntries.length]);
+
+	const hasCustomDiceStyling = Boolean(
+		diceConfig.backgroundType === 'gradient' ||
+		(diceConfig.borderWidth != null &&
+			diceConfig.borderWidth !== 1.5 &&
+			diceConfig.borderWidth !== 1 &&
+			diceConfig.borderWidth !== 1.7),
+	);
+	const [customDiceDetailsOpen, setCustomDiceDetailsOpen] = useState(() => hasCustomDiceStyling);
+	useEffect(() => {
+		if (hasCustomDiceStyling) setCustomDiceDetailsOpen(true);
+	}, [hasCustomDiceStyling]);
 	const watermarkURL = getView(character)?.watermark?.url ?? '';
 	const watermarkOpacity = getView(character)?.watermark?.opacity ?? 0.08;
 	const watermarkScale = getView(character)?.watermark?.scale ?? 75;
@@ -2041,123 +2073,129 @@ export function NameEditor({
 									</div>
 								</details>
 
-								<div className="editor-field">
-									<label htmlFor="name-editor-watermark-enabled">Watermark Image</label>
-									<div className="editor-checkbox-row mb-md">
-										<input
-											type="checkbox"
-											id="name-editor-watermark-enabled"
-											name="watermarkEnabled"
-											checked={watermarkEnabled}
-											onChange={(e) => setWatermarkProperty('enabled', Boolean(e.target.checked))}
-										/>
-										<label htmlFor="name-editor-watermark-enabled">Enable Background Watermark</label>
-									</div>
+								<details
+									className="editor-group editor-disclosure"
+									open={watermarkDetailsOpen}
+									onToggle={(e) => setWatermarkDetailsOpen(e.currentTarget.open)}
+								>
+									<summary className={cn('editor-group-title', FOCUS_RING)}>Watermark</summary>
+									<div className="editor-field">
+										<div className="editor-checkbox-row mb-md">
+											<input
+												type="checkbox"
+												id="name-editor-watermark-enabled"
+												name="watermarkEnabled"
+												checked={watermarkEnabled}
+												onChange={(e) => setWatermarkProperty('enabled', Boolean(e.target.checked))}
+											/>
+											<label htmlFor="name-editor-watermark-enabled">Enable Background Watermark</label>
+										</div>
 
-									{watermarkEnabled && (
-										<div className="watermark-settings editor-watermark-preview-box">
-											{watermarkURL && (
-												<div className="text-center p-xs">
-													<img src={watermarkURL} alt="Watermark preview" className="editor-watermark-preview-img" />
-												</div>
-											)}
+										{watermarkEnabled && (
+											<div className="watermark-settings editor-watermark-preview-box">
+												{watermarkURL && (
+													<div className="text-center p-xs">
+														<img src={watermarkURL} alt="Watermark preview" className="editor-watermark-preview-img" />
+													</div>
+												)}
 
-											<div className="editor-button-container">
-												<div className="editor-button-container-inner">
-													<button
-														type="button"
-														className={cn('editor-button', FOCUS_RING)}
-														onClick={(e) => {
-															e.preventDefault();
-															watermarkFileInputRef.current?.click();
-														}}
-													>
-														<span>
-															<Upload className="size-[1em]" aria-hidden="true" /> {watermarkURL ? 'Change' : 'Upload'}{' '}
-															Watermark
-														</span>
-													</button>
-													{watermarkURL && (
+												<div className="editor-button-container">
+													<div className="editor-button-container-inner">
 														<button
 															type="button"
-															className={cn('editor-button editor-btn-danger-mini', FOCUS_RING)}
+															className={cn('editor-button', FOCUS_RING)}
 															onClick={(e) => {
 																e.preventDefault();
-																removeWatermark();
+																watermarkFileInputRef.current?.click();
 															}}
 														>
 															<span>
-																<Trash2 className="size-[1em]" aria-hidden="true" /> Remove
+																<Upload className="size-[1em]" aria-hidden="true" />{' '}
+																{watermarkURL ? 'Change' : 'Upload'} Watermark
 															</span>
 														</button>
-													)}
+														{watermarkURL && (
+															<button
+																type="button"
+																className={cn('editor-button editor-btn-danger-mini', FOCUS_RING)}
+																onClick={(e) => {
+																	e.preventDefault();
+																	removeWatermark();
+																}}
+															>
+																<span>
+																	<Trash2 className="size-[1em]" aria-hidden="true" /> Remove
+																</span>
+															</button>
+														)}
+													</div>
+												</div>
+
+												<input
+													ref={watermarkFileInputRef}
+													type="file"
+													id="char-field-watermark-file"
+													name="watermarkFile"
+													className="sr-only"
+													aria-label="Upload watermark file"
+													onChange={uploadWatermarkProcess}
+													accept="image/*"
+												/>
+
+												{watermarkError && <div className="editor-upload-error">{watermarkError}</div>}
+
+												<div>
+													<label htmlFor="char-field-watermark-url" className="editor-sub-label">
+														Image URL
+													</label>
+													<input
+														type="text"
+														id="char-field-watermark-url"
+														name="watermarkUrl"
+														className={FOCUS_RING}
+														value={watermarkURL}
+														onChange={(e) => setWatermarkURL(e.target.value)}
+														placeholder="https://example.com/watermark.png"
+													/>
+												</div>
+
+												<div className="slider-row">
+													<div className="slider-header">
+														<label htmlFor="char-field-watermark-opacity">Opacity</label>
+														<span>{Math.round(watermarkOpacity * 100)}%</span>
+													</div>
+													<input
+														type="range"
+														id="char-field-watermark-opacity"
+														name="watermarkOpacity"
+														min={0.02}
+														max={0.35}
+														step={0.01}
+														value={watermarkOpacity}
+														onChange={(e) => setWatermarkProperty('opacity', Number(e.target.value) || 0.08)}
+													/>
+												</div>
+
+												<div className="slider-row">
+													<div className="slider-header">
+														<label htmlFor="char-field-watermark-scale">Scale</label>
+														<span>{watermarkScale}%</span>
+													</div>
+													<input
+														type="range"
+														id="char-field-watermark-scale"
+														name="watermarkScale"
+														min={30}
+														max={130}
+														step={5}
+														value={watermarkScale}
+														onChange={(e) => setWatermarkProperty('scale', Number(e.target.value) || 75)}
+													/>
 												</div>
 											</div>
-
-											<input
-												ref={watermarkFileInputRef}
-												type="file"
-												id="char-field-watermark-file"
-												name="watermarkFile"
-												className="sr-only"
-												aria-label="Upload watermark file"
-												onChange={uploadWatermarkProcess}
-												accept="image/*"
-											/>
-
-											{watermarkError && <div className="editor-upload-error">{watermarkError}</div>}
-
-											<div>
-												<label htmlFor="char-field-watermark-url" className="editor-sub-label">
-													Image URL
-												</label>
-												<input
-													type="text"
-													id="char-field-watermark-url"
-													name="watermarkUrl"
-													className={FOCUS_RING}
-													value={watermarkURL}
-													onChange={(e) => setWatermarkURL(e.target.value)}
-													placeholder="https://example.com/watermark.png"
-												/>
-											</div>
-
-											<div className="slider-row">
-												<div className="slider-header">
-													<label htmlFor="char-field-watermark-opacity">Opacity</label>
-													<span>{Math.round(watermarkOpacity * 100)}%</span>
-												</div>
-												<input
-													type="range"
-													id="char-field-watermark-opacity"
-													name="watermarkOpacity"
-													min={0.02}
-													max={0.35}
-													step={0.01}
-													value={watermarkOpacity}
-													onChange={(e) => setWatermarkProperty('opacity', Number(e.target.value) || 0.08)}
-												/>
-											</div>
-
-											<div className="slider-row">
-												<div className="slider-header">
-													<label htmlFor="char-field-watermark-scale">Scale</label>
-													<span>{watermarkScale}%</span>
-												</div>
-												<input
-													type="range"
-													id="char-field-watermark-scale"
-													name="watermarkScale"
-													min={30}
-													max={130}
-													step={5}
-													value={watermarkScale}
-													onChange={(e) => setWatermarkProperty('scale', Number(e.target.value) || 75)}
-												/>
-											</div>
-										</div>
-									)}
-								</div>
+										)}
+									</div>
+								</details>
 							</>
 						)}
 
@@ -2276,7 +2314,7 @@ export function NameEditor({
 
 								<div id="theme-colors-anchor" className="editor-field">
 									<div className="editor-row-between mb-sm">
-										<div className="editor-label m-0">Sheet Palettes</div>
+										<div className="editor-label m-0">Style Kits</div>
 										{hasCustomSheetTheme && (
 											<button
 												type="button"
@@ -2290,35 +2328,48 @@ export function NameEditor({
 											</button>
 										)}
 									</div>
-									<div className="sheet-palette-grid" role="group" aria-label="Sheet palettes">
-										{sheetThemePresets.map((pal) => {
-											const active = isPaletteActive(pal);
+									<div className="style-kit-grid" role="group" aria-label="Style kits">
+										{styleKits.map((kit) => {
+											const active = isStyleKitActive(kit);
 											return (
 												<button
-													key={pal.name}
+													key={kit.id}
 													type="button"
-													className={cn('sheet-palette-btn', active && 'active', FOCUS_RING)}
+													className={cn('style-kit-btn', active && 'active', FOCUS_RING)}
 													aria-pressed={active}
 													onClick={(e) => {
 														e.stopPropagation();
-														applySheetPalette(pal);
+														applyStyleKit(kit);
 													}}
 												>
 													<span className="sheet-palette-dots" aria-hidden="true">
 														<span
 															className="sheet-palette-dot"
-															style={{ '--swatch-color': pal.primary } as CSSProperties}
+															style={{ '--swatch-color': kit.primary } as CSSProperties}
 														/>
 														<span
 															className="sheet-palette-dot"
-															style={{ '--swatch-color': pal.accent } as CSSProperties}
+															style={{ '--swatch-color': kit.accent } as CSSProperties}
 														/>
 														<span
 															className="sheet-palette-dot"
-															style={{ '--swatch-color': pal.secondary } as CSSProperties}
+															style={{ '--swatch-color': kit.secondary } as CSSProperties}
 														/>
 													</span>
-													<span className="sheet-palette-name">{pal.name}</span>
+													<span className="style-kit-meta">
+														<span
+															className="style-kit-name"
+															style={{ fontFamily: `'${kit.fonts.heading}', sans-serif` }}
+														>
+															{kit.name}
+														</span>
+														<span
+															className="style-kit-fonts"
+															style={{ fontFamily: `'${kit.fonts.primary}', sans-serif` }}
+														>
+															{kit.fonts.heading}
+														</span>
+													</span>
 													{active && <Check className="size-[1em] sheet-palette-check" aria-hidden="true" />}
 												</button>
 											);
@@ -2327,7 +2378,21 @@ export function NameEditor({
 								</div>
 
 								<div className="editor-field">
-									<div className="editor-label">Primary Color</div>
+									<div className="editor-row-between mb-xs">
+										<div className="editor-label m-0">Primary Color</div>
+										{hasHarmonyOverrides && (
+											<button
+												type="button"
+												className={cn('editor-tab-btn editor-border-subtle', FOCUS_RING)}
+												onClick={(e) => {
+													e.stopPropagation();
+													rematchFromPrimary();
+												}}
+											>
+												Re-match
+											</button>
+										)}
+									</div>
 									<ColorPicker
 										value={rawPrimaryColor}
 										inputId="char-primary-color"
@@ -2339,31 +2404,76 @@ export function NameEditor({
 									/>
 								</div>
 
-								<div className="editor-field">
-									<div className="editor-label">Accent Color</div>
-									<ColorPicker
-										value={rawAccentColor}
-										inputId="char-accent-color"
-										label="Accent Color"
-										fallbackHex={effectiveAccentHex}
-										allowClear
-										onChange={setAccentColor}
-										onClear={resetAccent}
-									/>
-								</div>
+								<details
+									className="editor-group editor-disclosure"
+									open={paletteDetailsOpen}
+									onToggle={(e) => setPaletteDetailsOpen(e.currentTarget.open)}
+								>
+									<summary className={cn('editor-group-title', FOCUS_RING)}>Palette &amp; Color Overrides</summary>
+									<div className="editor-field">
+										<div className="editor-label">Sheet Palettes</div>
+										<div className="sheet-palette-grid" role="group" aria-label="Sheet palettes">
+											{sheetThemePresets.map((pal) => {
+												const active = isPaletteActive(pal);
+												return (
+													<button
+														key={pal.name}
+														type="button"
+														className={cn('sheet-palette-btn', active && 'active', FOCUS_RING)}
+														aria-pressed={active}
+														onClick={(e) => {
+															e.stopPropagation();
+															applySheetPalette(pal);
+														}}
+													>
+														<span className="sheet-palette-dots" aria-hidden="true">
+															<span
+																className="sheet-palette-dot"
+																style={{ '--swatch-color': pal.primary } as CSSProperties}
+															/>
+															<span
+																className="sheet-palette-dot"
+																style={{ '--swatch-color': pal.accent } as CSSProperties}
+															/>
+															<span
+																className="sheet-palette-dot"
+																style={{ '--swatch-color': pal.secondary } as CSSProperties}
+															/>
+														</span>
+														<span className="sheet-palette-name">{pal.name}</span>
+														{active && <Check className="size-[1em] sheet-palette-check" aria-hidden="true" />}
+													</button>
+												);
+											})}
+										</div>
+									</div>
 
-								<div className="editor-field">
-									<div className="editor-label">Secondary Color</div>
-									<ColorPicker
-										value={rawSecondaryColor}
-										inputId="char-secondary-color"
-										label="Secondary Color"
-										fallbackHex={effectiveSecondaryHex}
-										allowClear
-										onChange={setSecondaryColor}
-										onClear={resetSecondary}
-									/>
-								</div>
+									<div className="editor-field">
+										<div className="editor-label">Accent Color</div>
+										<ColorPicker
+											value={rawAccentColor}
+											inputId="char-accent-color"
+											label="Accent Color"
+											fallbackHex={effectiveAccentHex}
+											allowClear
+											onChange={setAccentColor}
+											onClear={resetAccent}
+										/>
+									</div>
+
+									<div className="editor-field">
+										<div className="editor-label">Secondary Color</div>
+										<ColorPicker
+											value={rawSecondaryColor}
+											inputId="char-secondary-color"
+											label="Secondary Color"
+											fallbackHex={effectiveSecondaryHex}
+											allowClear
+											onChange={setSecondaryColor}
+											onClear={resetSecondary}
+										/>
+									</div>
+								</details>
 
 								<div id="theme-fonts-anchor" className="editor-section-divider">
 									Typography &amp; Fonts
@@ -2421,118 +2531,125 @@ export function NameEditor({
 									</span>
 								</div>
 
-								<div className="editor-field editor-box-inset external-fonts-box">
-									<div className="editor-label">External Fonts</div>
-
-									{customFontEntries.length > 0 && (
-										<ul className="external-font-list" role="list">
-											{customFontEntries.map((entry) => {
-												const fontStack = `'${entry.name.replace(/'/g, '')}', 'Open Sans', sans-serif`;
-												return (
-													<li key={entry.name} className="external-font-item">
-														<span className="external-font-ag" aria-hidden="true" style={{ fontFamily: fontStack }}>
-															Ag
-														</span>
-														<div className="external-font-meta">
-															<span className="external-font-name" style={{ fontFamily: fontStack }}>
-																{entry.name}
+								<details
+									className="editor-group editor-disclosure"
+									open={externalFontsDetailsOpen}
+									onToggle={(e) => setExternalFontsDetailsOpen(e.currentTarget.open)}
+								>
+									<summary className={cn('editor-group-title', FOCUS_RING)}>External Fonts</summary>
+									<div className="editor-field editor-box-inset external-fonts-box">
+										{customFontEntries.length > 0 && (
+											<ul className="external-font-list" role="list">
+												{customFontEntries.map((entry) => {
+													const fontStack = `'${entry.name.replace(/'/g, '')}', 'Open Sans', sans-serif`;
+													return (
+														<li key={entry.name} className="external-font-item">
+															<span className="external-font-ag" aria-hidden="true" style={{ fontFamily: fontStack }}>
+																Ag
 															</span>
-															<span className="external-font-host" title={entry.url}>
-																{describeExternalFontUrl(entry.url)}
-															</span>
-														</div>
-														<button
-															type="button"
-															className={cn('font-picker-icon-btn external-font-remove-btn', FOCUS_RING)}
-															title={`Remove ${entry.name}`}
-															aria-label={`Remove external font ${entry.name}`}
-															onClick={(e) => {
-																e.stopPropagation();
-																removeExternalFont(entry.name);
-															}}
-														>
-															<X className="size-[1em]" aria-hidden="true" />
-														</button>
-													</li>
-												);
-											})}
-										</ul>
-									)}
+															<div className="external-font-meta">
+																<span className="external-font-name" style={{ fontFamily: fontStack }}>
+																	{entry.name}
+																</span>
+																<span className="external-font-host" title={entry.url}>
+																	{describeExternalFontUrl(entry.url)}
+																</span>
+															</div>
+															<button
+																type="button"
+																className={cn('font-picker-icon-btn external-font-remove-btn', FOCUS_RING)}
+																title={`Remove ${entry.name}`}
+																aria-label={`Remove external font ${entry.name}`}
+																onClick={(e) => {
+																	e.stopPropagation();
+																	removeExternalFont(entry.name);
+																}}
+															>
+																<X className="size-[1em]" aria-hidden="true" />
+															</button>
+														</li>
+													);
+												})}
+											</ul>
+										)}
 
-									<div className="external-font-form">
-										<label htmlFor="char-field-font-url" className="editor-sub-label">
-											Font or Stylesheet URL
-										</label>
-										<input
-											ref={fontUrlInputRef}
-											type="url"
-											id="char-field-font-url"
-											name="externalFontUrl"
-											className={cn('external-font-input', FOCUS_RING)}
-											value={externalFontUrlDraft}
-											placeholder="https://..."
-											inputMode="url"
-											autoComplete="off"
-											autoCorrect="off"
-											autoCapitalize="none"
-											spellCheck={false}
-											enterKeyHint="next"
-											aria-invalid={fontUrlFieldError === 'url' ? 'true' : undefined}
-											aria-describedby={fontUrlError ? 'char-font-url-error char-font-url-hint' : 'char-font-url-hint'}
-											onChange={(e) => onExternalFontUrlInput(e.target.value)}
-											onKeyDown={(e) => {
-												if (e.key === 'Enter') onExternalFontEnter(e);
-											}}
-										/>
-
-										<label htmlFor="char-field-font-url-name" className="editor-sub-label mt-xs">
-											Font Family
-										</label>
-										<div className="external-font-name-row">
+										<div className="external-font-form">
+											<label htmlFor="char-field-font-url" className="editor-sub-label">
+												Font or Stylesheet URL
+											</label>
 											<input
-												ref={fontUrlNameInputRef}
-												type="text"
-												id="char-field-font-url-name"
-												name="externalFontName"
+												ref={fontUrlInputRef}
+												type="url"
+												id="char-field-font-url"
+												name="externalFontUrl"
 												className={cn('external-font-input', FOCUS_RING)}
-												value={externalFontNameDraft}
-												placeholder="Family name"
+												value={externalFontUrlDraft}
+												placeholder="https://..."
+												inputMode="url"
 												autoComplete="off"
 												autoCorrect="off"
 												autoCapitalize="none"
 												spellCheck={false}
-												enterKeyHint="done"
-												aria-invalid={fontUrlFieldError === 'name' ? 'true' : undefined}
+												enterKeyHint="next"
+												aria-invalid={fontUrlFieldError === 'url' ? 'true' : undefined}
 												aria-describedby={
 													fontUrlError ? 'char-font-url-error char-font-url-hint' : 'char-font-url-hint'
 												}
-												onChange={(e) => onExternalFontNameInput(e.target.value)}
+												onChange={(e) => onExternalFontUrlInput(e.target.value)}
 												onKeyDown={(e) => {
 													if (e.key === 'Enter') onExternalFontEnter(e);
 												}}
 											/>
-											<button
-												type="button"
-												className={cn('editor-tab-btn external-font-add-btn', FOCUS_RING)}
-												onClick={(e) => {
-													e.stopPropagation();
-													addExternalFont();
-												}}
-											>
-												<Plus className="size-[1em]" aria-hidden="true" /> Add
-											</button>
-										</div>
-									</div>
 
-									{fontUrlError && (
-										<div id="char-font-url-error" className="editor-upload-error" role="alert">
-											{fontUrlError}
+											<label htmlFor="char-field-font-url-name" className="editor-sub-label mt-xs">
+												Font Family
+											</label>
+											<div className="external-font-name-row">
+												<input
+													ref={fontUrlNameInputRef}
+													type="text"
+													id="char-field-font-url-name"
+													name="externalFontName"
+													className={cn('external-font-input', FOCUS_RING)}
+													value={externalFontNameDraft}
+													placeholder="Family name"
+													autoComplete="off"
+													autoCorrect="off"
+													autoCapitalize="none"
+													spellCheck={false}
+													enterKeyHint="done"
+													aria-invalid={fontUrlFieldError === 'name' ? 'true' : undefined}
+													aria-describedby={
+														fontUrlError ? 'char-font-url-error char-font-url-hint' : 'char-font-url-hint'
+													}
+													onChange={(e) => onExternalFontNameInput(e.target.value)}
+													onKeyDown={(e) => {
+														if (e.key === 'Enter') onExternalFontEnter(e);
+													}}
+												/>
+												<button
+													type="button"
+													className={cn('editor-tab-btn external-font-add-btn', FOCUS_RING)}
+													onClick={(e) => {
+														e.stopPropagation();
+														addExternalFont();
+													}}
+												>
+													<Plus className="size-[1em]" aria-hidden="true" /> Add
+												</button>
+											</div>
 										</div>
-									)}
-									<span id="char-font-url-hint" className="editor-field-hint">
-										Supports HTTPS .woff2, .woff, .ttf, .otf files or CSS stylesheet URLs.
-									</span>
-								</div>
+
+										{fontUrlError && (
+											<div id="char-font-url-error" className="editor-upload-error" role="alert">
+												{fontUrlError}
+											</div>
+										)}
+										<span id="char-font-url-hint" className="editor-field-hint">
+											Supports HTTPS .woff2, .woff, .ttf, .otf files or CSS stylesheet URLs.
+										</span>
+									</div>
+								</details>
 
 								<div id="die-style-anchor" className="editor-section-divider">
 									Die Style &amp; Geometry
@@ -2598,169 +2715,180 @@ export function NameEditor({
 									</div>
 								</div>
 
-								<div className="editor-field">
-									<div className="editor-label">Die Fill Background</div>
-									<div className="editor-button-group mb-md">
-										<button
-											type="button"
-											className={cn('editor-group-btn', diceConfig.backgroundType === 'solid' && 'active', FOCUS_RING)}
-											onClick={(e) => {
-												e.stopPropagation();
-												updateDiceProp('backgroundType', 'solid');
-											}}
-										>
-											Solid Color
-										</button>
-										<button
-											type="button"
-											className={cn(
-												'editor-group-btn',
-												diceConfig.backgroundType === 'gradient' && 'active',
-												FOCUS_RING,
-											)}
-											onClick={(e) => {
-												e.stopPropagation();
-												updateDiceProp('backgroundType', 'gradient');
-											}}
-										>
-											Linear Gradient
-										</button>
-									</div>
+								<details
+									className="editor-group editor-disclosure"
+									open={customDiceDetailsOpen}
+									onToggle={(e) => setCustomDiceDetailsOpen(e.currentTarget.open)}
+								>
+									<summary className={cn('editor-group-title', FOCUS_RING)}>Custom Die Styling</summary>
+									<div className="editor-field">
+										<div className="editor-label">Die Fill Background</div>
+										<div className="editor-button-group mb-md">
+											<button
+												type="button"
+												className={cn(
+													'editor-group-btn',
+													diceConfig.backgroundType === 'solid' && 'active',
+													FOCUS_RING,
+												)}
+												onClick={(e) => {
+													e.stopPropagation();
+													updateDiceProp('backgroundType', 'solid');
+												}}
+											>
+												Solid Color
+											</button>
+											<button
+												type="button"
+												className={cn(
+													'editor-group-btn',
+													diceConfig.backgroundType === 'gradient' && 'active',
+													FOCUS_RING,
+												)}
+												onClick={(e) => {
+													e.stopPropagation();
+													updateDiceProp('backgroundType', 'gradient');
+												}}
+											>
+												Linear Gradient
+											</button>
+										</div>
 
-									<div className="flex-col gap-sm">
-										<div>
-											<div className="editor-sub-label">
-												{diceConfig.backgroundType === 'gradient' ? 'Start Color' : 'Fill Color'}
+										<div className="flex-col gap-sm">
+											<div>
+												<div className="editor-sub-label">
+													{diceConfig.backgroundType === 'gradient' ? 'Start Color' : 'Fill Color'}
+												</div>
+												<ColorPicker
+													compact
+													value={diceConfig.backgroundColor1 || '#ffffff'}
+													inputId="char-field-dice-bg1"
+													label={diceConfig.backgroundType === 'gradient' ? 'Die Fill Start Color' : 'Die Fill Color'}
+													fallbackHex="#ffffff"
+													onChange={(val) => updateDiceProp('backgroundColor1', val)}
+												/>
 											</div>
-											<ColorPicker
-												compact
-												value={diceConfig.backgroundColor1 || '#ffffff'}
-												inputId="char-field-dice-bg1"
-												label={diceConfig.backgroundType === 'gradient' ? 'Die Fill Start Color' : 'Die Fill Color'}
-												fallbackHex="#ffffff"
-												onChange={(val) => updateDiceProp('backgroundColor1', val)}
-											/>
-										</div>
 
-										{diceConfig.backgroundType === 'gradient' && (
-											<>
-												<div>
-													<div className="editor-sub-label">End Color</div>
-													<ColorPicker
-														compact
-														value={diceConfig.backgroundColor2 || '#f1f5f9'}
-														inputId="char-field-dice-bg2"
-														label="Die Fill End Color"
-														fallbackHex="#f1f5f9"
-														onChange={(val) => updateDiceProp('backgroundColor2', val)}
-													/>
-												</div>
-
-												<div className="slider-row">
-													<div className="slider-header">
-														<label htmlFor="char-field-dice-gradient-angle">Gradient Angle</label>
-														<span>{diceConfig.gradientAngle || 135}°</span>
+											{diceConfig.backgroundType === 'gradient' && (
+												<>
+													<div>
+														<div className="editor-sub-label">End Color</div>
+														<ColorPicker
+															compact
+															value={diceConfig.backgroundColor2 || '#f1f5f9'}
+															inputId="char-field-dice-bg2"
+															label="Die Fill End Color"
+															fallbackHex="#f1f5f9"
+															onChange={(val) => updateDiceProp('backgroundColor2', val)}
+														/>
 													</div>
-													<input
-														type="range"
-														id="char-field-dice-gradient-angle"
-														name="diceGradientAngle"
-														min={0}
-														max={360}
-														step={15}
-														value={diceConfig.gradientAngle || 135}
-														onChange={(e) => updateDiceProp('gradientAngle', Number(e.target.value))}
-													/>
-												</div>
-											</>
-										)}
-									</div>
-								</div>
 
-								<div className="editor-field">
-									<div className="editor-label">Numeral Color</div>
-									<ColorPicker
-										compact
-										value={diceConfig.numeralColor || '#000000'}
-										inputId="char-field-dice-numeral-color"
-										label="Die Numeral Color"
-										fallbackHex="#000000"
-										onChange={(val) => updateDiceProp('numeralColor', val)}
-									/>
-								</div>
-
-								<div className="editor-field">
-									<div className="editor-label">Border Color</div>
-									<ColorPicker
-										compact
-										value={diceConfig.borderColor || '#000000'}
-										inputId="char-field-dice-border-color"
-										label="Die Border Color"
-										fallbackHex="#000000"
-										onChange={(val) => updateDiceProp('borderColor', val)}
-									/>
-									<div className="slider-row mt-sm">
-										<div className="slider-header">
-											<label htmlFor="char-field-dice-border-width">Border Width</label>
-											<span>{diceConfig.borderWidth || 1}px</span>
+													<div className="slider-row">
+														<div className="slider-header">
+															<label htmlFor="char-field-dice-gradient-angle">Gradient Angle</label>
+															<span>{diceConfig.gradientAngle || 135}°</span>
+														</div>
+														<input
+															type="range"
+															id="char-field-dice-gradient-angle"
+															name="diceGradientAngle"
+															min={0}
+															max={360}
+															step={15}
+															value={diceConfig.gradientAngle || 135}
+															onChange={(e) => updateDiceProp('gradientAngle', Number(e.target.value))}
+														/>
+													</div>
+												</>
+											)}
 										</div>
-										<input
-											type="range"
-											id="char-field-dice-border-width"
-											name="diceBorderWidth"
-											min={0.5}
-											max={3}
-											step={0.1}
-											value={diceConfig.borderWidth || 1}
-											onChange={(e) => updateDiceProp('borderWidth', Number(e.target.value))}
+									</div>
+
+									<div className="editor-field">
+										<div className="editor-label">Numeral Color</div>
+										<ColorPicker
+											compact
+											value={diceConfig.numeralColor || '#000000'}
+											inputId="char-field-dice-numeral-color"
+											label="Die Numeral Color"
+											fallbackHex="#000000"
+											onChange={(val) => updateDiceProp('numeralColor', val)}
 										/>
 									</div>
-								</div>
 
-								<div className="editor-field">
-									<div className="editor-label">Unfilled Outline</div>
-									<ColorPicker
-										compact
-										value={
-											typeof diceConfig.unfilledBorder === 'string' && diceConfig.unfilledBorder
-												? diceConfig.unfilledBorder
-												: '#000000'
-										}
-										inputId="char-field-dice-unfilled-border"
-										label="Unfilled Die Outline"
-										fallbackHex="#000000"
-										onChange={(val) => updateDiceProp('unfilledBorder', val)}
-									/>
-								</div>
+									<div className="editor-field">
+										<div className="editor-label">Border Color</div>
+										<ColorPicker
+											compact
+											value={diceConfig.borderColor || '#000000'}
+											inputId="char-field-dice-border-color"
+											label="Die Border Color"
+											fallbackHex="#000000"
+											onChange={(val) => updateDiceProp('borderColor', val)}
+										/>
+										<div className="slider-row mt-sm">
+											<div className="slider-header">
+												<label htmlFor="char-field-dice-border-width">Border Width</label>
+												<span>{diceConfig.borderWidth || 1}px</span>
+											</div>
+											<input
+												type="range"
+												id="char-field-dice-border-width"
+												name="diceBorderWidth"
+												min={0.5}
+												max={3}
+												step={0.1}
+												value={diceConfig.borderWidth || 1}
+												onChange={(e) => updateDiceProp('borderWidth', Number(e.target.value))}
+											/>
+										</div>
+									</div>
 
-								<div className="editor-field">
-									<div className="editor-label">Unfilled Numeral</div>
-									<ColorPicker
-										compact
-										value={
-											typeof diceConfig.unfilledNumeral === 'string' && diceConfig.unfilledNumeral
-												? diceConfig.unfilledNumeral
-												: '#000000'
-										}
-										inputId="char-field-dice-unfilled-numeral"
-										label="Unfilled Die Numeral"
-										fallbackHex="#000000"
-										onChange={(val) => updateDiceProp('unfilledNumeral', val)}
-									/>
-								</div>
+									<div className="editor-field">
+										<div className="editor-label">Unfilled Outline</div>
+										<ColorPicker
+											compact
+											value={
+												typeof diceConfig.unfilledBorder === 'string' && diceConfig.unfilledBorder
+													? diceConfig.unfilledBorder
+													: '#000000'
+											}
+											inputId="char-field-dice-unfilled-border"
+											label="Unfilled Die Outline"
+											fallbackHex="#000000"
+											onChange={(val) => updateDiceProp('unfilledBorder', val)}
+										/>
+									</div>
 
-								<div className="editor-field mt-md">
-									<button
-										type="button"
-										className={cn('editor-tab-btn editor-full-btn', FOCUS_RING)}
-										onClick={(e) => {
-											e.stopPropagation();
-											resetDiceConfig();
-										}}
-									>
-										<Undo2 className="size-[1em]" aria-hidden="true" /> Reset Dice
-									</button>
-								</div>
+									<div className="editor-field">
+										<div className="editor-label">Unfilled Numeral</div>
+										<ColorPicker
+											compact
+											value={
+												typeof diceConfig.unfilledNumeral === 'string' && diceConfig.unfilledNumeral
+													? diceConfig.unfilledNumeral
+													: '#000000'
+											}
+											inputId="char-field-dice-unfilled-numeral"
+											label="Unfilled Die Numeral"
+											fallbackHex="#000000"
+											onChange={(val) => updateDiceProp('unfilledNumeral', val)}
+										/>
+									</div>
+
+									<div className="editor-field mt-md">
+										<button
+											type="button"
+											className={cn('editor-tab-btn editor-full-btn', FOCUS_RING)}
+											onClick={(e) => {
+												e.stopPropagation();
+												resetDiceConfig();
+											}}
+										>
+											<Undo2 className="size-[1em]" aria-hidden="true" /> Reset Dice
+										</button>
+									</div>
+								</details>
 							</>
 						)}
 					</div>

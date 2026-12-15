@@ -103,7 +103,7 @@ export function TraitSetName() {
 		if (!showNameRatingBar && !showNameStyleBar && !isEditingNameInPlay) return;
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape') return;
-			if (document.querySelector('.font-picker-control.is-open')) return;
+			if (document.querySelector('.font-picker-control.is-open, .quick-style-popover[data-open="true"]')) return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
 			setShowNameRatingBar(false);
@@ -125,7 +125,10 @@ export function TraitSetName() {
 			}
 			if (
 				showNameStyleBar &&
-				(!target || (!target.closest('.inline-style-bar') && !target.closest('.btn-canvas-style-trigger')))
+				(!target ||
+					(!target.closest('.inline-style-bar') &&
+						!target.closest('.quick-style-popover') &&
+						!target.closest('.btn-canvas-style-trigger')))
 			) {
 				setShowNameStyleBar(false);
 			}

@@ -17,6 +17,15 @@ import {
 	type DicePreset,
 	type SheetThemePreset,
 } from '@engine/color-palette.ts';
+import {
+	SHEET_STYLE_KITS,
+	applyPrimaryWithAutoMatch,
+	applyStyleKit as applyStyleKitToCharacter,
+	hasHarmonyOverrides as checkHarmonyOverrides,
+	isStyleKitActive as checkStyleKitActive,
+	rematchHarmonyFromPrimary,
+	type SheetStyleKit,
+} from '@engine/theme-harmony.ts';
 
 export const DICE_PREVIEW_SIZES = [4, 6, 8, 10, 12] as const;
 
@@ -126,31 +135,35 @@ export function useSheetTheme(deps: UseSheetThemeDeps) {
 
 	const diceConfig: DiceConfig = view?.diceConfig || DEFAULT_DICE_CONFIG;
 
+	const syncWindowDiceConfig = useCallback((cfg: DiceConfig | undefined) => {
+		if (cfg && typeof window !== 'undefined') {
+			(window as Window & { __characterCurioActiveDiceConfig?: DiceConfig }).__characterCurioActiveDiceConfig = {
+				...cfg,
+			};
+		}
+	}, []);
+
 	const setDiceConfig = useCallback(
 		(cfg: DiceConfig) => {
 			const cur = depsRef.current.character;
 			if (!cur) return;
 			const nextChar = structuredClone(cur);
 			ensureView(nextChar).diceConfig = { ...cfg };
-			if (typeof window !== 'undefined') {
-				(window as Window & { __characterCurioActiveDiceConfig?: DiceConfig }).__characterCurioActiveDiceConfig = {
-					...cfg,
-				};
-			}
+			syncWindowDiceConfig(cfg);
 			commitCharacter(nextChar);
 		},
-		[commitCharacter],
+		[commitCharacter, syncWindowDiceConfig],
 	);
 
 	const setPrimaryColor = useCallback(
 		(hex: string) => {
 			const cur = depsRef.current.character;
 			if (!cur) return;
-			const nextChar = structuredClone(cur);
-			ensureView(nextChar).primaryColor = hex;
+			const nextChar = applyPrimaryWithAutoMatch(cur, hex);
+			syncWindowDiceConfig(getView(nextChar)?.diceConfig);
 			commitCharacter(nextChar);
 		},
-		[commitCharacter],
+		[commitCharacter, syncWindowDiceConfig],
 	);
 
 	const resetPrimary = useCallback(() => {
@@ -235,6 +248,32 @@ export function useSheetTheme(deps: UseSheetThemeDeps) {
 		delete v.secondaryColor;
 		commitCharacter(nextChar);
 	}, [commitCharacter]);
+
+	const hasHarmonyOverrides = useMemo(() => checkHarmonyOverrides(character), [character]);
+
+	const rematchFromPrimary = useCallback(() => {
+		const cur = depsRef.current.character;
+		if (!cur) return;
+		const nextChar = rematchHarmonyFromPrimary(cur);
+		syncWindowDiceConfig(getView(nextChar)?.diceConfig);
+		commitCharacter(nextChar);
+	}, [commitCharacter, syncWindowDiceConfig]);
+
+	const isStyleKitActive = useCallback(
+		(kit: SheetStyleKit): boolean => checkStyleKitActive(character, kit),
+		[character],
+	);
+
+	const applyStyleKit = useCallback(
+		(kit: SheetStyleKit) => {
+			const cur = depsRef.current.character;
+			if (!cur) return;
+			const nextChar = applyStyleKitToCharacter(cur, kit);
+			syncWindowDiceConfig(getView(nextChar)?.diceConfig);
+			commitCharacter(nextChar);
+		},
+		[commitCharacter, syncWindowDiceConfig],
+	);
 
 	const onExternalFontUrlInput = useCallback(
 		(nextVal?: string) => {
@@ -470,6 +509,11 @@ export function useSheetTheme(deps: UseSheetThemeDeps) {
 		fontUrlFieldError,
 		dicePresets: DICE_PRESETS,
 		sheetThemePresets: SHEET_THEME_PRESETS,
+		styleKits: SHEET_STYLE_KITS,
+		hasHarmonyOverrides,
+		rematchFromPrimary,
+		isStyleKitActive,
+		applyStyleKit,
 		rawAccentColor,
 		rawPrimaryColor,
 		rawSecondaryColor,

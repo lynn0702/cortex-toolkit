@@ -1,10 +1,12 @@
-import type { ChangeEvent } from 'react';
+import { lazy, Suspense, useId, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { Check, Palette, Plus, Settings, Trash2 } from 'lucide-react';
 import { DIE_LADDER, ensureView, getView, type Character, type TraitSet } from '@engine/model.ts';
 import { characterCurioFunctions } from '@engine/functions.ts';
 import { isSelfHostedFont } from '@engine/self-hosted-fonts.ts';
 import { cn } from '@/lib/utils';
 import { FontPicker } from './FontPicker.tsx';
+
+const QuickStylePopover = lazy(() => import('./QuickStylePopover.tsx'));
 
 export type InlineStyleRole = 'sheet-name' | 'set-header' | 'trait-name' | 'description';
 
@@ -80,6 +82,12 @@ export function InlineStyleBar({
 	})();
 
 	const fontPickerId = `inline-style-font-${role}`;
+	const reactId = useId();
+	const safeIdToken = reactId.replace(/[^a-zA-Z0-9_-]/g, '');
+	const quickStylePopoverId = `quick-style-popover-${role}-${safeIdToken}`;
+	const quickStyleAnchorName = `--qsp-${role}-${safeIdToken}`;
+	const [quickStyleOpen, setQuickStyleOpen] = useState(false);
+	const [hasOpenedQuickStyle, setHasOpenedQuickStyle] = useState(false);
 
 	function commitCharacter(mutator: (nextChar: Character) => void) {
 		const nextChar = structuredClone(character);
@@ -334,16 +342,42 @@ export function InlineStyleBar({
 					)}
 
 					{role === 'sheet-name' && (
-						<button
-							type="button"
-							className="inline-style-chip inline-style-color-btn rounded-md border-border bg-card text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-							title="Sheet colors & palette"
-							aria-label="Sheet colors and palette"
-							onClick={() => onOpenColors?.()}
-						>
-							<Palette className="size-3.5 text-primary shrink-0" aria-hidden="true" />
-							<span>Colors</span>
-						</button>
+						<>
+							<button
+								type="button"
+								className={cn(
+									'inline-style-chip inline-style-color-btn rounded-md border-border bg-card text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+									quickStyleOpen && 'active',
+								)}
+								style={{ anchorName: quickStyleAnchorName } as unknown as CSSProperties}
+								title="Sheet colors & palette"
+								aria-label="Sheet colors and palette"
+								aria-expanded={quickStyleOpen}
+								onClick={() => {
+									setHasOpenedQuickStyle(true);
+									setQuickStyleOpen((prev) => !prev);
+								}}
+							>
+								<Palette className="size-3.5 text-primary shrink-0" aria-hidden="true" />
+								<span>Colors</span>
+							</button>
+							{(hasOpenedQuickStyle || quickStyleOpen) && (
+								<Suspense fallback={null}>
+									<QuickStylePopover
+										popoverId={quickStylePopoverId}
+										anchorName={quickStyleAnchorName}
+										character={character}
+										open={quickStyleOpen}
+										onChange={(nextChar) => onChange?.(nextChar)}
+										onOpenStudioTheme={() => {
+											setQuickStyleOpen(false);
+											onOpenColors?.();
+										}}
+										onClose={() => setQuickStyleOpen(false)}
+									/>
+								</Suspense>
+							)}
+						</>
 					)}
 
 					{role === 'description' && (
