@@ -15,11 +15,14 @@ import {
 	BookOpen,
 	Bookmark,
 	Check,
+	ChevronDown,
+	ChevronRight,
 	Copy,
 	Dices,
 	Download,
 	Eye,
 	FileDown,
+	FolderOpen,
 	LayoutGrid,
 	Lightbulb,
 	Loader2,
@@ -70,7 +73,20 @@ declare const characterCurioLibraryTemplates: SheetTemplate[] | undefined;
 
 export type ImportedCharacterRecord = Partial<Character> & Record<string, unknown>;
 export type RosterFilterMode = 'all' | 'characters' | 'templates';
+export type RosterGroupMode = 'none' | 'game' | 'tag';
 export type LibraryCategory = 'all' | 'official' | 'reference' | 'saved';
+
+const ROSTER_GROUP_STORAGE_KEY = 'characterCurioRosterGroupBy';
+
+function readStoredGroupMode(): RosterGroupMode {
+	try {
+		const raw = localStorage.getItem(ROSTER_GROUP_STORAGE_KEY);
+		if (raw === 'game' || raw === 'tag' || raw === 'none') return raw;
+	} catch {
+		// ignore storage restrictions
+	}
+	return 'none';
+}
 
 interface ImportBuffer {
 	newCharacter: ImportedCharacterRecord;
@@ -92,6 +108,8 @@ export interface RosterProps {
 	onLoadCharacter?: (characterID: string) => void;
 	onPlayCharacter?: (characterID: string) => void;
 	onDuplicateCharacter?: (characterID: string) => void;
+	onOpenGroup?: (characterIDs: string[], groupLabel?: string) => void;
+	onUpdateCharacterTags?: (characterID: string, tags: string[]) => void;
 	onExportCharacter?: (characterID: string) => void;
 	onExportAllCharacters?: () => void;
 	onDeleteCharacter?: (id: string) => void;
@@ -313,6 +331,8 @@ export function Roster({
 	onLoadCharacter,
 	onPlayCharacter,
 	onDuplicateCharacter,
+	onOpenGroup,
+	onUpdateCharacterTags,
 	onExportCharacter,
 	onExportAllCharacters,
 	onDeleteCharacter,
@@ -326,6 +346,10 @@ export function Roster({
 	const { showToast } = useToast();
 
 	const [filterMode, setFilterMode] = useState<RosterFilterMode>('all');
+	const [groupMode, setGroupMode] = useState<RosterGroupMode>(() => readStoredGroupMode());
+	const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+	const [editingTagsCharId, setEditingTagsCharId] = useState<string | null>(null);
+	const [tagDraft, setTagDraft] = useState('');
 	const [rosterSearch, setRosterSearch] = useState('');
 	const [selectedTemplateId, setSelectedTemplateId] = useState('');
 
@@ -419,6 +443,14 @@ export function Roster({
 
 	const templateSheets = useMemo(() => characters.filter((c) => Boolean(c.isTemplate)), [characters]);
 
+	useEffect(() => {
+		try {
+			localStorage.setItem(ROSTER_GROUP_STORAGE_KEY, groupMode);
+		} catch {
+			// ignore storage restrictions
+		}
+	}, [groupMode]);
+
 	const charactersSorted = useMemo(() => {
 		const ts = (d: unknown) => (typeof d === 'string' || typeof d === 'number' ? new Date(d).getTime() || 0 : 0);
 		return [...characters].sort((a, b) => {
@@ -456,6 +488,108 @@ export function Roster({
 		if (filterMode === 'characters') return matchingCharacters.filter((c) => !c.isTemplate);
 		return matchingCharacters;
 	}, [matchingCharacters, filterMode]);
+
+	const allRosterTags = useMemo(() => {
+		const map = new Map<string, string>();
+		for (const c of characters) {
+			if (!Array.isArray(c.tags)) continue;
+			for (const raw of c.tags) {
+				const t = String(raw || '').trim();
+				if (!t) continue;
+				const key = t.toLowerCase();
+				if (!map.has(key)) map.set(key, t);
+			}
+		}
+		return [...map.values()].sort((a, b) => a.localeCompare(b));
+	}, [characters]);
+
+	const groupedCharacters = useMemo(() => {
+		if (groupMode === 'none') return [];
+		const buckets = new Map<string, { key: string; label: string; isFallback: boolean; items: Character[] }>();
+		const pushTo = (key: string, label: string, isFallback: boolean, ch: Character) => {
+			let b = buckets.get(key);
+			if (!b) {
+				b = { key, label, isFallback, items: [] };
+				buckets.set(key, b);
+			}
+			b.items.push(ch);
+		};
+		for (const ch of charactersFiltered) {
+			if (groupMode === 'game') {
+				const game = getCuriosityGame(ch).trim();
+				if (game) {
+					pushTo(`game:${game.toLowerCase()}`, game, false, ch);
+				} else {
+					pushTo('game:__none__', 'No Game', true, ch);
+				}
+			} else {
+				const rawTags = Array.isArray(ch.tags)
+					? ch.tags.map((t) => String(t || '').trim()).filter((t) => t.length > 0)
+					: [];
+				const seenForChar = new Set<string>();
+				for (const t of rawTags) {
+					const low = t.toLowerCase();
+					if (seenForChar.has(low)) continue;
+					seenForChar.add(low);
+					const canonical = buckets.get(`tag:${low}`)?.label || t;
+					pushTo(`tag:${low}`, canonical, false, ch);
+				}
+				if (seenForChar.size === 0) {
+					pushTo('tag:__untagged__', 'Untagged', true, ch);
+				}
+			}
+		}
+		return [...buckets.values()].sort((a, b) => {
+			if (a.isFallback !== b.isFallback) return a.isFallback ? 1 : -1;
+			return a.label.localeCompare(b.label);
+		});
+	}, [charactersFiltered, groupMode]);
+
+	function toggleGroupCollapse(groupKey: string) {
+		setCollapsedGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
+	}
+
+	function toggleTagEditor(charId: string) {
+		setEditingTagsCharId((prev) => (prev === charId ? null : charId));
+		setTagDraft('');
+	}
+
+	function addTagsToCharacter(character: Character, rawInput: string) {
+		if (!onUpdateCharacterTags) return;
+		const existing = Array.isArray(character.tags) ? character.tags : [];
+		const additions = rawInput
+			.split(',')
+			.map((t) => t.trim())
+			.filter(Boolean);
+		if (additions.length === 0) return;
+		const seen = new Set<string>();
+		const merged: string[] = [];
+		for (const tag of [...existing, ...additions]) {
+			const normalized = tag.trim();
+			if (!normalized) continue;
+			const key = normalized.toLowerCase();
+			if (seen.has(key)) continue;
+			seen.add(key);
+			merged.push(normalized);
+		}
+		onUpdateCharacterTags(character.id, merged);
+		setTagDraft('');
+	}
+
+	function removeTagFromCharacter(character: Character, tagToRemove: string) {
+		if (!onUpdateCharacterTags) return;
+		const existing = Array.isArray(character.tags) ? character.tags : [];
+		const low = tagToRemove.trim().toLowerCase();
+		onUpdateCharacterTags(
+			character.id,
+			existing.filter(
+				(t) =>
+					String(t || '')
+						.trim()
+						.toLowerCase() !== low,
+			),
+		);
+	}
 
 	const customTemplates = useMemo<SheetTemplate[]>(
 		() => (sheetTemplates || []).filter((t) => Boolean(t?.userSaved)),
@@ -986,49 +1120,71 @@ export function Roster({
 							</div>
 						</div>
 
-						<div className="roster-filter-tabs" role="group" aria-label="Filter sheets">
-							<Button
-								variant={filterMode === 'all' ? 'default' : 'outline'}
-								size="sm"
-								className={cn(
-									filterMode === 'all' &&
-										'active text-primary-foreground [&_.tab-count]:text-primary-foreground [&_.tab-count]:opacity-100',
-									'h-auto rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide',
-									FOCUS_RING,
-								)}
-								aria-pressed={filterMode === 'all'}
-								onClick={() => setFilterMode('all')}
-							>
-								All <span className="tab-count">({allCount})</span>
-							</Button>
-							<Button
-								variant={filterMode === 'characters' ? 'default' : 'outline'}
-								size="sm"
-								className={cn(
-									filterMode === 'characters' &&
-										'active text-primary-foreground [&_.tab-count]:text-primary-foreground [&_.tab-count]:opacity-100',
-									'h-auto rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide',
-									FOCUS_RING,
-								)}
-								aria-pressed={filterMode === 'characters'}
-								onClick={() => setFilterMode('characters')}
-							>
-								Curiosities <span className="tab-count">({characterCount})</span>
-							</Button>
-							<Button
-								variant={filterMode === 'templates' ? 'default' : 'outline'}
-								size="sm"
-								className={cn(
-									filterMode === 'templates' &&
-										'active text-primary-foreground [&_.tab-count]:text-primary-foreground [&_.tab-count]:opacity-100',
-									'h-auto rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide',
-									FOCUS_RING,
-								)}
-								aria-pressed={filterMode === 'templates'}
-								onClick={() => setFilterMode('templates')}
-							>
-								Templates <span className="tab-count">({templateCount})</span>
-							</Button>
+						<div className="roster-bar-rows">
+							<div className="roster-filter-tabs" role="group" aria-label="Filter sheets">
+								<Button
+									variant={filterMode === 'all' ? 'default' : 'outline'}
+									size="sm"
+									className={cn(
+										filterMode === 'all' &&
+											'active text-primary-foreground [&_.tab-count]:text-primary-foreground [&_.tab-count]:opacity-100',
+										'h-auto rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide',
+										FOCUS_RING,
+									)}
+									aria-pressed={filterMode === 'all'}
+									onClick={() => setFilterMode('all')}
+								>
+									All <span className="tab-count">({allCount})</span>
+								</Button>
+								<Button
+									variant={filterMode === 'characters' ? 'default' : 'outline'}
+									size="sm"
+									className={cn(
+										filterMode === 'characters' &&
+											'active text-primary-foreground [&_.tab-count]:text-primary-foreground [&_.tab-count]:opacity-100',
+										'h-auto rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide',
+										FOCUS_RING,
+									)}
+									aria-pressed={filterMode === 'characters'}
+									onClick={() => setFilterMode('characters')}
+								>
+									Curiosities <span className="tab-count">({characterCount})</span>
+								</Button>
+								<Button
+									variant={filterMode === 'templates' ? 'default' : 'outline'}
+									size="sm"
+									className={cn(
+										filterMode === 'templates' &&
+											'active text-primary-foreground [&_.tab-count]:text-primary-foreground [&_.tab-count]:opacity-100',
+										'h-auto rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide',
+										FOCUS_RING,
+									)}
+									aria-pressed={filterMode === 'templates'}
+									onClick={() => setFilterMode('templates')}
+								>
+									Templates <span className="tab-count">({templateCount})</span>
+								</Button>
+							</div>
+
+							<div className="roster-group-tabs" role="group" aria-label="Group sheets">
+								<span className="roster-group-tabs-label">Group</span>
+								{(['none', 'game', 'tag'] as const).map((gm) => (
+									<Button
+										key={gm}
+										variant={groupMode === gm ? 'default' : 'outline'}
+										size="sm"
+										className={cn(
+											groupMode === gm && 'active text-primary-foreground',
+											'h-auto rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide',
+											FOCUS_RING,
+										)}
+										aria-pressed={groupMode === gm}
+										onClick={() => setGroupMode(gm)}
+									>
+										{gm === 'none' ? 'None' : gm === 'game' ? 'Game' : 'Tag'}
+									</Button>
+								))}
+							</div>
 						</div>
 					</div>
 				)}
@@ -1146,21 +1302,28 @@ export function Roster({
 					</Card>
 				) : null}
 
-				{/* CHARACTER LIST */}
-				{charactersFiltered.length > 0 && (
-					<ul className="roster-list">
-						{charactersFiltered.map((character) => {
+				{/* CHARACTER LIST / GROUPED SECTIONS */}
+				{charactersFiltered.length > 0 &&
+					(() => {
+						const renderRosterCard = (character: Character, keyPrefix = '') => {
 							const game = getCuriosityGame(character);
 							const thumbUrl = getCuriosityThumbnailUrl(character);
 							const safeThumb = thumbUrl ? safeImageUrl(thumbUrl) : '';
 							const alignment = getView(getCuriosityPortrait(character))?.alignment || 'center';
 							const displayTitle = character.name || game || 'Unnamed';
 							const description = getIdentityText(character, 'description');
+							const charTags = Array.isArray(character.tags) ? character.tags : [];
+							const isEditingTags = editingTagsCharId === character.id;
+							const tagSuggestions = isEditingTags
+								? allRosterTags
+										.filter((rt) => !charTags.some((ct) => ct.toLowerCase() === rt.toLowerCase()))
+										.slice(0, 5)
+								: [];
 
 							return (
 								<li
 									className="roster-item border-border bg-card text-card-foreground shadow-xs transition-all hover:border-primary/40 hover:shadow-md"
-									key={character.id}
+									key={`${keyPrefix}${character.id}`}
 								>
 									<div className="roster-item-media">
 										<button
@@ -1227,28 +1390,107 @@ export function Roster({
 									<div className="roster-item-body">
 										{description && <div className="roster-description">{description}</div>}
 
-										{Array.isArray(character.tags) && character.tags.length > 0 && (
+										{(charTags.length > 0 || Boolean(onUpdateCharacterTags)) && (
 											<div className="roster-tags">
-												{character.tags.map((tag, tIdx) => (
-													<Button
-														variant="outline"
-														size="xs"
-														className={cn(
-															'roster-tag-chip h-auto rounded-full px-2 py-0.5 text-xs font-semibold',
-															FOCUS_RING,
+												{charTags.map((tag, tIdx) => (
+													<span className="roster-tag-chip-wrap" key={`${character.id}-tag-${tIdx}`}>
+														<Button
+															variant="outline"
+															size="xs"
+															className={cn(
+																'roster-tag-chip h-auto rounded-full px-2 py-0.5 text-xs font-semibold',
+																FOCUS_RING,
+															)}
+															onClick={(e) => {
+																e.stopPropagation();
+																setRosterSearch(tag);
+															}}
+															title={`Filter by tag ${tag}`}
+														>
+															<Tag className="size-3" aria-hidden="true" />
+															<span>{tag}</span>
+														</Button>
+														{isEditingTags && onUpdateCharacterTags && (
+															<button
+																type="button"
+																className={cn('roster-tag-remove-btn', FOCUS_RING)}
+																aria-label={`Remove tag ${tag} from ${displayTitle}`}
+																onClick={(e) => {
+																	e.stopPropagation();
+																	removeTagFromCharacter(character, tag);
+																}}
+															>
+																<X className="size-3" aria-hidden="true" />
+															</button>
 														)}
-														key={`${character.id}-tag-${tIdx}`}
+													</span>
+												))}
+												{onUpdateCharacterTags && (
+													<button
+														type="button"
+														className={cn('roster-tag-add-toggle', isEditingTags && 'is-open', FOCUS_RING)}
+														aria-expanded={isEditingTags}
+														aria-label={
+															isEditingTags ? `Done editing tags for ${displayTitle}` : `Tag editor for ${displayTitle}`
+														}
 														onClick={(e) => {
 															e.stopPropagation();
-															setRosterSearch(tag);
+															toggleTagEditor(character.id);
 														}}
-														title={`Filter by tag ${tag}`}
 													>
-														<Tag className="size-3" aria-hidden="true" />
-														<span>{tag}</span>
-													</Button>
-												))}
+														<Plus className="size-3" aria-hidden="true" />
+														<span>{isEditingTags ? 'Done' : 'Tag'}</span>
+													</button>
+												)}
 											</div>
+										)}
+
+										{isEditingTags && onUpdateCharacterTags && (
+											<form
+												className="roster-tag-editor"
+												onClick={(e) => e.stopPropagation()}
+												onSubmit={(e) => {
+													e.preventDefault();
+													addTagsToCharacter(character, tagDraft);
+												}}
+											>
+												<div className="roster-tag-editor-row">
+													<input
+														type="text"
+														className={cn('roster-tag-input', FOCUS_RING)}
+														value={tagDraft}
+														onChange={(e) => setTagDraft(e.target.value)}
+														onKeyDown={(e) => {
+															if (e.key === 'Escape') {
+																e.stopPropagation();
+																setEditingTagsCharId(null);
+																setTagDraft('');
+															}
+														}}
+														placeholder="Add tag..."
+														aria-label={`Add tag to ${displayTitle}`}
+														autoFocus
+													/>
+													<Button type="submit" size="xs" className={cn('h-8 px-2.5 text-xs font-bold', FOCUS_RING)}>
+														Add
+													</Button>
+												</div>
+												{tagSuggestions.length > 0 && (
+													<div className="roster-tag-suggestions">
+														{tagSuggestions.map((sug) => (
+															<button
+																key={sug}
+																type="button"
+																className={cn('roster-tag-suggestion-btn', FOCUS_RING)}
+																onClick={() => addTagsToCharacter(character, sug)}
+															>
+																<Plus className="size-3" aria-hidden="true" />
+																<span>{sug}</span>
+															</button>
+														))}
+													</div>
+												)}
+											</form>
 										)}
 
 										<div className="roster-item-button-container">
@@ -1388,9 +1630,61 @@ export function Roster({
 									</div>
 								</li>
 							);
-						})}
-					</ul>
-				)}
+						};
+
+						if (groupMode !== 'none') {
+							return (
+								<div className="roster-groups">
+									{groupedCharacters.map((group) => {
+										const isCollapsed = Boolean(collapsedGroups[group.key]);
+										const playableIds = group.items.filter((c) => !c.isTemplate).map((c) => c.id);
+										return (
+											<section key={group.key} className="roster-group" aria-label={group.label}>
+												<div className="roster-group-header">
+													<button
+														type="button"
+														className={cn('roster-group-toggle', FOCUS_RING)}
+														aria-expanded={!isCollapsed}
+														onClick={() => toggleGroupCollapse(group.key)}
+													>
+														{isCollapsed ? (
+															<ChevronRight className="size-4" aria-hidden="true" />
+														) : (
+															<ChevronDown className="size-4" aria-hidden="true" />
+														)}
+														<h2 className="roster-group-title">{group.label}</h2>
+														<span className="roster-group-count">({group.items.length})</span>
+													</button>
+													{playableIds.length > 0 && onOpenGroup && (
+														<Button
+															variant="interactive"
+															size="sm"
+															className={cn(
+																'roster-group-open-btn h-auto min-h-9 rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide',
+																FOCUS_RING,
+															)}
+															aria-label={`Open ${group.label} in session`}
+															onClick={() => onOpenGroup(playableIds, group.label)}
+														>
+															<FolderOpen className="size-3.5" aria-hidden="true" />
+															<span>Open Group</span>
+														</Button>
+													)}
+												</div>
+												{!isCollapsed && (
+													<ul className="roster-list">
+														{group.items.map((c) => renderRosterCard(c, `${group.key}-`))}
+													</ul>
+												)}
+											</section>
+										);
+									})}
+								</div>
+							);
+						}
+
+						return <ul className="roster-list">{charactersFiltered.map((c) => renderRosterCard(c))}</ul>;
+					})()}
 
 				{/* CUSTOM SET PRESETS GALLERY */}
 				{effectiveCustomPresets && effectiveCustomPresets.length > 0 && (

@@ -1,16 +1,8 @@
-import {
-	useCallback,
-	useEffect,
-	useLayoutEffect,
-	useMemo,
-	useRef,
-	useState,
-	type KeyboardEvent,
-	type MouseEvent,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { CommandInput as CmdkInput } from 'cmdk';
 import {
 	Bookmark,
+	Copy,
 	Dices,
 	Download,
 	Layers,
@@ -51,6 +43,7 @@ const FOCUS_RING = 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:o
 
 type PaletteIconKind =
 	| 'bookmark'
+	| 'copy'
 	| 'layers'
 	| 'dices'
 	| 'lightbulb'
@@ -67,6 +60,8 @@ function PaletteIcon({ kind }: { kind: PaletteIconKind }) {
 	switch (kind) {
 		case 'bookmark':
 			return <Bookmark className="size-4" aria-hidden="true" />;
+		case 'copy':
+			return <Copy className="size-4" aria-hidden="true" />;
 		case 'layers':
 			return <Layers className="size-4" aria-hidden="true" />;
 		case 'dices':
@@ -133,6 +128,7 @@ export interface CommandPaletteProps {
 	onSelectElement?: (selector: EditingPath) => void;
 	onNavigate?: (mode: string, submode: string | null) => void;
 	onLoadCharacter?: (id: string) => void;
+	onDuplicateCharacter?: (characterID: string) => void;
 	onExportCharacter?: (id: string) => void;
 	onToggleTheme?: () => void;
 }
@@ -202,6 +198,7 @@ export function CommandPalette({
 	onSelectElement,
 	onNavigate,
 	onLoadCharacter,
+	onDuplicateCharacter,
 	onExportCharacter,
 	onToggleTheme,
 }: CommandPaletteProps) {
@@ -209,6 +206,7 @@ export function CommandPalette({
 	const [activeIndex, setActiveIndex] = useState(0);
 	const inputRef = useRef<HTMLInputElement | null>(null);
 	const listRef = useRef<HTMLDivElement | null>(null);
+	const shiftSelectRef = useRef(false);
 
 	useLayoutEffect(() => {
 		const el = inputRef.current;
@@ -481,6 +479,13 @@ export function CommandPalette({
 			);
 			if (ch.id) {
 				items.push(
+					makeAction('duplicate-character', 'copy', 'Duplicate Curiosity', 'Clone active sheet into session', [
+						'duplicate',
+						'clone',
+						'copy',
+						'gmc',
+						'npc',
+					]),
 					makeAction('export-json', 'download', 'Export Character JSON', 'Download .character.curio.json file', [
 						'export',
 						'download',
@@ -643,6 +648,7 @@ export function CommandPalette({
 			if (item.actionId === 'play') onNavigate?.('character', 'play');
 			else if (item.actionId === 'edit') onNavigate?.('character', 'edit');
 			else if (item.actionId === 'print') onNavigate?.('character', 'print');
+			else if (item.actionId === 'duplicate-character' && character?.id) onDuplicateCharacter?.(character.id);
 			else if (item.actionId === 'export-json' && character?.id) onExportCharacter?.(character.id);
 			else if (item.actionId === 'roster') onNavigate?.('roster', null);
 			else if (item.actionId === 'toggle-pool-side') onTogglePoolSide?.();
@@ -697,9 +703,10 @@ export function CommandPalette({
 		onClose?.();
 	}
 
-	function handleOptionClick(item: PaletteItem, event: MouseEvent<HTMLDivElement>) {
-		event.stopPropagation();
-		activateItem(item, event.shiftKey);
+	function handleOptionSelect(item: PaletteItem) {
+		const keepOpen = shiftSelectRef.current;
+		shiftSelectRef.current = false;
+		activateItem(item, keepOpen);
 	}
 
 	function clearQuery() {
@@ -860,7 +867,10 @@ export function CommandPalette({
 								idx === safeActiveIndex && 'is-active',
 							)}
 							onMouseEnter={() => setActiveIndex(idx)}
-							onClick={(e) => handleOptionClick(item, e)}
+							onPointerDown={(e) => {
+								shiftSelectRef.current = e.shiftKey;
+							}}
+							onSelect={() => handleOptionSelect(item)}
 						>
 							<span className="palette-option-icon inline-flex items-center justify-center text-primary">
 								<PaletteIcon kind={item.icon} />

@@ -385,7 +385,7 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 		d.showToast(`Deleted all ${count} characters`);
 	}, []);
 
-	const duplicateCharacter = useCallback((id: string) => {
+	const duplicateCharacter = useCallback((id: string, options?: { open?: boolean }) => {
 		const d = depsRef.current;
 		const curChars = d.getLatestCharacters?.() ?? d.characters;
 		const original = curChars.find((characterData) => characterData.id === id);
@@ -404,6 +404,98 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 		characterData.dateTouched = now;
 
 		const nextChars = [...curChars, characterData];
+		if (options?.open) {
+			d.manuallyRemovedPoolKeys.delete('owner:' + String(characterData.id));
+			const nextOpen = d.openCharacterIDs.includes(characterData.id)
+				? d.openCharacterIDs
+				: [...d.openCharacterIDs, characterData.id];
+			depsRef.current = {
+				...d,
+				characters: nextChars,
+				openCharacterIDs: nextOpen,
+				characterID: characterData.id,
+			};
+			d.setCharacters(nextChars);
+			d.setOpenCharacterIDs(nextOpen);
+			d.setWebTrailIds([characterData.id]);
+			d.setCharacterID(characterData.id);
+			d.saveOpenCharacterIDs(nextOpen);
+			d.syncSessionPools(null, resolveOpenCharactersFor(nextOpen, nextChars));
+			d.initHistory(characterData);
+			d.saveLocalData({
+				charactersOverride: nextChars,
+				openCharacterIDsOverride: nextOpen,
+				allowSessionCharacterSave: true,
+			});
+			d.showToast(`Duplicated "${characterData.name}"`);
+			return;
+		}
+		depsRef.current = { ...d, characters: nextChars };
+		d.setCharacters(nextChars);
+		d.saveLocalData({ charactersOverride: nextChars });
+	}, []);
+
+	const openGroupInSession = useCallback((ids: string[], groupLabel?: string) => {
+		const d = depsRef.current;
+		const curChars = d.getLatestCharacters?.() ?? d.characters;
+		const seen = new Set<string>();
+		const validIds: string[] = [];
+		for (const rawId of ids || []) {
+			if (!rawId || seen.has(rawId)) continue;
+			if (curChars.some((c) => c.id === rawId)) {
+				seen.add(rawId);
+				validIds.push(rawId);
+			}
+		}
+		if (validIds.length === 0) return;
+		if (d.previewCharacter) {
+			d.setPreviewCharacter(null);
+			d.setPreviewTemplateEntry(null);
+			d.setPreviewDismissed(true);
+		}
+		const wasAllEmpty = d.totalStagedDiceCount === 0;
+		for (const vid of validIds) {
+			d.manuallyRemovedPoolKeys.delete('owner:' + String(vid));
+		}
+		const firstId = validIds[0];
+		const firstChar = curChars.find((c) => c.id === firstId) ?? null;
+		depsRef.current = {
+			...d,
+			openCharacterIDs: validIds,
+			characterID: firstId,
+			previewCharacter: null,
+		};
+		d.setOpenCharacterIDs(validIds);
+		d.setWebTrailIds([firstId]);
+		d.setCharacterID(firstId);
+		d.touchCharacter(firstId);
+		d.saveOpenCharacterIDs(validIds);
+		d.syncSessionPools(wasAllEmpty ? firstId : null, resolveOpenCharactersFor(validIds, curChars));
+		d.persist({ openCharacterIDsOverride: validIds });
+		d.initHistory(firstChar);
+		d.setMode('character', 'play', true);
+		d.showToast(groupLabel ? `Opened ${groupLabel} (${validIds.length})` : `Opened ${validIds.length} in Play`);
+	}, []);
+
+	const updateCharacterTags = useCallback((id: string, nextTags: string[]) => {
+		const d = depsRef.current;
+		const curChars = d.getLatestCharacters?.() ?? d.characters;
+		const idx = curChars.findIndex((c) => c.id === id);
+		if (idx === -1) return;
+		const seen = new Set<string>();
+		const normalized: string[] = [];
+		for (const raw of nextTags || []) {
+			const trimmed = String(raw || '').trim();
+			if (!trimmed) continue;
+			const key = trimmed.toLowerCase();
+			if (seen.has(key)) continue;
+			seen.add(key);
+			normalized.push(trimmed);
+		}
+		const updated = d.cloneDeep(curChars[idx]);
+		updated.tags = normalized;
+		updated.dateModified = new Date().toISOString();
+		const nextChars = curChars.map((c, i) => (i === idx ? updated : c));
 		depsRef.current = { ...d, characters: nextChars };
 		d.setCharacters(nextChars);
 		d.saveLocalData({ charactersOverride: nextChars });
@@ -672,6 +764,8 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 		deleteCharacter,
 		deleteAllCharacters,
 		duplicateCharacter,
+		openGroupInSession,
+		updateCharacterTags,
 		loadCharacter,
 		importCharacter,
 		exportCharacter,

@@ -163,7 +163,9 @@ export interface AppImperativeHandle {
 	toggleTemplate: (characterId: string) => void;
 	deleteCharacter: (id: string) => void;
 	deleteAllCharacters: () => void;
-	duplicateCharacter: (id: string) => void;
+	duplicateCharacter: (id: string, options?: { open?: boolean }) => void;
+	openGroupInSession: (ids: string[], groupLabel?: string) => void;
+	updateCharacterTags: (id: string, nextTags: string[]) => void;
 	loadCharacter: (id: string, targetSubmode?: string | null) => void;
 	importSheetTemplate: (entry: SheetTemplate | null | undefined) => void;
 	applyTemplateUpdate: () => Promise<void>;
@@ -1231,6 +1233,8 @@ export function App() {
 		deleteCharacter,
 		deleteAllCharacters,
 		duplicateCharacter,
+		openGroupInSession,
+		updateCharacterTags,
 		loadCharacter,
 		importCharacter,
 		exportCharacter,
@@ -2522,6 +2526,8 @@ export function App() {
 		deleteCharacter,
 		deleteAllCharacters,
 		duplicateCharacter,
+		openGroupInSession,
+		updateCharacterTags,
 		loadCharacter,
 		importSheetTemplate,
 		applyTemplateUpdate,
@@ -2736,7 +2742,9 @@ export function App() {
 			toggleTemplate: (cid) => latestApiRef.current.toggleTemplate(cid),
 			deleteCharacter: (id) => latestApiRef.current.deleteCharacter(id),
 			deleteAllCharacters: () => latestApiRef.current.deleteAllCharacters(),
-			duplicateCharacter: (id) => latestApiRef.current.duplicateCharacter(id),
+			duplicateCharacter: (id, opts) => latestApiRef.current.duplicateCharacter(id, opts),
+			openGroupInSession: (ids, lbl) => latestApiRef.current.openGroupInSession(ids, lbl),
+			updateCharacterTags: (id, tags) => latestApiRef.current.updateCharacterTags(id, tags),
 			loadCharacter: (id, s) => latestApiRef.current.loadCharacter(id, s),
 			importSheetTemplate: (e) => latestApiRef.current.importSheetTemplate(e),
 			applyTemplateUpdate: () => latestApiRef.current.applyTemplateUpdate(),
@@ -3226,6 +3234,8 @@ export function App() {
 										onLoadCharacter={loadCharacter}
 										onPlayCharacter={(id) => loadCharacter(id, 'play')}
 										onDuplicateCharacter={duplicateCharacter}
+										onOpenGroup={openGroupInSession}
+										onUpdateCharacterTags={updateCharacterTags}
 										onExportCharacter={(id) => {
 											void exportCharacter(id);
 										}}
@@ -3587,6 +3597,7 @@ export function App() {
 							onSelectElement={selectElement}
 							onNavigate={setMode}
 							onLoadCharacter={(id) => loadCharacter(id)}
+							onDuplicateCharacter={(id) => duplicateCharacter(id, { open: true })}
 							onExportCharacter={(id) => {
 								void exportCharacter(id);
 							}}

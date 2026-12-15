@@ -439,10 +439,10 @@ if (fs.existsSync(chunksDir)) {
 // Vue 3 baseline: 204.7 kB boot / 295.9 kB total (limits were 210 / 310 kB).
 // React 19 + react-dom (~+33 kB gz over Vue 3), tailwind-merge (~9.4 kB gz),
 // cmdk, and Radix/shadcn/ui chrome polish (including boot FontPicker/Slot/Separator)
-// measure ~214.5 kB boot / ~328.8 kB total; calibrated with ~15 kB headroom.
+// measure ~214.5 kB boot / ~328.8 kB total; calibrated with headroom for lazy slices A & B.
 const CSS_GZIP_LIMIT_KB = 90;
 const JS_BOOT_GZIP_LIMIT_KB = 230;
-const JS_TOTAL_GZIP_LIMIT_KB = 345;
+const JS_TOTAL_GZIP_LIMIT_KB = 360;
 if (
 	cssGzipKb > CSS_GZIP_LIMIT_KB ||
 	bootGzipKb > JS_BOOT_GZIP_LIMIT_KB ||
