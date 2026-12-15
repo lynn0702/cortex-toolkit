@@ -22,6 +22,7 @@ export type ShareHashRoute =
 	| { type: 'stateless'; token: string }
 	| { type: 'short-id'; id: string }
 	| { type: 'import-url'; url: string }
+	| { type: 'new-template'; templateId: string; directCreate?: boolean }
 	| { type: 'theme'; patch: ThemeDeepLinkPatch }
 	| { type: 'share-target' };
 
@@ -248,8 +249,10 @@ export function parseSharedPayload(raw: unknown): ParsedSharedPayload | null {
 	characterCurioFunctions.assignLids(materialized);
 
 	const view = getView(materialized);
+	const listing = view?.listing && typeof view.listing === 'object' ? (view.listing as Record<string, unknown>) : null;
 	const title =
 		(typeof materialized.name === 'string' && materialized.name.trim()) ||
+		(typeof listing?.title === 'string' && listing.title.trim()) ||
 		(typeof view?.template === 'string' && view.template.trim()) ||
 		(kind === 'template' ? 'Shared Template' : 'Shared Character');
 
@@ -591,7 +594,14 @@ export async function fetchSharedById(shareId: string, apiBase?: string): Promis
 
 export function isAllowedExternalShareUrl(rawUrl: string): URL | null {
 	try {
-		const parsed = new URL(rawUrl);
+		let parsed = new URL(String(rawUrl || '').trim());
+		if (parsed.protocol === 'https:' && parsed.hostname === 'github.com') {
+			const match = /^\/([^/]+)\/([^/]+)\/blob\/(.+)$/.exec(parsed.pathname);
+			if (match) {
+				const [, owner, repo, rest] = match;
+				parsed = new URL(`https://raw.githubusercontent.com/${owner}/${repo}/${rest}`);
+			}
+		}
 		if (parsed.protocol === 'https:') return parsed;
 		if (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) {
 			return parsed;
@@ -723,6 +733,28 @@ export function parseShareHashRoute(hash: string): ShareHashRoute | null {
 	if (clean.startsWith('theme?')) {
 		const patch = parseThemeDeepLink(clean.slice('theme?'.length));
 		return patch ? { type: 'theme', patch } : null;
+	}
+	if (clean.startsWith('new/')) {
+		const afterNew = clean.slice('new/'.length).split('#')[0];
+		const qIdx = afterNew.indexOf('?');
+		const rawId = qIdx === -1 ? afterNew : afterNew.slice(0, qIdx);
+		const query = qIdx === -1 ? '' : afterNew.slice(qIdx + 1);
+		if (!rawId || rawId.includes('/')) return null;
+		let templateId = '';
+		try {
+			templateId = decodeURIComponent(rawId).trim();
+		} catch {
+			return null;
+		}
+		if (!templateId || templateId.includes('/') || templateId.includes('..') || /[<>]/.test(templateId)) {
+			return null;
+		}
+		const params = new URLSearchParams(query);
+		const directCreate =
+			params.get('create') === '1' || params.get('create') === 'true' || params.get('mode') === 'create';
+		return directCreate
+			? { type: 'new-template', templateId, directCreate: true }
+			: { type: 'new-template', templateId };
 	}
 	return null;
 }

@@ -83,6 +83,7 @@ export interface StudioPanelProps {
 	namedPools?: NamedPool[];
 	activePoolId?: string;
 	poolVersion?: number;
+	combineSeparate?: boolean;
 	viewY?: number | null;
 	drawerState?: 'staged' | 'split' | 'full';
 	sheetTab?: StudioSheetTab;
@@ -109,6 +110,7 @@ export interface StudioPanelProps {
 	onPoolMutate?: () => void;
 	onRequestOpenRoller?: () => void;
 	onOutcomeChange?: (snapshot: RollerOutcomeSnapshot) => void;
+	onCombineSeparateChange?: (checked: boolean) => void;
 }
 
 const SHEET_TABS: { key: StudioSheetTab; Icon: LucideIcon; label: string }[] = [
@@ -138,6 +140,7 @@ export const StudioPanel = forwardRef<StudioPanelHandle, StudioPanelProps>(funct
 		namedPools,
 		activePoolId,
 		poolVersion = 0,
+		combineSeparate,
 		drawerState,
 		sheetTab: controlledSheetTab,
 		children,
@@ -163,6 +166,7 @@ export const StudioPanel = forwardRef<StudioPanelHandle, StudioPanelProps>(funct
 		onPoolMutate,
 		onRequestOpenRoller,
 		onOutcomeChange,
+		onCombineSeparateChange,
 	},
 	forwardedRef,
 ) {
@@ -807,6 +811,7 @@ export const StudioPanel = forwardRef<StudioPanelHandle, StudioPanelProps>(funct
 						namedPools={namedPools}
 						activePoolId={activePoolId}
 						poolVersion={poolVersion}
+						combineSeparate={combineSeparate}
 						curiosities={curiosities}
 						character={character}
 						onAddDie={onAddDie}
@@ -822,6 +827,7 @@ export const StudioPanel = forwardRef<StudioPanelHandle, StudioPanelProps>(funct
 						onPoolMutate={onPoolMutate}
 						onRequestOpenRoller={onRequestOpenRoller}
 						onOutcomeChange={onOutcomeChange}
+						onCombineSeparateChange={onCombineSeparateChange}
 					/>
 				</div>
 

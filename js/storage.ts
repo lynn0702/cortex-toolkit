@@ -22,6 +22,41 @@ export interface SheetTemplateRecord {
 	[key: string]: unknown;
 }
 
+export interface CommunityCatalogEntryRecord {
+	id: string;
+	title: string;
+	subtitle?: string;
+	genre?: string;
+	author?: string;
+	description?: string;
+	url: string;
+	sourceUrl?: string;
+	tags?: string[];
+	traitSetNames?: string[];
+	heroImage?: string;
+	feedId: string;
+	feedTitle: string;
+}
+
+export interface CommunityCatalogFeedRecord {
+	id: string;
+	url: string;
+	title: string;
+	description?: string;
+	homepage?: string;
+	addedAt: string;
+	lastSyncedAt?: string;
+	lastError?: string;
+	entries: CommunityCatalogEntryRecord[];
+}
+
+export interface PortableWorkspaceSettings {
+	rosterGroupBy?: 'none' | 'game' | 'tag';
+	playPillars?: boolean;
+	combineSeparate?: boolean;
+	communityFeeds?: CommunityCatalogFeedRecord[];
+}
+
 export interface CharacterPreferences {
 	setOrder?: string[];
 	traitOrders?: Record<string, string[]>;

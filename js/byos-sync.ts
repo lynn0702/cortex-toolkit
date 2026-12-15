@@ -6,9 +6,11 @@ import type { StorageProvider } from './byos-providers.ts';
 import { characterCurioFunctions, type SetPresetEntry } from './functions.ts';
 import type { Character } from './model.ts';
 import { parseSharedPayload } from './share.ts';
-import { characterCurioStorage } from './storage.ts';
+import { mergePortableSettings, normalizePortableSettings } from './portable-settings.ts';
+import { characterCurioStorage, type PortableWorkspaceSettings } from './storage.ts';
 
 export const PRESETS_VAULT_PATH = 'presets.curio.json';
+export const SETTINGS_VAULT_PATH = 'settings.curio.json';
 
 const LEDGER_PREFIX = 'characterCurioVaultLedger:';
 
@@ -20,6 +22,7 @@ export interface SyncLedgerEntry {
 export interface SyncLedger {
 	entities: Record<string, SyncLedgerEntry>;
 	presetsHash?: string;
+	settingsHash?: string;
 }
 
 export type VaultConflictReason = 'both-modified' | 'local-modified-remote-deleted' | 'remote-modified-local-deleted';
@@ -36,6 +39,8 @@ export interface VaultConflict {
 export interface SyncVaultResult {
 	nextCharacters: Character[];
 	nextPresets: SetPresetEntry[];
+	nextSettings: PortableWorkspaceSettings;
+	settingsChanged: boolean;
 	pushed: number;
 	pulled: number;
 	deletedLocal: number;
@@ -116,6 +121,27 @@ function computePresetsHash(presets: SetPresetEntry[]): string {
 	return stableHashString(JSON.stringify(normalized));
 }
 
+function computeSettingsHash(settings: PortableWorkspaceSettings): string {
+	const norm = normalizePortableSettings(settings);
+	return stableHashString(
+		JSON.stringify({
+			rosterGroupBy: norm.rosterGroupBy ?? null,
+			playPillars: norm.playPillars ?? null,
+			combineSeparate: norm.combineSeparate ?? null,
+			communityFeeds: norm.communityFeeds ?? [],
+		}),
+	);
+}
+
+function hasAnyPortableSetting(settings: PortableWorkspaceSettings): boolean {
+	return Boolean(
+		(settings.communityFeeds && settings.communityFeeds.length > 0) ||
+		(settings.rosterGroupBy && settings.rosterGroupBy !== 'none') ||
+		settings.playPillars === true ||
+		settings.combineSeparate === true,
+	);
+}
+
 export function readSyncLedger(providerKey: string): SyncLedger {
 	try {
 		if (typeof localStorage === 'undefined') return { entities: {} };
@@ -128,6 +154,7 @@ export function readSyncLedger(providerKey: string): SyncLedger {
 		return {
 			entities: { ...parsed.entities },
 			...(typeof parsed.presetsHash === 'string' ? { presetsHash: parsed.presetsHash } : {}),
+			...(typeof parsed.settingsHash === 'string' ? { settingsHash: parsed.settingsHash } : {}),
 		};
 	} catch {
 		return { entities: {} };
@@ -172,20 +199,28 @@ export async function syncWithVault({
 	providerKey,
 	localCharacters,
 	localPresets,
+	localSettings,
 }: {
 	provider: StorageProvider;
 	providerKey: string;
 	localCharacters: Character[];
 	localPresets: SetPresetEntry[];
+	localSettings?: PortableWorkspaceSettings;
 }): Promise<SyncVaultResult> {
 	const prevLedger = readSyncLedger(providerKey);
-	const nextLedger: SyncLedger = { entities: { ...prevLedger.entities }, presetsHash: prevLedger.presetsHash };
+	const nextLedger: SyncLedger = {
+		entities: { ...prevLedger.entities },
+		presetsHash: prevLedger.presetsHash,
+		settingsHash: prevLedger.settingsHash,
+	};
 	const warnings: string[] = [];
 
 	const entries = await provider.listFiles();
 	const remoteById = new Map<string, { char: Character; path: string; hash: string }>();
 	let remotePresets: SetPresetEntry[] | null = null;
 	let hasRemotePresetsFile = false;
+	let remoteSettings: PortableWorkspaceSettings = {};
+	let hasRemoteSettingsFile = false;
 
 	for (const entry of entries) {
 		if (entry.path === PRESETS_VAULT_PATH) {
@@ -201,6 +236,21 @@ export async function syncWithVault({
 				remotePresets = characterCurioStorage.normalizePresets(list);
 			} catch {
 				warnings.push(`Skipped invalid ${PRESETS_VAULT_PATH}`);
+			}
+			continue;
+		}
+		if (entry.path === SETTINGS_VAULT_PATH) {
+			hasRemoteSettingsFile = true;
+			try {
+				const raw = await provider.readFile(entry.path);
+				const parsed = JSON.parse(raw) as unknown;
+				const inner =
+					parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'settings' in parsed
+						? (parsed as { settings: unknown }).settings
+						: parsed;
+				remoteSettings = normalizePortableSettings(inner);
+			} catch {
+				warnings.push(`Skipped invalid ${SETTINGS_VAULT_PATH}`);
 			}
 			continue;
 		}
@@ -357,11 +407,66 @@ export async function syncWithVault({
 		await provider.writeFile(PRESETS_VAULT_PATH, JSON.stringify({ version: '0.2', presets: nextPresets }, null, 2));
 	}
 	nextLedger.presetsHash = nextPresetsHash;
+
+	// Sync portable workspace settings cleanly (3-way diff + feed union merge)
+	const localNormSettings = normalizePortableSettings(localSettings);
+	const localSettingsHash = computeSettingsHash(localNormSettings);
+	const remoteSettingsHash = hasRemoteSettingsFile ? computeSettingsHash(remoteSettings) : '';
+	const baseSettingsHash = prevLedger.settingsHash;
+	let nextSettings: PortableWorkspaceSettings = localNormSettings;
+	let settingsChanged = false;
+
+	if (!hasRemoteSettingsFile) {
+		if (hasAnyPortableSetting(localNormSettings)) {
+			await provider.writeFile(
+				SETTINGS_VAULT_PATH,
+				JSON.stringify({ version: '0.2', settings: localNormSettings }, null, 2),
+			);
+			nextLedger.settingsHash = localSettingsHash;
+		}
+	} else if (!baseSettingsHash) {
+		nextSettings = mergePortableSettings(localNormSettings, remoteSettings, true);
+		const mergedHash = computeSettingsHash(nextSettings);
+		if (mergedHash !== remoteSettingsHash) {
+			await provider.writeFile(
+				SETTINGS_VAULT_PATH,
+				JSON.stringify({ version: '0.2', settings: nextSettings }, null, 2),
+			);
+		}
+		settingsChanged = mergedHash !== localSettingsHash;
+		nextLedger.settingsHash = mergedHash;
+	} else if (localSettingsHash === remoteSettingsHash) {
+		nextLedger.settingsHash = localSettingsHash;
+	} else if (localSettingsHash === baseSettingsHash && remoteSettingsHash !== baseSettingsHash) {
+		nextSettings = remoteSettings;
+		settingsChanged = true;
+		nextLedger.settingsHash = remoteSettingsHash;
+	} else if (remoteSettingsHash === baseSettingsHash && localSettingsHash !== baseSettingsHash) {
+		await provider.writeFile(
+			SETTINGS_VAULT_PATH,
+			JSON.stringify({ version: '0.2', settings: localNormSettings }, null, 2),
+		);
+		nextLedger.settingsHash = localSettingsHash;
+	} else {
+		nextSettings = mergePortableSettings(localNormSettings, remoteSettings, false);
+		const mergedHash = computeSettingsHash(nextSettings);
+		if (mergedHash !== remoteSettingsHash) {
+			await provider.writeFile(
+				SETTINGS_VAULT_PATH,
+				JSON.stringify({ version: '0.2', settings: nextSettings }, null, 2),
+			);
+		}
+		settingsChanged = mergedHash !== localSettingsHash;
+		nextLedger.settingsHash = mergedHash;
+	}
+
 	writeSyncLedger(providerKey, nextLedger);
 
 	return {
 		nextCharacters: orderedChars,
 		nextPresets,
+		nextSettings,
+		settingsChanged,
 		pushed,
 		pulled,
 		deletedLocal,
@@ -388,7 +493,7 @@ export async function resolveVaultConflict({
 	ledger?: SyncLedger;
 }): Promise<{ nextCharacters: Character[]; ledger: SyncLedger }> {
 	const nextLedger: SyncLedger = ledger
-		? { entities: { ...ledger.entities }, presetsHash: ledger.presetsHash }
+		? { entities: { ...ledger.entities }, presetsHash: ledger.presetsHash, settingsHash: ledger.settingsHash }
 		: readSyncLedger(providerKey);
 	let nextChars = localCharacters.slice();
 

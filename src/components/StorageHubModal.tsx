@@ -1,5 +1,6 @@
 import {
 	AlertTriangle,
+	BookOpen,
 	Check,
 	Cloud,
 	Download,
@@ -66,6 +67,7 @@ export interface StorageHubModalProps {
 	onImportFiles: (files: FileList | File[]) => void;
 	onDeleteAll: () => void;
 	onOpenCharacter?: (id: string) => void;
+	onOpenGuide?: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -115,6 +117,7 @@ export function StorageHubModal({
 	onImportFiles,
 	onDeleteAll,
 	onOpenCharacter,
+	onOpenGuide,
 }: StorageHubModalProps) {
 	const uid = useId();
 	const [activeTab, setActiveTab] = useState<StorageHubTab>(initialTab);
@@ -301,6 +304,17 @@ export function StorageHubModal({
 						aria-labelledby={`${uid}-tab-vault`}
 						className="storage-hub-panel"
 					>
+						{onOpenGuide && (
+							<div className="storage-hub-guide-row">
+								<span className="storage-hub-status-sub">
+									Keep characters, templates, presets, feeds, and settings synced across devices.
+								</span>
+								<Button type="button" variant="outline" size="sm" className={FOCUS_RING} onClick={onOpenGuide}>
+									<BookOpen className="size-3.5" aria-hidden="true" />
+									<span>Setup &amp; Migration Guide</span>
+								</Button>
+							</div>
+						)}
 						{config.activeProvider && (
 							<section className="storage-hub-status-card" aria-label="Active vault">
 								<div className="storage-hub-status-meta">

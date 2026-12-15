@@ -734,6 +734,8 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 			return characterCurioFunctions.orderCharacterKeys(o);
 		});
 		const exportedPresets = characterCurioStorage.normalizePresets(latest.customSetPresets);
+		const { extractPortableSettings } = await import('@engine/portable-settings.ts');
+		const exportedSettings = extractPortableSettings(latest.prefs);
 
 		const bundle = {
 			version: '0.2',
@@ -742,6 +744,7 @@ export function useRosterActions(deps: UseRosterActionsDeps) {
 			count: out.length,
 			characters: out,
 			presets: latest.cloneDeep(exportedPresets),
+			settings: exportedSettings,
 		};
 
 		const timestamp = new Date().getTime();

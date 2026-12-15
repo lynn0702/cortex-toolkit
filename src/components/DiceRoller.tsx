@@ -112,6 +112,7 @@ export interface DiceRollerProps {
 	namedPools?: NamedPool[];
 	activePoolId?: string;
 	poolVersion?: number;
+	combineSeparate?: boolean;
 	curiosities?: Character[];
 	character?: Character | null;
 	history?: unknown[];
@@ -129,6 +130,7 @@ export interface DiceRollerProps {
 	onPoolMutate?: () => void;
 	onRequestOpenRoller?: () => void;
 	onOutcomeChange?: (snapshot: RollerOutcomeSnapshot) => void;
+	onCombineSeparateChange?: (checked: boolean) => void;
 }
 
 function getUuid(): string {
@@ -158,6 +160,7 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 		namedPools,
 		activePoolId,
 		poolVersion = 0,
+		combineSeparate: controlledPrimaryCombineSeparate,
 		curiosities,
 		character,
 		onSettlePP,
@@ -169,11 +172,10 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 		onPoolMutate,
 		onRequestOpenRoller,
 		onOutcomeChange,
+		onCombineSeparateChange,
 	},
 	forwardedRef,
 ) {
-	const savedCombine =
-		typeof localStorage !== 'undefined' ? localStorage.getItem('characterCurioCombineSeparate') : null;
 	const newPoolInputId = useId();
 
 	const localPlayerPoolRef = useRef(new dicePoolModel.DicePool());
@@ -475,7 +477,7 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 
 	// Per-pool modifiers (backed by refs for synchronous reads during re-evaluation)
 	const [combineSeparateByPool, setCombineSeparateByPoolState] = useState<Record<string, boolean>>({
-		player: savedCombine !== null ? savedCombine === 'true' : false,
+		player: Boolean(controlledPrimaryCombineSeparate),
 	});
 	const combineSeparateByPoolRef = useRef(combineSeparateByPool);
 	combineSeparateByPoolRef.current = combineSeparateByPool;
@@ -491,11 +493,13 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 	const getPoolCombineSeparate = useCallback(
 		(poolId: string, idx = 0): boolean => {
 			const map = combineSeparateByPoolRef.current;
+			if (idx === 0 && typeof controlledPrimaryCombineSeparate === 'boolean') {
+				return controlledPrimaryCombineSeparate;
+			}
 			if (poolId in map) return Boolean(map[poolId]);
-			if (idx === 0 && savedCombine !== null) return savedCombine === 'true';
 			return false;
 		},
-		[savedCombine],
+		[controlledPrimaryCombineSeparate],
 	);
 
 	const getPoolKeepOffset = useCallback((poolId: string): number => {
@@ -737,11 +741,7 @@ export const DiceRoller = forwardRef<DiceRollerHandle, DiceRollerProps>(function
 		setCombineSeparateByPoolState(nextMap);
 		const idx = effectivePools.findIndex((p) => p.id === id);
 		if (idx <= 0) {
-			try {
-				localStorage.setItem('characterCurioCombineSeparate', checked ? 'true' : 'false');
-			} catch {
-				// Ignore storage errors
-			}
+			onCombineSeparateChange?.(checked);
 		}
 		if (isRolledRef.current) {
 			reEvaluateRoll();

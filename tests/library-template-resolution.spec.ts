@@ -349,7 +349,7 @@ describe('Character Curio Branding & Resolution Suite', () => {
 		const actionLabels = Array.from(vanguardCard!.querySelectorAll('.library-card-actions .btn-library')).map((b) =>
 			(b.textContent || '').trim(),
 		);
-		expect(actionLabels).toEqual(['Preview', 'Character', 'Template', 'Print']);
+		expect(actionLabels).toEqual(['Preview', 'Character', 'Template', 'Print', 'Link']);
 		unmount();
 	});
 

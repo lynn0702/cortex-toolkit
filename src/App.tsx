@@ -10,7 +10,12 @@ import {
 	type TouchEvent as ReactTouchEvent,
 } from 'react';
 import { characterCurioFunctions, type SetPresetEntry } from '@engine/functions.ts';
-import { characterCurioStorage, type PreferencesRecord } from '@engine/storage.ts';
+import {
+	characterCurioStorage,
+	type CommunityCatalogFeedRecord,
+	type PortableWorkspaceSettings,
+	type PreferencesRecord,
+} from '@engine/storage.ts';
 import { cloneDeep } from '@engine/clone-deep.ts';
 import type { DiceItem, DicePool, NamedPool } from '@engine/dice-pool.ts';
 import {
@@ -60,6 +65,7 @@ const Roster = lazy(() => import('@/components/Roster.tsx'));
 const AddCharacterModal = lazy(() => import('@/components/AddCharacterModal.tsx'));
 const CommandPalette = lazy(() => import('@/components/CommandPalette.tsx'));
 const CompactTableView = lazy(() => import('@/components/CompactTableView.tsx'));
+const AboutGuidePage = lazy(() => import('@/components/AboutGuidePage.tsx'));
 const StorageHubModal = lazy(() => import('@/components/StorageHubModal.tsx'));
 const StudioPanel = lazy(() => import('@/components/StudioPanel.tsx'));
 const NameEditor = lazy(() => import('@/components/NameEditor.tsx'));
@@ -406,9 +412,8 @@ export function App() {
 	const [colorSchemePref, setColorSchemePref] = useState<'light' | 'dark' | 'system'>(readStoredColorScheme);
 	const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(readSystemPrefersDark);
 	const [isMobileViewport, setIsMobileViewport] = useState<boolean>(readIsMobileViewport);
-	const [isDesktopPillars, setIsDesktopPillars] = useState<boolean>(() =>
-		typeof localStorage !== 'undefined' ? localStorage.getItem('characterCurioPlayPillars') === 'true' : false,
-	);
+	const [aboutFocusGuide, setAboutFocusGuide] = useState<boolean>(false);
+	const aboutFocusGuideRef = useRef<boolean>(false);
 	const [rollerOutcome, setRollerOutcome] = useState<RollerOutcomeSnapshot>(DEFAULT_OUTCOME);
 
 	// ---- sync setter helpers ----
@@ -602,17 +607,51 @@ export function App() {
 		}
 	}, [isDarkMode]);
 
+	const isDesktopPillars = Boolean(prefs.global?.playPillars);
+	const portableRosterGroupBy =
+		prefs.global?.rosterGroupBy === 'game' || prefs.global?.rosterGroupBy === 'tag'
+			? prefs.global.rosterGroupBy
+			: 'none';
+	const portableCombineSeparate = Boolean(prefs.global?.combineSeparate);
+	const portableCommunityFeeds: CommunityCatalogFeedRecord[] = Array.isArray(prefs.global?.communityFeeds)
+		? (prefs.global.communityFeeds as CommunityCatalogFeedRecord[])
+		: [];
+
+	const updateGlobalPrefs = useCallback(
+		(patch: Partial<PortableWorkspaceSettings>) => {
+			const cur = prefsRef.current || { version: 1, global: {}, characters: {} };
+			const nextGlobal = { ...(cur.global || {}), ...patch };
+			const nextPrefs: PreferencesRecord = {
+				...cur,
+				global: nextGlobal,
+			};
+			setPrefsSync(nextPrefs);
+			void persistRef.current({ prefsOverride: nextPrefs });
+		},
+		[setPrefsSync],
+	);
+
+	const importPortableSettings = useCallback(
+		async (rawSettings: unknown) => {
+			const { extractPortableSettings, mergePortableSettings, normalizePortableSettings } =
+				await import('@engine/portable-settings.ts');
+			const incoming = normalizePortableSettings(rawSettings);
+			const cur = prefsRef.current || { version: 1, global: {}, characters: {} };
+			const merged = mergePortableSettings(extractPortableSettings(cur), incoming, true);
+			const nextPrefs: PreferencesRecord = {
+				...cur,
+				global: { ...(cur.global || {}), ...merged },
+			};
+			setPrefsSync(nextPrefs);
+			void persistRef.current({ prefsOverride: nextPrefs });
+			showToast('Imported workspace settings');
+		},
+		[setPrefsSync, showToast],
+	);
+
 	const toggleDesktopPillars = useCallback(() => {
-		setIsDesktopPillars((prev) => {
-			const next = !prev;
-			try {
-				localStorage.setItem('characterCurioPlayPillars', String(next));
-			} catch {
-				// Ignore storage errors
-			}
-			return next;
-		});
-	}, []);
+		updateGlobalPrefs({ playPillars: !Boolean(prefsRef.current?.global?.playPillars) });
+	}, [updateGlobalPrefs]);
 
 	const setSplitCharacterRef = useCallback((id: string, el: CharacterSheetHandle | null) => {
 		if (el) {
@@ -1038,7 +1077,7 @@ export function App() {
 		if (previewCharacterRef.current) return;
 		let target = '#/roster';
 		if (modeRef.current === 'about') {
-			target = '#/about';
+			target = aboutFocusGuideRef.current ? '#/guide' : '#/about';
 		} else if (modeRef.current === 'character' && characterIDRef.current) {
 			target = `#/character/${characterIDRef.current}/${submodeRef.current || 'edit'}`;
 		}
@@ -1149,6 +1188,10 @@ export function App() {
 				}
 			}
 			setPageTitle(activeChar, m);
+			if (m !== 'about') {
+				aboutFocusGuideRef.current = false;
+				setAboutFocusGuide(false);
+			}
 			if (updateHash) {
 				updateRouteHash();
 			}
@@ -1384,9 +1427,67 @@ export function App() {
 	}, [createCharacter, setPreviewCharacterSync, setPreviewDismissedSync, setPreviewTemplateEntrySync]);
 
 	// ---- share / deep-link routing ----
+	const openParsedSharedPayload = useCallback(
+		(parsed: import('@engine/share.ts').ParsedSharedPayload) => {
+			if (parsed.kind === 'bundle' && parsed.characters && parsed.characters.length > 0) {
+				setPendingSharedCharacter(null);
+				setPendingSharedBundle({ title: parsed.title, characters: parsed.characters });
+				openPreview(parsed.template);
+				showToast(`Loaded shared pack: ${parsed.title} (${parsed.characters.length} sheets)`);
+				return;
+			}
+			if (parsed.kind === 'character' && parsed.character) {
+				setPendingSharedBundle(null);
+				setPendingSharedCharacter({
+					title: parsed.title,
+					character: parsed.character,
+					template: parsed.template,
+				});
+				openPreview(parsed.template);
+				showToast(`Loaded shared curiosity: ${parsed.title}`);
+				return;
+			}
+			setPendingSharedBundle(null);
+			setPendingSharedCharacter(null);
+			openPreview(parsed.template);
+			showToast(`Loaded shared ${parsed.kind}: ${parsed.title}`);
+		},
+		[openPreview, showToast],
+	);
+
+	const handleImportFromUrl = useCallback(
+		async (rawUrl: string): Promise<boolean> => {
+			const shareMod = await import('@engine/share.ts');
+			const raw = await shareMod.fetchExternalShareUrl(rawUrl);
+			const parsed = shareMod.parseSharedPayload(raw);
+			if (!parsed) {
+				throw new Error(characterCurioFunctions.INVALID_FILE_MESSAGE);
+			}
+			openParsedSharedPayload(parsed);
+			return true;
+		},
+		[openParsedSharedPayload],
+	);
+
 	const handleIncomingShareRoute = useCallback(
 		async (route: ShareHashRoute | null) => {
 			if (!route) return;
+			if (route.type === 'new-template') {
+				await ensureLibraryTemplates();
+				const tmpl = resolveTemplateEntry(route.templateId);
+				if (!tmpl) {
+					showToast('Template not found.', { tone: 'error' });
+					setMode('roster', null, true);
+					return;
+				}
+				if (route.directCreate) {
+					createFromLibrary(tmpl, false, false);
+				} else {
+					openPreview(tmpl);
+					window.history.replaceState(null, '', '#/roster');
+				}
+				return;
+			}
 			if (route.type === 'theme') {
 				setPendingThemePatch(route.patch);
 				if (charactersRef.current.length) {
@@ -1422,34 +1523,23 @@ export function App() {
 					setMode('roster', null, true);
 					return;
 				}
-				if (parsed.kind === 'bundle' && parsed.characters && parsed.characters.length > 0) {
-					setPendingSharedCharacter(null);
-					setPendingSharedBundle({ title: parsed.title, characters: parsed.characters });
-					openPreview(parsed.template);
-					showToast(`Loaded shared pack: ${parsed.title} (${parsed.characters.length} sheets)`);
-					return;
-				}
-				if (parsed.kind === 'character' && parsed.character) {
-					setPendingSharedBundle(null);
-					setPendingSharedCharacter({
-						title: parsed.title,
-						character: parsed.character,
-						template: parsed.template,
-					});
-					openPreview(parsed.template);
-					showToast(`Loaded shared curiosity: ${parsed.title}`);
-					return;
-				}
-				setPendingSharedBundle(null);
-				setPendingSharedCharacter(null);
-				openPreview(parsed.template);
-				showToast(`Loaded shared ${parsed.kind}: ${parsed.title}`);
+				openParsedSharedPayload(parsed);
 			} catch (err) {
 				showToast(err instanceof Error ? err.message : 'Could not open shared link.', { tone: 'error' });
 				setMode('roster', null, true);
 			}
 		},
-		[openPreview, setCharacterIDSync, setMode, setOpenCharacterIDsSync, showToast],
+		[
+			createFromLibrary,
+			ensureLibraryTemplates,
+			openParsedSharedPayload,
+			openPreview,
+			resolveTemplateEntry,
+			setCharacterIDSync,
+			setMode,
+			setOpenCharacterIDsSync,
+			showToast,
+		],
 	);
 
 	const applyPendingThemePatch = useCallback(async () => {
@@ -1669,6 +1759,12 @@ export function App() {
 		return readByosSummarySync(characters.length > 0 || customSetPresets.length > 0);
 	}, [byosEpoch, characters.length, customSetPresets.length]);
 
+	const openSyncGuide = useCallback(() => {
+		aboutFocusGuideRef.current = true;
+		setAboutFocusGuide(true);
+		setMode('about', null, true);
+	}, [setMode]);
+
 	const openStorageHub = useCallback((tab: StorageHubTab = 'vault') => {
 		setStorageHubTab(tab);
 		setHasOpenedStorageHub(true);
@@ -1677,7 +1773,7 @@ export function App() {
 	}, []);
 
 	const applyVaultStateUpdate = useCallback(
-		(nextCharacters: CharacterModel[], nextPresets?: SetPresetEntry[]) => {
+		(nextCharacters: CharacterModel[], nextPresets?: SetPresetEntry[], nextSettings?: PortableWorkspaceSettings) => {
 			setCharactersSync(nextCharacters);
 			for (const c of nextCharacters) {
 				if (c && c.id != null) {
@@ -1696,14 +1792,29 @@ export function App() {
 				setCustomSetPresetsSync(nextPresets);
 				characterCurioFunctions.setCustomSetPresets(nextPresets, { notify: false });
 			}
+			let prefsOverride: PreferencesRecord | undefined;
+			if (nextSettings) {
+				const cur = prefsRef.current || { version: 1, global: {}, characters: {} };
+				const nextGlobal: Record<string, unknown> = { ...(cur.global || {}) };
+				delete nextGlobal.rosterGroupBy;
+				delete nextGlobal.playPillars;
+				delete nextGlobal.combineSeparate;
+				delete nextGlobal.communityFeeds;
+				prefsOverride = {
+					...cur,
+					global: { ...nextGlobal, ...nextSettings },
+				};
+				setPrefsSync(prefsOverride);
+			}
 			void persistRef.current({
 				charactersOverride: nextCharacters,
 				...(nextPresets ? { presetsOverride: nextPresets } : {}),
+				...(prefsOverride ? { prefsOverride } : {}),
 				openCharacterIDsOverride: nextOpenIds,
 				allowSessionCharacterSave: true,
 			});
 		},
-		[setCharacterIDSync, setCharactersSync, setCustomSetPresetsSync, setOpenCharacterIDsSync],
+		[setCharacterIDSync, setCharactersSync, setCustomSetPresetsSync, setOpenCharacterIDsSync, setPrefsSync],
 	);
 
 	const runVaultSyncWithProvider = useCallback(
@@ -1717,17 +1828,17 @@ export function App() {
 			setIsVaultSyncing(true);
 			if (!opts?.silent) setVaultSyncMessage(null);
 			try {
-				const [{ readByosConfig, writeByosConfig }, { syncWithVault }] = await Promise.all([
-					import('@engine/byos-providers.ts'),
-					import('@engine/byos-sync.ts'),
-				]);
+				const [{ readByosConfig, writeByosConfig }, { syncWithVault }, { extractPortableSettings }] = await Promise.all(
+					[import('@engine/byos-providers.ts'), import('@engine/byos-sync.ts'), import('@engine/portable-settings.ts')],
+				);
 				const res = await syncWithVault({
 					provider,
 					providerKey,
 					localCharacters: charactersRef.current,
 					localPresets: customSetPresetsRef.current,
+					localSettings: extractPortableSettings(prefsRef.current),
 				});
-				applyVaultStateUpdate(res.nextCharacters, res.nextPresets);
+				applyVaultStateUpdate(res.nextCharacters, res.nextPresets, res.settingsChanged ? res.nextSettings : undefined);
 				const curCfg = readByosConfig();
 				writeByosConfig({ ...curCfg, lastSyncedAt: new Date().toISOString() });
 				refreshByosSummary();
@@ -1893,6 +2004,8 @@ export function App() {
 			return characterCurioFunctions.orderCharacterKeys(o);
 		});
 		const exportedPresets = characterCurioStorage.normalizePresets(customSetPresetsRef.current);
+		const { extractPortableSettings } = await import('@engine/portable-settings.ts');
+		const exportedSettings = extractPortableSettings(prefsRef.current);
 		const bundle = {
 			version: '0.2',
 			type: 'bundle',
@@ -1900,6 +2013,7 @@ export function App() {
 			count: out.length,
 			characters: out,
 			presets: cloneDeep(exportedPresets),
+			settings: exportedSettings,
 		};
 		const filename = `Character_Curio_${new Date().toISOString().slice(0, 10)}.bundle.curio.json`;
 		const file = new File([JSON.stringify(bundle, null, 2)], filename, { type: 'application/json' });
@@ -1923,6 +2037,9 @@ export function App() {
 						}
 						if (data && !Array.isArray(data) && Array.isArray(data.presets) && data.presets.length > 0) {
 							importSetPresets(data.presets as SetPresetEntry[]);
+						}
+						if (data && !Array.isArray(data) && data.settings && typeof data.settings === 'object') {
+							void importPortableSettings(data.settings);
 						}
 						const candidates: unknown[] = Array.isArray(data)
 							? data
@@ -1953,7 +2070,7 @@ export function App() {
 				reader.readAsText(file);
 			}
 		},
-		[importCharacter, importSetPresets, importSheetTemplate, showToast],
+		[importCharacter, importPortableSettings, importSetPresets, importSheetTemplate, showToast],
 	);
 
 	// Opt-in vault auto-sync (initial pull on ready + debounced push on local changes)
@@ -1978,6 +2095,7 @@ export function App() {
 		byosSummary.autoSync,
 		characters,
 		customSetPresets,
+		prefs.global,
 		vaultConflicts.length,
 		runVaultSyncNow,
 	]);
@@ -1987,7 +2105,7 @@ export function App() {
 		const hash = window.location.hash || '#/roster';
 		isHandlingHashRef.current = true;
 
-		if (/^#(?:share=|\/?(?:share(?:\/|$)|share-target$|import-url[?=]|theme\?))/.test(hash.trim())) {
+		if (/^#(?:share=|\/?(?:share(?:\/|$)|share-target$|import-url[?=]|theme\?|new\/))/.test(hash.trim())) {
 			void (async () => {
 				const { parseShareHashRoute } = await import('@engine/share.ts');
 				const shareRoute = parseShareHashRoute(hash);
@@ -2003,7 +2121,10 @@ export function App() {
 		const parts = clean.split('/');
 		const primary = parts[0] || 'roster';
 
-		if (primary === 'about') {
+		if (primary === 'about' || primary === 'guide') {
+			const focus = primary === 'guide';
+			aboutFocusGuideRef.current = focus;
+			setAboutFocusGuide(focus);
 			setMode('about', null, false);
 		} else if (primary === 'character') {
 			const id = parts[1];
@@ -3451,10 +3572,12 @@ export function App() {
 								namedPools={namedPools}
 								activePoolId={activePoolId}
 								poolVersion={poolVersion}
+								combineSeparate={portableCombineSeparate}
 								viewY={viewY}
 								renderProperties={renderStudioProperties}
 								jsonContent={jsonContent}
 								onPanelTabChange={setStudioPanelTabSync}
+								onCombineSeparateChange={(checked) => updateGlobalPrefs({ combineSeparate: checked })}
 								onActivePoolSideChange={handleActivePoolSideChange}
 								onActivePoolIdChange={selectActivePoolId}
 								onAddNamedPool={handleAddNamedPool}
@@ -3851,7 +3974,15 @@ export function App() {
 										onDeleteSheetTemplate={deleteSheetTemplate}
 										onCreateFromLibrary={createFromLibrary}
 										onPreviewTemplate={openPreview}
+										onImportFromUrl={handleImportFromUrl}
 										onOpenStorageHub={(tab) => openStorageHub(tab ?? 'vault')}
+										groupMode={portableRosterGroupBy}
+										onGroupModeChange={(gm) => updateGlobalPrefs({ rosterGroupBy: gm })}
+										communityFeeds={portableCommunityFeeds}
+										onUpdateCommunityFeeds={(feeds) => updateGlobalPrefs({ communityFeeds: feeds })}
+										onImportPortableSettings={(s) => {
+											void importPortableSettings(s);
+										}}
 										vaultStatusLabel={byosSummary.rosterText}
 										vaultNeedsAttention={byosSummary.backupOverdue}
 									/>
@@ -3991,35 +4122,18 @@ export function App() {
 									onCloseDrawer={closeStudioDrawer}
 								/>
 							) : mode === 'about' ? (
-								<article className="about">
-									<h1>About Character Curio</h1>
-
-									<p>
-										Cortex Prime is the award-winning world-building tabletop RPG system for forging unique, compelling
-										game experiences from a set of modular rules mechanics available at{' '}
-										<a href="https://www.cortexrpg.com" target="_blank" rel="noopener noreferrer">
-											CortexRPG.com
-										</a>
-										.
-									</p>
-
-									<p>
-										Cortex is &copy; {year} Dire Wolf Digital, LLC. Cortex, Cortex Prime, associated logos and trade
-										dress are the trademarks of Dire Wolf Digital, LLC. Iconography used with permission.
-									</p>
-
-									<p>
-										If you wish to publish or sell what you make using this tool, it is your responsibility to ensure
-										you have the proper license or right for any resources used. No rights are granted through the use
-										of this tool.
-									</p>
-
-									<p>
-										<a href="https://github.com/lynn0702/cortex-toolkit" target="_blank" rel="noopener noreferrer">
-											<i className="fab fa-github" aria-hidden="true" /> Source on GitHub
-										</a>
-									</p>
-								</article>
+								<Suspense fallback={null}>
+									<AboutGuidePage
+										year={year}
+										focusGuide={aboutFocusGuide}
+										onOpenStorageHub={() => openStorageHub('vault')}
+										onBackToRoster={() => {
+											aboutFocusGuideRef.current = false;
+											setAboutFocusGuide(false);
+											setMode('roster', null, true);
+										}}
+									/>
+								</Suspense>
 							) : null}
 						</main>
 
@@ -4260,6 +4374,10 @@ export function App() {
 							onImportFiles={handleImportBackupFiles}
 							onDeleteAll={deleteAllCharacters}
 							onOpenCharacter={(id) => loadCharacter(id, 'edit')}
+							onOpenGuide={() => {
+								setStorageHubOpen(false);
+								openSyncGuide();
+							}}
 						/>
 					</Suspense>
 				)}

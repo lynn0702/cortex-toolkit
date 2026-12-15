@@ -7,6 +7,7 @@ import {
 	type ChangeEvent,
 	type ComponentType,
 	type DragEvent as ReactDragEvent,
+	type FormEvent,
 	type MouseEvent as ReactMouseEvent,
 } from 'react';
 import {
@@ -25,9 +26,12 @@ import {
 	HardDrive,
 	LayoutGrid,
 	Lightbulb,
+	Link2,
 	Loader2,
 	Plus,
 	Printer,
+	RefreshCw,
+	Rss,
 	Search,
 	Sparkles,
 	Tag,
@@ -35,6 +39,7 @@ import {
 	Upload,
 	X,
 } from 'lucide-react';
+import type { CommunityCatalogEntry, CommunityCatalogFeed } from '@engine/community-catalog.ts';
 import { characterCurioFunctions, type SetPresetEntry } from '@engine/functions.ts';
 import {
 	characterToSheetTemplate,
@@ -74,19 +79,7 @@ declare const characterCurioLibraryTemplates: SheetTemplate[] | undefined;
 export type ImportedCharacterRecord = Partial<Character> & Record<string, unknown>;
 export type RosterFilterMode = 'all' | 'characters' | 'templates';
 export type RosterGroupMode = 'none' | 'game' | 'tag';
-export type LibraryCategory = 'all' | 'official' | 'reference' | 'saved';
-
-const ROSTER_GROUP_STORAGE_KEY = 'characterCurioRosterGroupBy';
-
-function readStoredGroupMode(): RosterGroupMode {
-	try {
-		const raw = localStorage.getItem(ROSTER_GROUP_STORAGE_KEY);
-		if (raw === 'game' || raw === 'tag' || raw === 'none') return raw;
-	} catch {
-		// ignore storage restrictions
-	}
-	return 'none';
-}
+export type LibraryCategory = 'all' | 'official' | 'reference' | 'saved' | 'community';
 
 interface ImportBuffer {
 	newCharacter: ImportedCharacterRecord;
@@ -102,6 +95,7 @@ export interface RosterProps {
 	traitSetMiniComponent?: ComponentType<TraitSetMiniSlotProps>;
 	onCreateFromLibrary?: (tmpl: SheetTemplate, asTemplate: boolean, openPrint: boolean) => void;
 	onPreviewTemplate?: (tmpl: SheetTemplate) => void;
+	onImportFromUrl?: (url: string) => Promise<boolean>;
 	onCreateCharacter?: (isTemplate: boolean, templateId?: string | null) => void;
 	onCreateFromTemplate?: (characterID: string) => void;
 	onToggleTemplate?: (characterID: string) => void;
@@ -120,6 +114,11 @@ export interface RosterProps {
 	onImportCharacter?: (character: ImportedCharacterRecord) => void;
 	onDeleteCustomPreset?: (id: string) => void;
 	onOpenStorageHub?: (tab?: 'vault' | 'backup' | 'storage') => void;
+	groupMode?: RosterGroupMode;
+	onGroupModeChange?: (mode: RosterGroupMode) => void;
+	communityFeeds?: CommunityCatalogFeed[];
+	onUpdateCommunityFeeds?: (feeds: CommunityCatalogFeed[]) => void;
+	onImportPortableSettings?: (settings: unknown) => void;
 	vaultStatusLabel?: string | null;
 	vaultNeedsAttention?: boolean;
 }
@@ -328,6 +327,7 @@ export function Roster({
 	traitSetMiniComponent: TraitSetMiniComp,
 	onCreateFromLibrary,
 	onPreviewTemplate,
+	onImportFromUrl,
 	onCreateCharacter,
 	onCreateFromTemplate,
 	onToggleTemplate,
@@ -346,13 +346,23 @@ export function Roster({
 	onImportCharacter,
 	onDeleteCustomPreset,
 	onOpenStorageHub,
+	groupMode: controlledGroupMode,
+	onGroupModeChange,
+	communityFeeds: controlledCommunityFeeds,
+	onUpdateCommunityFeeds,
+	onImportPortableSettings,
 	vaultStatusLabel,
 	vaultNeedsAttention,
 }: RosterProps) {
 	const { showToast } = useToast();
 
 	const [filterMode, setFilterMode] = useState<RosterFilterMode>('all');
-	const [groupMode, setGroupMode] = useState<RosterGroupMode>(() => readStoredGroupMode());
+	const [internalGroupMode, setInternalGroupMode] = useState<RosterGroupMode>('none');
+	const groupMode = controlledGroupMode ?? internalGroupMode;
+	const updateGroupMode = (next: RosterGroupMode) => {
+		setInternalGroupMode(next);
+		onGroupModeChange?.(next);
+	};
 	const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 	const [editingTagsCharId, setEditingTagsCharId] = useState<string | null>(null);
 	const [tagDraft, setTagDraft] = useState('');
@@ -375,6 +385,22 @@ export function Roster({
 	const [librarySearch, setLibrarySearch] = useState('');
 	const [libraryCategory, setLibraryCategory] = useState<LibraryCategory>('all');
 	const [isDragOver, setIsDragOver] = useState(false);
+
+	const [showUrlImport, setShowUrlImport] = useState(false);
+	const [urlImportDraft, setUrlImportDraft] = useState('');
+	const [urlImportBusy, setUrlImportBusy] = useState(false);
+	const [urlImportError, setUrlImportError] = useState('');
+	const [showFeedsPanel, setShowFeedsPanel] = useState(false);
+	const [feedUrlDraft, setFeedUrlDraft] = useState('');
+	const [feedBusy, setFeedBusy] = useState(false);
+	const [feedError, setFeedError] = useState('');
+	const [internalCommunityFeeds, setInternalCommunityFeeds] = useState<CommunityCatalogFeed[]>([]);
+	const communityFeeds = controlledCommunityFeeds ?? internalCommunityFeeds;
+	const updateCommunityFeeds = (next: CommunityCatalogFeed[]) => {
+		setInternalCommunityFeeds(next);
+		onUpdateCommunityFeeds?.(next);
+	};
+	const [loadingCommunityKey, setLoadingCommunityKey] = useState<string | null>(null);
 
 	const [internalCustomPresets, setInternalCustomPresets] = useState<SetPresetEntry[]>(() =>
 		characterCurioFunctions.getCustomSetPresets(),
@@ -447,14 +473,6 @@ export function Roster({
 	);
 
 	const templateSheets = useMemo(() => characters.filter((c) => Boolean(c.isTemplate)), [characters]);
-
-	useEffect(() => {
-		try {
-			localStorage.setItem(ROSTER_GROUP_STORAGE_KEY, groupMode);
-		} catch {
-			// ignore storage restrictions
-		}
-	}, [groupMode]);
 
 	const charactersSorted = useMemo(() => {
 		const ts = (d: unknown) => (typeof d === 'string' || typeof d === 'number' ? new Date(d).getTime() || 0 : 0);
@@ -613,20 +631,31 @@ export function Roster({
 		[customTemplates],
 	);
 
+	const communityEntries = useMemo<CommunityCatalogEntry[]>(
+		() => communityFeeds.flatMap((feed) => feed.entries),
+		[communityFeeds],
+	);
+
 	const libraryCategoryCounts = useMemo(() => {
 		const all = libraryTemplates;
 		return {
-			all: all.length,
+			all: all.length + communityEntries.length,
 			official: all.filter(isOfficialEntry).length,
 			reference: all.filter(isReferenceEntry).length,
 			saved: all.filter((t) => Boolean(t?.userSaved)).length,
+			community: communityEntries.length,
 		};
-	}, [libraryTemplates]);
+	}, [communityEntries.length, libraryTemplates]);
 
 	const effectiveLibraryCategory: LibraryCategory =
-		libraryCategory === 'saved' && libraryCategoryCounts.saved === 0 ? 'all' : libraryCategory;
+		libraryCategory === 'saved' && libraryCategoryCounts.saved === 0
+			? 'all'
+			: libraryCategory === 'community' && libraryCategoryCounts.community === 0
+				? 'all'
+				: libraryCategory;
 
 	const libraryTemplatesFiltered = useMemo(() => {
+		if (effectiveLibraryCategory === 'community') return [];
 		let list = libraryTemplates;
 		if (effectiveLibraryCategory === 'official') {
 			list = list.filter(isOfficialEntry);
@@ -658,6 +687,29 @@ export function Roster({
 		return list;
 	}, [libraryTemplates, effectiveLibraryCategory, librarySearch]);
 
+	const communityEntriesFiltered = useMemo(() => {
+		if (effectiveLibraryCategory !== 'all' && effectiveLibraryCategory !== 'community') return [];
+		let list = communityEntries;
+		if (librarySearch && librarySearch.trim().length) {
+			const q = librarySearch.toLowerCase().trim();
+			list = list.filter(
+				(e) =>
+					e.title.toLowerCase().includes(q) ||
+					(e.subtitle || '').toLowerCase().includes(q) ||
+					(e.genre || '').toLowerCase().includes(q) ||
+					(e.author || '').toLowerCase().includes(q) ||
+					(e.description || '').toLowerCase().includes(q) ||
+					e.feedTitle.toLowerCase().includes(q) ||
+					(e.tags || []).some((t) => t.toLowerCase().includes(q)) ||
+					(e.traitSetNames || []).some((s) => s.toLowerCase().includes(q)),
+			);
+		}
+		return list;
+	}, [communityEntries, effectiveLibraryCategory, librarySearch]);
+
+	const totalLibraryVisible = libraryTemplatesFiltered.length + communityEntriesFiltered.length;
+	const totalLibraryAvailable = libraryTemplates.length + communityEntries.length;
+
 	function resetLibraryFilters() {
 		setLibrarySearch('');
 		setLibraryCategory('all');
@@ -671,6 +723,141 @@ export function Roster({
 	function useLibrary(tmpl: SheetTemplate, asTemplate = false, openPrint = false) {
 		setShowLibrary(false);
 		onCreateFromLibrary?.(tmpl, asTemplate, openPrint);
+	}
+
+	async function handleUrlImportSubmit(e: FormEvent) {
+		e.preventDefault();
+		const trimmed = urlImportDraft.trim();
+		if (!trimmed) {
+			setUrlImportError('Enter a template or curiosity URL.');
+			return;
+		}
+		setUrlImportBusy(true);
+		setUrlImportError('');
+		try {
+			const mod = await import('@engine/community-catalog.ts');
+			const normalized = mod.normalizeExternalCurioUrl(trimmed);
+			if (!normalized) {
+				throw new Error('External import links must use HTTPS.');
+			}
+			if (onImportFromUrl) {
+				const ok = await onImportFromUrl(normalized);
+				if (ok) {
+					setUrlImportDraft('');
+					setShowUrlImport(false);
+					setShowLibrary(false);
+				}
+			} else {
+				const parsed = await mod.fetchCommunityTemplate(normalized);
+				setUrlImportDraft('');
+				setShowUrlImport(false);
+				setShowLibrary(false);
+				onPreviewTemplate?.(parsed.template);
+			}
+		} catch (err) {
+			setUrlImportError(err instanceof Error ? err.message : 'Could not load external file.');
+		} finally {
+			setUrlImportBusy(false);
+		}
+	}
+
+	async function handleAddFeedSubmit(e: FormEvent) {
+		e.preventDefault();
+		const trimmed = feedUrlDraft.trim();
+		if (!trimmed) {
+			setFeedError('Enter a catalog URL.');
+			return;
+		}
+		setFeedBusy(true);
+		setFeedError('');
+		try {
+			const mod = await import('@engine/community-catalog.ts');
+			const { feed, feeds } = await mod.subscribeCommunityFeed(trimmed, communityFeeds);
+			updateCommunityFeeds(feeds);
+			setFeedUrlDraft('');
+			setLibraryCategory('community');
+			showToast(`Added feed: ${feed.title}`);
+		} catch (err) {
+			setFeedError(err instanceof Error ? err.message : 'Could not load catalog.');
+		} finally {
+			setFeedBusy(false);
+		}
+	}
+
+	async function handleRefreshFeed(feedId: string) {
+		setFeedBusy(true);
+		setFeedError('');
+		try {
+			const mod = await import('@engine/community-catalog.ts');
+			const { feed, feeds } = await mod.refreshCommunityFeed(feedId, communityFeeds);
+			updateCommunityFeeds(feeds);
+			if (feed?.lastError) {
+				setFeedError(feed.lastError);
+			} else if (feed) {
+				showToast(`Refreshed feed: ${feed.title}`);
+			}
+		} finally {
+			setFeedBusy(false);
+		}
+	}
+
+	async function handleRemoveFeed(feedId: string) {
+		const mod = await import('@engine/community-catalog.ts');
+		updateCommunityFeeds(mod.removeCommunityFeed(feedId, communityFeeds));
+		showToast('Removed feed');
+	}
+
+	async function handleCopyLaunchLink(tmplId: string, remoteUrl?: string) {
+		const mod = await import('@engine/community-catalog.ts');
+		const url = mod.buildTemplateLaunchUrl(tmplId, remoteUrl);
+		try {
+			if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+				await navigator.clipboard.writeText(url);
+				showToast('Launch link copied');
+				return;
+			}
+		} catch {
+			// fall through to info toast
+		}
+		showToast(url);
+	}
+
+	async function handleCommunityEntryAction(entry: CommunityCatalogEntry, action: 'preview' | 'character' | 'save') {
+		const busyKey = `${entry.feedId}:${entry.id}:${action}`;
+		setLoadingCommunityKey(busyKey);
+		try {
+			const mod = await import('@engine/community-catalog.ts');
+			const parsed = await mod.fetchCommunityTemplate(entry.url);
+			const tmpl: SheetTemplate = {
+				...parsed.template,
+				id: parsed.template.id || entry.id,
+				character: {
+					...parsed.template.character,
+					description: getTemplateDescription(parsed.template) || entry.description,
+					view: {
+						...parsed.template.character?.view,
+						listing: {
+							...getTemplateListing(parsed.template),
+							title: getTemplateTitle(parsed.template) || entry.title,
+							subtitle: getTemplateSubtitle(parsed.template) || entry.subtitle,
+							genre: getTemplateGenre(parsed.template) || entry.genre,
+						},
+					},
+				},
+			};
+			if (action === 'preview') {
+				setShowLibrary(false);
+				onPreviewTemplate?.(tmpl);
+			} else if (action === 'character') {
+				useLibrary(tmpl, false, false);
+			} else {
+				onImportSheetTemplate?.(tmpl);
+			}
+		} catch (err) {
+			showToast(err instanceof Error ? err.message : 'Could not load community template.', { tone: 'error' });
+		} finally {
+			setLoadingCommunityKey(null);
+		}
 	}
 
 	function createCharacter() {
@@ -815,6 +1002,11 @@ export function Roster({
 						onImportSetPresets?.(data.presets as SetPresetEntry[]);
 						presetsAdded = data.presets.length;
 					}
+					let settingsAdded = false;
+					if (data && !Array.isArray(data) && data.settings && typeof data.settings === 'object') {
+						onImportPortableSettings?.(data.settings);
+						settingsAdded = true;
+					}
 					let candidates: unknown[] = [];
 					if (Array.isArray(data)) {
 						candidates = data;
@@ -836,7 +1028,7 @@ export function Roster({
 						// imports as new.
 						candidates = Array.isArray(data.data) ? data.data : [data];
 					}
-					if (!candidates.length && presetsAdded === 0) {
+					if (!candidates.length && presetsAdded === 0 && !settingsAdded) {
 						setImportError(`No characters found in “${file.name}”.`);
 					}
 					let added = 0;
@@ -865,7 +1057,7 @@ export function Roster({
 							`Skipped ${skippedCount} invalid entr${skippedCount === 1 ? 'y' : 'ies'} in “${file.name}”.`,
 						);
 					}
-					if (invalidSkipped && added === 0 && templatesAdded === 0 && presetsAdded === 0) {
+					if (invalidSkipped && added === 0 && templatesAdded === 0 && presetsAdded === 0 && !settingsAdded) {
 						setImportError(characterCurioFunctions.INVALID_FILE_MESSAGE);
 					}
 					importNextQueueItem();
@@ -1170,7 +1362,7 @@ export function Roster({
 											FOCUS_RING,
 										)}
 										aria-pressed={groupMode === gm}
-										onClick={() => setGroupMode(gm)}
+										onClick={() => updateGroupMode(gm)}
 									>
 										{gm === 'none' ? 'None' : gm === 'game' ? 'Game' : 'Tag'}
 									</Button>
@@ -1918,15 +2110,166 @@ export function Roster({
 					<div className="modal-inner">
 						<header className="library-header">
 							<div className="library-title-row">
-								<h2>
-									<BookOpen className="size-5 text-primary" aria-hidden="true" />
-									<span>Library</span>
-								</h2>
-								<Badge variant="muted" className="library-count" aria-label="Visible templates">
-									{libraryTemplatesFiltered.length}
-									{libraryTemplatesFiltered.length !== libraryTemplates.length && ` / ${libraryTemplates.length}`}
-								</Badge>
+								<div className="library-title-left">
+									<h2>
+										<BookOpen className="size-5 text-primary" aria-hidden="true" />
+										<span>Library</span>
+									</h2>
+									<Badge variant="muted" className="library-count" aria-label="Visible templates">
+										{totalLibraryVisible}
+										{totalLibraryVisible !== totalLibraryAvailable && ` / ${totalLibraryAvailable}`}
+									</Badge>
+								</div>
+								<div className="library-title-actions">
+									<Button
+										variant={showUrlImport ? 'secondary' : 'outline'}
+										size="sm"
+										className={cn('btn-library subtle h-auto text-xs font-bold', FOCUS_RING)}
+										aria-expanded={showUrlImport}
+										onClick={() => {
+											setShowUrlImport((prev) => !prev);
+											setShowFeedsPanel(false);
+											setUrlImportError('');
+										}}
+									>
+										<Link2 className="size-3.5" aria-hidden="true" />
+										<span>From URL</span>
+									</Button>
+									<Button
+										variant={showFeedsPanel ? 'secondary' : 'outline'}
+										size="sm"
+										className={cn('btn-library subtle h-auto text-xs font-bold', FOCUS_RING)}
+										aria-expanded={showFeedsPanel}
+										onClick={() => {
+											setShowFeedsPanel((prev) => !prev);
+											setShowUrlImport(false);
+											setFeedError('');
+										}}
+									>
+										<Rss className="size-3.5" aria-hidden="true" />
+										<span>Feeds</span>
+										{communityFeeds.length > 0 && <span className="library-filter-count">{communityFeeds.length}</span>}
+									</Button>
+								</div>
 							</div>
+
+							{showUrlImport && (
+								<div className="library-drawer-panel" role="region" aria-label="Import from URL">
+									<form className="library-drawer-form" onSubmit={(e) => void handleUrlImportSubmit(e)}>
+										<input
+											type="url"
+											value={urlImportDraft}
+											onChange={(e) => {
+												setUrlImportDraft(e.target.value);
+												if (urlImportError) setUrlImportError('');
+											}}
+											placeholder="https://.../template.curio.json"
+											aria-label="Template or curiosity URL"
+											className={cn('library-drawer-input', FOCUS_RING)}
+											disabled={urlImportBusy}
+										/>
+										<Button
+											type="submit"
+											variant="default"
+											size="sm"
+											className={cn('btn-library primary h-auto text-xs font-bold', FOCUS_RING)}
+											disabled={urlImportBusy}
+										>
+											{urlImportBusy && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+											<span>{urlImportBusy ? 'Loading' : 'Load'}</span>
+										</Button>
+									</form>
+									{urlImportError && <div className="roster-import-error">{urlImportError}</div>}
+								</div>
+							)}
+
+							{showFeedsPanel && (
+								<div className="library-drawer-panel" role="region" aria-label="Community feeds">
+									<form className="library-drawer-form" onSubmit={(e) => void handleAddFeedSubmit(e)}>
+										<input
+											type="url"
+											value={feedUrlDraft}
+											onChange={(e) => {
+												setFeedUrlDraft(e.target.value);
+												if (feedError) setFeedError('');
+											}}
+											placeholder="https://.../catalog.json"
+											aria-label="Catalog feed URL"
+											className={cn('library-drawer-input', FOCUS_RING)}
+											disabled={feedBusy}
+										/>
+										<Button
+											type="submit"
+											variant="default"
+											size="sm"
+											className={cn('btn-library primary h-auto text-xs font-bold', FOCUS_RING)}
+											disabled={feedBusy}
+										>
+											{feedBusy && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+											<span>{feedBusy ? 'Adding' : 'Add'}</span>
+										</Button>
+									</form>
+									{feedError && <div className="roster-import-error">{feedError}</div>}
+									{communityFeeds.length === 0 ? (
+										<p className="library-feed-empty">
+											No feeds yet. Add a catalog.json URL to browse community templates.
+										</p>
+									) : (
+										<ul className="library-feed-list">
+											{communityFeeds.map((feed) => (
+												<li className="library-feed-row" key={feed.id}>
+													<div className="library-feed-meta">
+														<div className="library-feed-title-line">
+															<span>{feed.title}</span>
+															<Badge variant="muted" className="badge-meta rounded-md">
+																{feed.entries.length}
+															</Badge>
+															{feed.lastError && (
+																<Badge variant="outline" className="badge-meta rounded-md text-destructive">
+																	Offline cache
+																</Badge>
+															)}
+														</div>
+														<span className="library-feed-url" title={feed.url}>
+															{feed.url}
+														</span>
+														{feed.lastError && <span className="library-feed-error">{feed.lastError}</span>}
+													</div>
+													<div className="library-feed-actions">
+														<Button
+															type="button"
+															variant="ghost"
+															size="sm"
+															className={cn('btn-library subtle h-auto text-xs font-bold', FOCUS_RING)}
+															aria-label={`Refresh ${feed.title}`}
+															disabled={feedBusy}
+															onClick={() => void handleRefreshFeed(feed.id)}
+														>
+															<RefreshCw className="size-3.5" aria-hidden="true" />
+															<span>Refresh</span>
+														</Button>
+														<Button
+															type="button"
+															variant="ghost"
+															size="sm"
+															className={cn(
+																'btn-library subtle danger h-auto text-xs font-bold text-destructive hover:text-destructive',
+																FOCUS_RING,
+															)}
+															aria-label={`Remove ${feed.title}`}
+															disabled={feedBusy}
+															onClick={() => void handleRemoveFeed(feed.id)}
+														>
+															<Trash2 className="size-3.5" aria-hidden="true" />
+															<span>Remove</span>
+														</Button>
+													</div>
+												</li>
+											))}
+										</ul>
+									)}
+								</div>
+							)}
 
 							<div role="search" className="library-controls">
 								<div className="library-search-input">
@@ -2016,6 +2359,22 @@ export function Roster({
 											Saved <span className="library-filter-count">{libraryCategoryCounts.saved}</span>
 										</Button>
 									)}
+									{libraryCategoryCounts.community > 0 && (
+										<Button
+											variant={effectiveLibraryCategory === 'community' ? 'default' : 'outline'}
+											size="sm"
+											className={cn(
+												'library-filter-pill h-auto rounded-full px-3 py-1 text-xs font-bold',
+												effectiveLibraryCategory === 'community' &&
+													'active text-primary-foreground [&_.library-filter-count]:text-primary-foreground [&_.library-filter-count]:opacity-100',
+												FOCUS_RING,
+											)}
+											aria-pressed={effectiveLibraryCategory === 'community'}
+											onClick={() => setLibraryCategory('community')}
+										>
+											Community <span className="library-filter-count">{libraryCategoryCounts.community}</span>
+										</Button>
+									)}
 								</div>
 							</div>
 						</header>
@@ -2028,7 +2387,7 @@ export function Roster({
 								</div>
 							)}
 							{libraryError && <div className="roster-import-error">{libraryError}</div>}
-							{!libraryLoading && !libraryError && libraryTemplatesFiltered.length === 0 && (
+							{!libraryLoading && !libraryError && totalLibraryVisible === 0 && (
 								<div className="library-empty">
 									<Search className="size-6 text-muted-foreground" aria-hidden="true" />
 									<p>No matching templates.</p>
@@ -2042,7 +2401,7 @@ export function Roster({
 									</Button>
 								</div>
 							)}
-							{libraryTemplatesFiltered.length > 0 && (
+							{totalLibraryVisible > 0 && (
 								<div className="library-grid">
 									{libraryTemplatesFiltered.map((tmpl) => {
 										const genre = getTemplateGenre(tmpl);
@@ -2192,6 +2551,21 @@ export function Roster({
 																<Printer className="size-3.5" aria-hidden="true" />
 																<span>Print</span>
 															</Button>
+															{!tmpl.userSaved && (
+																<Button
+																	variant="ghost"
+																	size="sm"
+																	className={cn(
+																		'btn-library subtle h-auto min-h-9 flex-1 text-xs font-bold',
+																		FOCUS_RING,
+																	)}
+																	onClick={() => void handleCopyLaunchLink(tmpl.id)}
+																	title="Copy launch link"
+																>
+																	<Link2 className="size-3.5" aria-hidden="true" />
+																	<span>Link</span>
+																</Button>
+															)}
 															{isSavedSheetTemplate(tmpl) && (
 																<Button
 																	variant="ghost"
@@ -2207,6 +2581,153 @@ export function Roster({
 																	<span>Remove</span>
 																</Button>
 															)}
+														</div>
+													</div>
+												</footer>
+											</article>
+										);
+									})}
+									{communityEntriesFiltered.map((entry) => {
+										const safeHero = entry.heroImage ? safeImageUrl(entry.heroImage) : '';
+										const safeSource = entry.sourceUrl ? safeLinkUrl(entry.sourceUrl) : '';
+										const chips = entry.traitSetNames?.length ? entry.traitSetNames : entry.tags || [];
+										const previewBusy = loadingCommunityKey === `${entry.feedId}:${entry.id}:preview`;
+										const charBusy = loadingCommunityKey === `${entry.feedId}:${entry.id}:character`;
+										const saveBusy = loadingCommunityKey === `${entry.feedId}:${entry.id}:save`;
+										const anyBusy = Boolean(loadingCommunityKey);
+
+										return (
+											<article
+												className="library-card border-border bg-card text-card-foreground shadow-xs transition-all hover:border-primary/40 hover:shadow-md"
+												key={`${entry.feedId}:${entry.id}`}
+											>
+												<header className="library-card-header">
+													<div className="library-card-badges">
+														<Badge variant="interactive" className="badge-genre rounded-md">
+															{entry.feedTitle}
+														</Badge>
+														{entry.genre && (
+															<Badge variant="muted" className="badge-meta rounded-md">
+																{entry.genre}
+															</Badge>
+														)}
+													</div>
+													<h3 className="library-card-title">
+														{safeSource ? (
+															<a href={safeSource} target="_blank" rel="noopener noreferrer" className={FOCUS_RING}>
+																{entry.title}
+															</a>
+														) : (
+															entry.title
+														)}
+													</h3>
+													{entry.subtitle && <div className="library-card-subtitle">{entry.subtitle}</div>}
+													{entry.author && <div className="library-card-author">By {entry.author}</div>}
+												</header>
+
+												{safeHero ? (
+													<div className="library-card-hero is-portrait-only">
+														<div className="portrait portrait-shape-circle">
+															<div className="portrait-inner">
+																<div
+																	className="portrait-circle portrait-alignment-top-center"
+																	style={{ backgroundImage: `url(${safeHero})` }}
+																/>
+															</div>
+														</div>
+													</div>
+												) : (
+													<div className="library-card-schematic" aria-hidden="true">
+														<div className="schematic-page">
+															<span className="schematic-block schematic-name" />
+															<span className="schematic-block schematic-list" />
+															<span className="schematic-block schematic-list" />
+														</div>
+														<span className="schematic-caption">
+															{chips.length ? `${chips.length} trait sets` : 'Community template'}
+														</span>
+													</div>
+												)}
+
+												{entry.description && <p className="library-card-desc">{entry.description}</p>}
+
+												<footer className="library-card-footer">
+													{chips.length > 0 && (
+														<div className="library-card-traits">
+															{chips.slice(0, 6).map((label) => (
+																<Badge variant="outline" className="trait-tag rounded-md" key={label}>
+																	{label}
+																</Badge>
+															))}
+															{chips.length > 6 && (
+																<Badge variant="muted" className="trait-tag trait-tag-more rounded-md">
+																	+{chips.length - 6}
+																</Badge>
+															)}
+														</div>
+													)}
+													<div className="library-card-actions">
+														<div className="library-actions-primary">
+															<Button
+																variant="secondary"
+																size="sm"
+																className={cn(
+																	'btn-library secondary h-auto min-h-9 flex-1 text-xs font-bold',
+																	FOCUS_RING,
+																)}
+																disabled={anyBusy}
+																onClick={() => void handleCommunityEntryAction(entry, 'preview')}
+															>
+																{previewBusy ? (
+																	<Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+																) : (
+																	<Eye className="size-3.5" aria-hidden="true" />
+																)}
+																<span>Preview</span>
+															</Button>
+															<Button
+																variant="default"
+																size="sm"
+																className={cn(
+																	'btn-library primary h-auto min-h-9 flex-1 text-xs font-bold',
+																	FOCUS_RING,
+																)}
+																disabled={anyBusy}
+																onClick={() => void handleCommunityEntryAction(entry, 'character')}
+															>
+																{charBusy ? (
+																	<Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+																) : (
+																	<Plus className="size-3.5" aria-hidden="true" />
+																)}
+																<span>Character</span>
+															</Button>
+														</div>
+														<div className="library-actions-utility">
+															<Button
+																variant="ghost"
+																size="sm"
+																className={cn('btn-library subtle h-auto min-h-9 flex-1 text-xs font-bold', FOCUS_RING)}
+																disabled={anyBusy}
+																onClick={() => void handleCommunityEntryAction(entry, 'save')}
+															>
+																{saveBusy ? (
+																	<Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+																) : (
+																	<Bookmark className="size-3.5" aria-hidden="true" />
+																)}
+																<span>Save</span>
+															</Button>
+															<Button
+																variant="ghost"
+																size="sm"
+																className={cn('btn-library subtle h-auto min-h-9 flex-1 text-xs font-bold', FOCUS_RING)}
+																onClick={() => void handleCopyLaunchLink(entry.id, entry.url)}
+																title="Copy launch link"
+															>
+																<Link2 className="size-3.5" aria-hidden="true" />
+																<span>Link</span>
+															</Button>
 														</div>
 													</div>
 												</footer>

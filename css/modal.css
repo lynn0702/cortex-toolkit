@@ -531,6 +531,14 @@ dialog.modal.modal-library[open] {
 
 .library-title-row {
 	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.625rem 1rem;
+}
+
+.library-title-left {
+	display: inline-flex;
 	align-items: center;
 	gap: 0.625rem;
 
@@ -544,6 +552,124 @@ dialog.modal.modal-library[open] {
 		align-items: center;
 		gap: 0.5rem;
 	}
+}
+
+.library-title-actions {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.45rem;
+}
+
+.library-drawer-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 0.65rem;
+	padding: 0.75rem 0.9rem;
+	border: 1px solid var(--border-subtle);
+	border-radius: 0.65rem;
+	background: var(--bg-surface-card);
+}
+
+.library-drawer-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.library-drawer-input {
+	flex: 1 1 14rem;
+	min-width: 0;
+	min-height: 2.375rem;
+	padding: 0.4rem 0.75rem;
+	border: 1px solid var(--border-subtle);
+	border-radius: 0.5rem;
+	background: var(--bg-surface-muted);
+	color: var(--text-main);
+	font-family: inherit;
+	font-size: 0.875rem;
+
+	&::placeholder {
+		color: var(--text-muted);
+	}
+
+	&:focus {
+		outline: none;
+		border-color: var(--color-interactive);
+	}
+}
+
+.library-feed-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+	max-height: 11rem;
+	overflow-y: auto;
+}
+
+.library-feed-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.5rem 0.65rem;
+	border-radius: 0.5rem;
+	border: 1px solid var(--border-subtle);
+	background: var(--bg-surface-muted);
+}
+
+.library-feed-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+	flex: 1 1 12rem;
+}
+
+.library-feed-title-line {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 0.825rem;
+	font-weight: 700;
+	color: var(--text-main);
+}
+
+.library-feed-url {
+	font-size: 0.75rem;
+	color: var(--text-secondary);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.library-feed-error {
+	font-size: 0.75rem;
+	color: var(--status-danger);
+}
+
+.library-feed-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.library-feed-empty {
+	margin: 0;
+	font-size: 0.8rem;
+	color: var(--text-secondary);
+}
+
+.library-card-author {
+	font-size: 0.78rem;
+	color: var(--text-secondary);
+	margin-top: 0.15rem;
 }
 
 .library-count {
@@ -993,7 +1119,8 @@ dialog.modal.modal-library[open] {
 
 @media (pointer: coarse) {
 	.library-filter-pill,
-	.btn-library {
+	.btn-library,
+	.library-drawer-input {
 		min-height: 2.75rem;
 	}
 }

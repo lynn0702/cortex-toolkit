@@ -80,12 +80,17 @@ function makeSheet(
 
 function RosterHarness({
 	initialCharacters,
+	initialGroupMode = 'none',
 	onOpenGroup = () => {},
+	onGroupModeChange = () => {},
 }: {
 	initialCharacters: Character[];
+	initialGroupMode?: 'none' | 'game' | 'tag';
 	onOpenGroup?: (ids: string[], label?: string) => void;
+	onGroupModeChange?: (mode: 'none' | 'game' | 'tag') => void;
 }) {
 	const [characters, setCharacters] = useState<Character[]>(initialCharacters);
+	const [groupMode, setGroupMode] = useState<'none' | 'game' | 'tag'>(initialGroupMode);
 	function handleUpdateTags(id: string, nextTags: string[]) {
 		setCharacters((prev) => prev.map((c) => (c.id === id ? { ...c, tags: nextTags } : c)));
 	}
@@ -96,6 +101,11 @@ function RosterHarness({
 			characters,
 			openCharacterIDs: [],
 			sheetTemplates: [],
+			groupMode,
+			onGroupModeChange: (next) => {
+				setGroupMode(next);
+				onGroupModeChange(next);
+			},
 			onOpenGroup,
 			onUpdateCharacterTags: handleUpdateTags,
 		}),
@@ -117,8 +127,17 @@ describe('Slice B: Roster Grouping, Quick Tag Editing, Open Group & Palette Dupl
 		];
 
 		const onOpenGroup = vi.fn();
+		const onGroupModeChange = vi.fn();
+		let persistedMode: 'none' | 'game' | 'tag' = 'none';
 		const { container, getByRole, unmount } = render(
-			createElement(RosterHarness, { initialCharacters: sample, onOpenGroup }),
+			createElement(RosterHarness, {
+				initialCharacters: sample,
+				onOpenGroup,
+				onGroupModeChange: (next) => {
+					persistedMode = next;
+					onGroupModeChange(next);
+				},
+			}),
 		);
 
 		const groupBar = within(getByRole('group', { name: 'Group sheets' }));
@@ -126,7 +145,7 @@ describe('Slice B: Roster Grouping, Quick Tag Editing, Open Group & Palette Dupl
 
 		const groups = Array.from(container.querySelectorAll('.roster-group'));
 		expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Ashen Vale', 'Starflight', 'No Game']);
-		expect(localStorage.getItem('characterCurioRosterGroupBy')).toBe('game');
+		expect(onGroupModeChange).toHaveBeenCalledWith('game');
 
 		// Open Group on Starflight excludes template c3
 		const starflightGroup = groups[1] as HTMLElement;
@@ -155,7 +174,9 @@ describe('Slice B: Roster Grouping, Quick Tag Editing, Open Group & Palette Dupl
 		unmount();
 
 		// Persisted groupMode survives remount
-		const remount = render(createElement(RosterHarness, { initialCharacters: sample }));
+		const remount = render(
+			createElement(RosterHarness, { initialCharacters: sample, initialGroupMode: persistedMode }),
+		);
 		expect(remount.container.querySelectorAll('.roster-group').length).toBe(4);
 		remount.unmount();
 	});

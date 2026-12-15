@@ -183,9 +183,7 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 	const [isMobileViewport, setIsMobileViewport] = useState(
 		typeof window !== 'undefined' && Boolean(window.matchMedia && window.matchMedia('(max-width: 48rem)').matches),
 	);
-	const [internalDesktopPillars, setInternalDesktopPillars] = useState<boolean>(
-		typeof localStorage !== 'undefined' ? localStorage.getItem('characterCurioPlayPillars') === 'true' : false,
-	);
+	const [internalDesktopPillars, setInternalDesktopPillars] = useState<boolean>(false);
 	const [activeMobilePillarKey, setActiveMobilePillarKey] = useState<string>('prime');
 
 	const pendingTraitFocusRef = useRef<{
@@ -920,9 +918,6 @@ export const CharacterSheet = forwardRef<CharacterSheetHandle, CharacterSheetPro
 			savedSheetScrollYRef.current = window.scrollY || document.documentElement.scrollTop || 0;
 		}
 		setInternalDesktopPillars(next);
-		if (typeof localStorage !== 'undefined') {
-			localStorage.setItem('characterCurioPlayPillars', String(next));
-		}
 	}
 
 	const sheetInlineIdRef = useRef<symbol>(Symbol('character-sheet-inline'));
