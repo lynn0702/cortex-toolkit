@@ -133,7 +133,7 @@
 	align-items: stretch;
 }
 
-.sheet-column {
+.play-shell > .sheet-column {
 	flex: 1 1 auto;
 	min-width: 0;
 	display: flex;
@@ -143,23 +143,69 @@
 
 @media screen and (max-width: 48rem) {
 	.play-shell,
-	.sheet-column {
+	.play-shell > .sheet-column {
 		display: block;
 	}
 
-	.play-shell .sheet-column {
+	.play-shell > .sheet-column {
 		margin-left: 0;
 		margin-right: 0;
+	}
+
+	.play-shell[data-mode='character'][data-submode='play'] > .sheet-column,
+	.play-shell[data-mode='character'][data-submode='edit']:has(.pillar-deck-view) > .sheet-column {
+		display: flex;
+		flex-direction: column;
+		block-size: 100dvh;
+		max-block-size: 100dvh;
+		padding-top: var(--header-size);
+		padding-bottom: 0;
+		overflow: hidden;
+		box-sizing: border-box;
+	}
+
+	.play-shell[data-mode='character'][data-submode='play'][data-drawer-state='split'] > .sheet-column {
+		padding-bottom: var(--split-roller-h);
+	}
+
+	.play-shell[data-mode='character'][data-submode='edit'].panel-open:has(.pillar-deck-view) > .sheet-column {
+		padding-bottom: 48dvh;
+	}
+
+	.play-shell[data-mode='character'][data-submode='play'] .main,
+	.play-shell[data-mode='character'][data-submode='edit']:has(.pillar-deck-view) .main {
+		flex: 1 1 0;
+		min-block-size: 0;
+		display: flex;
+		flex-direction: column;
+		padding: 0;
+		overflow-x: hidden;
+		overflow-y: auto;
+		overscroll-behavior-y: contain;
+		scroll-padding-top: var(--space-sm);
+		scroll-padding-bottom: var(--space-md);
+	}
+
+	.play-shell[data-mode='character']:is([data-submode='play'], [data-submode='edit']) .main > .curiosity-web-bar,
+	.play-shell[data-mode='character']:is([data-submode='play'], [data-submode='edit']) .main > .template-update-banner,
+	.play-shell[data-mode='character'][data-submode='play'] .main > .compact-table-view,
+	.play-shell[data-mode='character'][data-submode='play'] .main > .character-sheet:not(.pillar-deck-view) {
+		flex: 0 0 auto;
+	}
+
+	.play-shell[data-mode='character']:is([data-submode='play'], [data-submode='edit']) .main > .template-update-banner {
+		align-self: stretch;
+		margin: var(--space-xs);
 	}
 }
 
 @media print {
 	.play-shell,
-	.sheet-column {
+	.play-shell > .sheet-column {
 		display: block;
 	}
 
-	.play-shell .sheet-column {
+	.play-shell > .sheet-column {
 		margin-left: 0;
 		margin-right: 0;
 	}
@@ -1928,10 +1974,10 @@
 @media screen and (max-width: 48rem) {
 	.mobile-roller-pill-bar {
 		display: flex;
-		position: fixed;
-		bottom: 0;
-		left: 0;
-		right: 0;
+		position: relative;
+		flex: 0 0 auto;
+		inline-size: 100%;
+		box-sizing: border-box;
 		min-block-size: var(--roller-footer-h);
 		height: auto;
 		background: var(--roller-pill-bg);

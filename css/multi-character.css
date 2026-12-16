@@ -625,6 +625,11 @@
 		display: none;
 	}
 
+	@media screen and (max-width: 48rem) {
+		padding: var(--space-xs) var(--space-xs) var(--space-lg);
+		box-sizing: border-box;
+	}
+
 	inline-size: 100%;
 	max-inline-size: 90rem;
 	margin-inline: auto;

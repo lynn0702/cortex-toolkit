@@ -2966,6 +2966,7 @@ button.trait-title-btn {
 	/* Horizontally Scrolling Jump-Pill Strip (Play Mode Only) */
 	.mobile-set-jump-strip {
 		display: flex;
+		flex: 0 0 auto;
 		flex-direction: row;
 		flex-wrap: nowrap;
 		align-items: center;
@@ -2976,9 +2977,8 @@ button.trait-title-btn {
 		-webkit-overflow-scrolling: touch;
 		scroll-behavior: smooth;
 		padding: var(--space-2xs) var(--space-xs);
-		margin: 0 -0.25rem var(--space-xs) -0.25rem;
-		position: sticky;
-		top: var(--header-size);
+		margin: 0;
+		position: relative;
 		z-index: var(--z-workspace-nav);
 		background: var(--bg-sticky-glass);
 		backdrop-filter: blur(8px);
@@ -3065,54 +3065,52 @@ button.trait-title-btn {
 		}
 	}
 
-	.play-shell[data-submode='play'] {
-		--active-roller-h: var(--roller-footer-h);
-
-		&[data-drawer-state='split'] {
-			--active-roller-h: var(--split-roller-h);
-		}
-
-		&[data-drawer-state='full'] {
-			--active-roller-h: calc(100dvh - var(--header-size));
-		}
-
-		.main {
-			padding-top: var(--header-size);
-			padding-bottom: 0;
-			padding-inline: 0;
-		}
-	}
-
-	.play-shell[data-submode='edit']:has(.pillar-deck-view) {
-		--active-roller-h: 0rem;
-
-		&.panel-open {
-			--active-roller-h: 48dvh;
-		}
-
-		&.panel-open:has(.studio-panel[data-edit-size='full']) {
-			--active-roller-h: calc(100dvh - var(--header-size));
-		}
-
-		.main {
-			padding-top: var(--header-size);
-			padding-bottom: 0;
-			padding-inline: 0;
-		}
-	}
-
-	.character-sheet.pillar-deck-view .page {
-		padding-top: 0;
-		padding-bottom: 0;
-	}
-
 	/* 2D Horizontal Pillar Track + Vertical Stack Columns (Edit & Play Pillar Deck) */
 	.character-sheet.pillar-deck-view {
+		flex: 1 1 0;
+		min-block-size: min(14rem, 100%);
+		display: flex;
+		flex-direction: column;
+		padding-bottom: 0;
+		overflow: hidden;
+
+		.sheet-page-bar {
+			flex: 0 0 auto;
+			inline-size: 100%;
+			margin: 0;
+		}
+
+		.pages {
+			flex: 1 1 0;
+			min-block-size: 0;
+			inline-size: 100%;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.page {
+			flex: 1 1 0;
+			min-block-size: 0;
+			display: flex;
+			flex-direction: column;
+			padding-top: 0;
+			padding-bottom: 0;
+		}
+
+		.page-inner {
+			flex: 1 1 0;
+			min-block-size: 0;
+			display: flex;
+			flex-direction: column;
+		}
+
 		.mobile-pillar-track {
 			display: flex;
+			flex: 1 1 0;
+			min-block-size: 0;
 			flex-direction: row;
 			flex-wrap: nowrap;
-			align-items: flex-start;
+			align-items: stretch;
 			overflow-x: auto;
 			overflow-y: hidden;
 			scroll-snap-type: x mandatory;
@@ -3121,7 +3119,7 @@ button.trait-title-btn {
 			-webkit-overflow-scrolling: touch;
 			gap: 0.75rem;
 			width: 100%;
-			padding: var(--space-2xs) 6vw 0 6vw;
+			padding: var(--space-xs) 6vw 0 6vw;
 			box-sizing: border-box;
 			scrollbar-width: none;
 
@@ -3132,7 +3130,7 @@ button.trait-title-btn {
 			&.is-single-pillar {
 				overflow-x: clip;
 				scroll-snap-type: none;
-				padding: var(--space-2xs) var(--space-sm) 0 var(--space-sm);
+				padding: var(--space-xs) var(--space-sm) 0 var(--space-sm);
 
 				& > .mobile-pillar-column {
 					flex: 1 1 100%;
@@ -3149,27 +3147,27 @@ button.trait-title-btn {
 			width: 88vw;
 			max-width: 88vw;
 			min-width: 88vw;
-			min-height: 0;
+			block-size: 100%;
+			max-block-size: 100%;
+			min-block-size: 0;
 			scroll-snap-align: center;
 			scroll-snap-stop: always;
 			display: flex;
 			flex-direction: column;
 			gap: 0.75rem;
-			height: calc(
-				100dvh - var(--header-size) - var(--curiosity-bar-h, 0rem) - var(--jump-strip-h) -
-					var(--active-roller-h, var(--roller-footer-h)) - var(--space-md)
-			);
-			max-height: calc(
-				100dvh - var(--header-size) - var(--curiosity-bar-h, 0rem) - var(--jump-strip-h) -
-					var(--active-roller-h, var(--roller-footer-h)) - var(--space-md)
-			);
 			overflow-x: clip;
 			overflow-y: auto;
 			touch-action: pan-x pan-y;
 			-webkit-overflow-scrolling: touch;
 			overscroll-behavior-y: contain;
+			scroll-padding-top: var(--space-xs);
+			scroll-padding-bottom: var(--space-md);
 			padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px));
 			box-sizing: border-box;
+
+			&:has(> .mobile-substack-bar) {
+				scroll-padding-top: 2.75rem;
+			}
 
 			& > * {
 				flex-shrink: 0;

@@ -227,7 +227,7 @@
 @layer sheet {
 	/* Ensure sheet canvas respects user-customizable sheet tokens inside React shell */
 	@media screen {
-		.character-sheet:not(.submode-print) {
+		.character-sheet:not(.submode-print):not(.pillar-deck-view) {
 			padding-top: 0;
 			padding-bottom: 2rem;
 		}
